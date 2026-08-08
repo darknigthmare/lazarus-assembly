@@ -1,0 +1,46 @@
+node_modules/
+.DS_Store
+*.log
+.vercel/
+
+# Dépendances et caches
+.next/
+.nuxt/
+.output/
+.cache/
+coverage/
+__pycache__/
+*.py[cod]
+
+# Vercel et outils locaux
+._publish_staging/
+_publication_reports/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+credentials.json
+service-account*.json
+
+# Archives et fichiers système
+*.zip
+*.7z
+*.rar
+Thumbs.db
+desktop.ini
+
+# Journaux
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Codex canonical publisher safety
+.git.invalid-backup*/
+*.p12
+*.pfx
+*.tar.gz
+*.bundle

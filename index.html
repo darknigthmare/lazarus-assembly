@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#101719" />
+  <meta name="description" content="LAZARUS // ASSEMBLY — jeu narratif de création, réanimation et élevage d’un revenant." />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./src/styles.css" />
+  <title>LAZARUS // ASSEMBLY</title>
+</head>
+<body>
+  <noscript><div class="noscript">Ce jeu nécessite JavaScript pour fonctionner.</div></noscript>
+  <div id="app" aria-live="polite"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" aria-live="assertive" aria-atomic="true"></div>
+  <input id="save-file-input" type="file" accept="application/json,.json" hidden />
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

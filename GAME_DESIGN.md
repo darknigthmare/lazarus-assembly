@@ -1,0 +1,271 @@
+# Game Design Document — LAZARUS // ASSEMBLY
+
+## 1. Vision
+
+Le fantasme central n’est pas seulement de « fabriquer un zombie », mais de devoir **vivre avec les conséquences d’une création composite**. Le joueur agit à la fois comme assembleur, gardien, éducateur, logisticien et auteur moral.
+
+Le sujet n’est ni un animal virtuel décoratif ni une arme prédéfinie. Son comportement résulte de trois couches :
+
+1. son anatomie initiale ;
+2. son état biologique actuel ;
+3. la manière dont le joueur le traite.
+
+Le ton vise une horreur scientifique contemporaine, réaliste dans son environnement social, mais explicitement fictive dans sa biologie.
+
+## 2. Piliers
+
+### Anatomie signifiante
+
+Chaque module modifie plusieurs valeurs. Un excellent tronc peut coûter cher et augmenter la consommation. Un encéphale protecteur peut favoriser l’empathie tout en renforçant l’agressivité défensive. La meilleure pièce isolée n’est donc pas toujours le meilleur choix global.
+
+### Soin sous contrainte
+
+Les ressources sont limitées et le temps continue de passer. Nourrir aujourd’hui peut empêcher d’acheter une installation demain. Une sortie peut sauver les tissus mais attirer une enquête.
+
+### Comportement émergent
+
+Le sujet possède des aptitudes, une personnalité et des besoins. Une forte obéissance obtenue par peur ne produit pas le même profil qu’une coopération née de la confiance.
+
+### Responsabilité plutôt que score unique
+
+Le jeu ne désigne pas une seule fin comme « parfaite ». Il rend cependant visibles les compromis : autonomie, sécurité, recherche, contrôle, lien et exposition publique.
+
+## 3. Structure de campagne
+
+### Phase A — Sourcing
+
+Le joueur dispose de 1 850 crédits. Pour chacun des neuf emplacements, plusieurs profils sont proposés avec :
+
+- prix ;
+- qualité ;
+- intégrité ;
+- fraîcheur ;
+- profil NEX ;
+- donneur ;
+- trait ;
+- modificateurs cachés ou lisibles dans la description.
+
+La compatibilité combine la moyenne pondérée des qualités, la cohérence des profils et la symétrie des membres.
+
+### Phase B — Réanimation
+
+Cinq séquences totalisent douze verrouillages :
+
+1. structure ;
+2. perfusion ;
+3. interface neurale ;
+4. fermeture ;
+5. impulsion.
+
+La qualité finale combine 58 % de précision au mini-jeu et 42 % de compatibilité anatomique. Une assistance automatique existe, mais limite le meilleur résultat possible.
+
+### Phase C — Élevage, jours 1 à 14
+
+Le temps est exprimé en jours et en heures. Chaque action consomme une durée. Les besoins évoluent pendant les soins et les sorties.
+
+Au changement de jour :
+
+- l’énergie se régénère partiellement ;
+- la suspicion peut diminuer ;
+- de nouvelles missions apparaissent ;
+- un événement narratif conditionnel peut survenir ;
+- la stabilité quotidienne est évaluée.
+
+### Phase D — Conclusion
+
+Au jour 14, cinq orientations peuvent être disponibles :
+
+- reconnaître une nouvelle personne ;
+- maintenir un pacte clandestin ;
+- organiser une libération ;
+- achever un conditionnement militaire ;
+- vendre ou reproduire le protocole de recherche.
+
+Les autres issues sont des échecs dynamiques : effondrement biologique, raid des autorités ou fuite violente.
+
+## 4. Simulation biologique
+
+### Besoins
+
+- **Nutrition** : diminue selon le métabolisme des modules.
+- **Hydratation** : chute généralement plus vite que la nutrition.
+- **Intégrité** : représente la cohésion générale des tissus et jonctions.
+- **Complications** : progresse avec les déficits et les sorties difficiles.
+- **Stress** : dépend des besoins, des événements et de la relation.
+- **Fatigue** : augmente avec le temps, l’entraînement et les missions.
+
+### Boucles de risque
+
+Une faible nutrition ou hydratation accélère les complications. Les complications diminuent l’intégrité. Une intégrité faible augmente le stress. Un stress élevé rend les comportements agressifs plus dangereux.
+
+Cette boucle pousse le joueur à prévenir les crises plutôt qu’à simplement réparer une jauge isolée.
+
+## 5. Psychologie
+
+### Aptitudes
+
+- force ;
+- mobilité ;
+- cognition ;
+- perception ;
+- obéissance ;
+- empathie.
+
+### Personnalité
+
+- agressivité ;
+- curiosité ;
+- attachement ;
+- peur ;
+- confiance.
+
+### Profils observables
+
+Le moteur interprète les valeurs combinées pour produire des états comme :
+
+- éveil incomplet ;
+- apprenant ;
+- craintif ;
+- défensif ;
+- attaché ;
+- conditionné ;
+- lucide et méfiant ;
+- social émergent ;
+- volatile.
+
+Ces profils n’ajoutent pas arbitrairement des statistiques. Ils donnent au joueur une lecture narrative de la simulation sous-jacente.
+
+## 6. Actions
+
+### Habitat
+
+Nourrir, hydrater, parler, utiliser la musique, autoriser une marche libre, observer et organiser un cycle de repos.
+
+### Clinique
+
+Nettoyer, stabiliser, renforcer une articulation, calmer une crise ou produire un diagnostic.
+
+### Éducation
+
+Suivi visuel, équilibre, symboles, langage gestuel, force, reconnaissance émotionnelle et conditionnement strict.
+
+Chaque action comprend :
+
+- durée ;
+- coût ;
+- prérequis ;
+- effets ;
+- éventuel temps de récupération ;
+- orientation relationnelle ou coercitive.
+
+## 7. Extérieur
+
+Trois missions sont générées chaque jour parmi sept familles. Chaque mission propose quatre approches :
+
+- discrète ;
+- méthodique ;
+- directe ;
+- sortie de l’opérateur seul.
+
+Le résultat dépend des aptitudes pertinentes, de l’état du sujet, de sa confiance, de son obéissance, du risque de la mission et d’un aléa déterministe lié à la graine de la partie.
+
+Les issues sont :
+
+- exceptionnelle ;
+- réussite ;
+- partielle ;
+- échec.
+
+## 8. Économie
+
+### Ressources globales
+
+- crédits ;
+- recherche ;
+- énergie ;
+- suspicion ;
+- orientation éthique.
+
+### Inventaire
+
+- mélanges nutritifs ;
+- poches d’hydratation ;
+- antiseptiques ;
+- stabilisants NEX ;
+- sédatifs ;
+- pièces mécaniques ;
+- câblage ;
+- archives personnelles.
+
+### Améliorations
+
+L’atelier permet de réduire la dégradation, le bruit, les complications ou la suspicion, et d’améliorer les apprentissages ou l’autonomie énergétique.
+
+## 9. Narration systémique
+
+Les événements ne sont pas une simple liste aléatoire. Certains exigent :
+
+- un jour minimal ;
+- un niveau de cognition ou perception ;
+- une forte suspicion ;
+- une complication élevée ;
+- une archive personnelle ;
+- une relation suffisamment développée ;
+- un profil dangereux.
+
+Ainsi, deux parties peuvent révéler des scènes différentes parce que le sujet est devenu différent.
+
+## 10. Direction artistique
+
+- laboratoire industriel contemporain ;
+- acier, verre, écrans monochromes et lumière clinique fatiguée ;
+- palette sombre, verdâtre et désaturée ;
+- organismes représentés par SVG procéduraux, coutures visibles et tons de donneurs différents ;
+- typographie d’interface froide opposée aux textes de conclusion plus littéraires ;
+- aucun asset externe requis.
+
+## 11. Audio
+
+Le son est produit avec Web Audio :
+
+- bourdonnement électrique ;
+- harmoniques de ventilation ;
+- clics d’interface ;
+- alarmes ;
+- impulsions ;
+- battements synthétiques.
+
+Le projet reste léger et fonctionne hors ligne.
+
+## 12. Accessibilité
+
+- navigation entièrement tactile et souris ;
+- raccourcis 1 à 6 ;
+- texte agrandi ;
+- contraste renforcé ;
+- réduction des mouvements ;
+- états désactivés accompagnés d’une raison ;
+- informations importantes doublées par du texte, pas uniquement une couleur ;
+- sauvegarde exportable.
+
+## 13. Extensions envisagées
+
+### Mise à jour « Identités résiduelles »
+
+Enquêtes complètes sur les donneurs, souvenirs contradictoires et choix sur la propriété de l’identité.
+
+### Mise à jour « Deuxième sujet »
+
+Coexistence de deux créations, jalousie, coopération, imitation et transmission de comportements.
+
+### Mise à jour « Surface »
+
+Petite zone 3D ou 2.5D autour du laboratoire, avec préparation de déguisements et interactions sociales.
+
+### Mise à jour « Générations »
+
+Mode bac à sable long après le jour 14, nouveaux modules, vieillissement et laboratoire extensible.
+
+### Version moteur 3D
+
+Port possible vers Godot ou Unreal Engine : le moteur de règles de `logic.js` peut servir de référence d’équilibrage et de spécification fonctionnelle.

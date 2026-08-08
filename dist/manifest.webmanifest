@@ -1,0 +1,10 @@
+{
+  "name": "LAZARUS // ASSEMBLY",
+  "short_name": "Lazarus",
+  "description": "Créez, réanimez et élevez un revenant dans un laboratoire clandestin.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070a0b",
+  "theme_color": "#101719",
+  "icons": [{ "src": "/assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

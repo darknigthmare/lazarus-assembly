@@ -1,0 +1,134 @@
+# LAZARUS // ASSEMBLY
+
+**LAZARUS // ASSEMBLY** est un jeu narratif de simulation, jouable directement dans un navigateur, où l’on assemble un revenant à partir de neuf modules biologiques fictifs avant de l’accompagner pendant quatorze jours.
+
+Le projet ne se limite pas à un écran de démonstration : il comprend une campagne complète, une économie, un mini-jeu de réanimation, des besoins continus, une personnalité émergente, des missions, des événements, des améliorations, des sauvegardes et plusieurs conclusions.
+
+> Toute la science NEX du jeu est volontairement abstraite, impossible et fictive. Le jeu ne fournit aucune procédure médicale réelle.
+
+## Boucle de jeu
+
+1. **Sourcing** — choisir un encéphale, un bloc cranio-facial, un tronc, un cœur, des poumons, deux bras et deux jambes.
+2. **Assemblage** — équilibrer prix, qualité, intégrité, fraîcheur, profils NEX et symétrie.
+3. **Réanimation** — réussir douze calibrations réparties sur cinq étapes.
+4. **Élevage** — nourrir, hydrater, soigner, parler, éduquer ou conditionner le sujet.
+5. **Survie clandestine** — récupérer des ressources en ville sans faire monter la suspicion à 100 %.
+6. **Conclusion** — au jour 14, choisir parmi les fins réellement rendues possibles par l’état du sujet et les méthodes de l’opérateur.
+
+## Systèmes inclus
+
+- 9 emplacements corporels et 43 profils de modules ;
+- compatibilité calculée selon la qualité, l’intégrité, la fraîcheur, la cohérence des profils et la symétrie ;
+- mini-jeu de calibration avec assistance optionnelle plafonnée ;
+- 6 besoins continus : nutrition, hydratation, intégrité, complications, stress et fatigue ;
+- 6 aptitudes et 5 dimensions de personnalité ;
+- profils comportementaux émergents ;
+- 19 actions de soin, relation, repos, diagnostic et apprentissage ;
+- 7 types de missions avec 4 approches tactiques ;
+- événements narratifs conditionnels ;
+- 8 améliorations de laboratoire, sur plusieurs niveaux ;
+- jalons comportementaux et progression de recherche ;
+- 3 fins d’échec et 5 conclusions de campagne ;
+- sauvegarde automatique locale, export et import JSON ;
+- application installable et cache hors ligne ;
+- effets sonores et ambiance entièrement procéduraux ;
+- interface responsive pour ordinateur, tablette et téléphone ;
+- options de texte agrandi, contraste renforcé et réduction des mouvements.
+
+## Lancer le jeu
+
+Prérequis : **Node.js 20 ou supérieur**.
+
+```bash
+npm run dev
+```
+
+Puis ouvrir l’adresse affichée par le serveur, par défaut :
+
+```text
+http://localhost:4173
+```
+
+Le projet n’emploie aucune bibliothèque externe côté client.
+
+## Vérifier et construire
+
+```bash
+npm run check
+npm test
+npm run build
+```
+
+- `npm run check` vérifie la syntaxe des modules JavaScript.
+- `npm test` exécute la suite de tests avec le moteur natif de Node.js.
+- `npm run build` produit le site statique dans `dist/`.
+
+## Commandes
+
+- **Souris ou tactile** pour toutes les interactions.
+- **1 à 6** dans le laboratoire pour changer d’onglet.
+- **Échap** pour fermer les fenêtres non urgentes.
+- Durant la réanimation, verrouiller le marqueur lorsqu’il traverse la zone stable.
+
+## Déploiement sur Vercel
+
+Le dépôt contient déjà `vercel.json`.
+
+1. importer le dépôt dans Vercel ;
+2. conserver `npm run build` comme commande de construction ;
+3. conserver `dist` comme dossier de sortie ;
+4. déployer.
+
+Le jeu est également compatible avec tout hébergement de fichiers statiques servant `dist/` à la racine du domaine.
+
+## Arborescence
+
+```text
+lazarus-assembly/
+├── assets/
+│   └── icon.svg
+├── src/
+│   ├── app.js          # interface, navigation et événements
+│   ├── audio.js        # synthèse Web Audio
+│   ├── data.js         # contenu et équilibrage
+│   ├── logic.js        # moteur de simulation
+│   ├── styles.css      # direction artistique responsive
+│   └── visuals.js      # illustrations SVG procédurales
+├── tests/
+│   └── logic.test.mjs
+├── tools/
+│   ├── build.mjs
+│   ├── check.mjs
+│   └── dev-server.mjs
+├── GAME_DESIGN.md
+├── CHANGELOG.md
+├── manifest.webmanifest
+├── service-worker.js
+└── vercel.json
+```
+
+## Sauvegardes
+
+La sauvegarde principale est écrite dans `localStorage`. L’onglet **Dossier → Sauvegardes** permet :
+
+- de sauvegarder immédiatement ;
+- d’exporter le dossier en JSON ;
+- d’importer un dossier précédemment exporté ;
+- d’effacer la sauvegarde locale.
+
+## Tests automatisés
+
+La suite actuelle couvre notamment :
+
+- la génération des choix pour les neuf modules ;
+- la sélection automatique sous contrainte budgétaire ;
+- la création d’un sujet avec des valeurs bornées ;
+- les coûts et l’écoulement du temps ;
+- les raisons de blocage d’une action ;
+- la résolution des missions ;
+- l’aller-retour d’une sauvegarde JSON ;
+- l’ouverture des conclusions au jour 14.
+
+## Licence
+
+Code distribué sous licence MIT. Le nom, l’univers et la direction artistique originale du projet peuvent être adaptés avant une publication commerciale.
