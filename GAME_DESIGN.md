@@ -34,7 +34,7 @@ Le jeu ne désigne pas une seule fin comme « parfaite ». Il rend cependant vis
 
 ### Phase A — Sourcing
 
-Le joueur dispose de 1 850 crédits. Pour chacun des neuf emplacements, plusieurs profils sont proposés avec :
+Le joueur dispose de 1 650 à 2 050 crédits selon l’intensité choisie (1 850 en mode Protocole). Pour chacun des neuf emplacements, plusieurs profils sont proposés avec :
 
 - prix ;
 - qualité ;
@@ -70,6 +70,8 @@ Au changement de jour :
 - de nouvelles missions apparaissent ;
 - un événement narratif conditionnel peut survenir ;
 - la stabilité quotidienne est évaluée.
+
+Au jour 13, « La dernière nuit » impose une crise de fermeture du laboratoire. Ce climax prépare la décision finale sans remplacer les conséquences systémiques accumulées.
 
 ### Phase D — Conclusion
 
@@ -160,7 +162,7 @@ Chaque action comprend :
 
 ## 7. Extérieur
 
-Trois missions sont générées chaque jour parmi sept familles. Chaque mission propose quatre approches :
+Trois missions sont générées chaque jour parmi douze familles. Les missions proposées la veille sont écartées et chaque approche affiche une estimation issue du même modèle que la résolution. Chaque mission propose quatre approches :
 
 - discrète ;
 - méthodique ;
@@ -176,7 +178,15 @@ Les issues sont :
 - partielle ;
 - échec.
 
-## 8. Économie
+## 8. Intensité et rejouabilité
+
+- **Récit** : économie plus souple, dégradation ralentie et exposition atténuée.
+- **Protocole** : réglage de référence équilibré.
+- **Survie** : budget réduit, besoins accélérés, sorties plus risquées et suspicion amplifiée.
+
+La graine rend le marché, les événements et les issues reproductibles. La rotation des missions, les douze événements conditionnels, les profils corporels et les cinq orientations finales produisent des trajectoires distinctes sans gonfler artificiellement la durée.
+
+## 9. Économie
 
 ### Ressources globales
 
@@ -201,7 +211,7 @@ Les issues sont :
 
 L’atelier permet de réduire la dégradation, le bruit, les complications ou la suspicion, et d’améliorer les apprentissages ou l’autonomie énergétique.
 
-## 9. Narration systémique
+## 10. Narration systémique
 
 Les événements ne sont pas une simple liste aléatoire. Certains exigent :
 
@@ -215,7 +225,7 @@ Les événements ne sont pas une simple liste aléatoire. Certains exigent :
 
 Ainsi, deux parties peuvent révéler des scènes différentes parce que le sujet est devenu différent.
 
-## 10. Direction artistique
+## 11. Direction artistique
 
 - laboratoire industriel contemporain ;
 - acier, verre, écrans monochromes et lumière clinique fatiguée ;
@@ -224,7 +234,7 @@ Ainsi, deux parties peuvent révéler des scènes différentes parce que le suje
 - typographie d’interface froide opposée aux textes de conclusion plus littéraires ;
 - aucun asset externe requis.
 
-## 11. Audio
+## 12. Audio
 
 Le son est produit avec Web Audio :
 
@@ -237,10 +247,11 @@ Le son est produit avec Web Audio :
 
 Le projet reste léger et fonctionne hors ligne.
 
-## 12. Accessibilité
+## 13. Accessibilité
 
-- navigation entièrement tactile et souris ;
-- raccourcis 1 à 6 ;
+- navigation tactile, souris et clavier ;
+- raccourcis 1 à 6, flèches, Début/Fin et Espace/A pendant la réanimation ;
+- annonces ciblées et modales avec piège/restauration du focus ;
 - texte agrandi ;
 - contraste renforcé ;
 - réduction des mouvements ;
@@ -248,7 +259,7 @@ Le projet reste léger et fonctionne hors ligne.
 - informations importantes doublées par du texte, pas uniquement une couleur ;
 - sauvegarde exportable.
 
-## 13. Extensions envisagées
+## 14. Extensions envisagées
 
 ### Mise à jour « Identités résiduelles »
 

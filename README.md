@@ -24,8 +24,10 @@ Le projet ne se limite pas à un écran de démonstration : il comprend une camp
 - 6 aptitudes et 5 dimensions de personnalité ;
 - profils comportementaux émergents ;
 - 19 actions de soin, relation, repos, diagnostic et apprentissage ;
-- 7 types de missions avec 4 approches tactiques ;
-- événements narratifs conditionnels ;
+- 12 types de missions avec rotation quotidienne, prévision de réussite et 4 approches tactiques ;
+- 12 événements narratifs conditionnels et 36 choix, dont une crise finale au jour 13 ;
+- 3 intensités de campagne : Récit, Protocole et Survie ;
+- rendements décroissants quotidiens pour empêcher le répétitif de court-circuiter la progression ;
 - 8 améliorations de laboratoire, sur plusieurs niveaux ;
 - jalons comportementaux et progression de recherche ;
 - 3 fins d’échec et 5 conclusions de campagne ;
@@ -57,25 +59,27 @@ Le projet n’emploie aucune bibliothèque externe côté client.
 npm run check
 npm test
 npm run build
+npm run qa
 ```
 
 - `npm run check` vérifie la syntaxe des modules JavaScript.
 - `npm test` exécute la suite de tests avec le moteur natif de Node.js.
 - `npm run build` produit le site statique dans `dist/`.
+- `npm run qa` enchaîne les trois contrôles et constitue la barrière de publication Vercel.
 
 ## Commandes
 
 - **Souris ou tactile** pour toutes les interactions.
-- **1 à 6** dans le laboratoire pour changer d’onglet.
+- **1 à 6**, puis **flèches**, **Début** et **Fin** dans le laboratoire pour changer d’onglet.
 - **Échap** pour fermer les fenêtres non urgentes.
-- Durant la réanimation, verrouiller le marqueur lorsqu’il traverse la zone stable.
+- **Espace** ou **A** durant la réanimation pour verrouiller le marqueur lorsqu’il traverse la zone stable.
 
 ## Déploiement sur Vercel
 
 Le dépôt contient déjà `vercel.json`.
 
 1. importer le dépôt dans Vercel ;
-2. conserver `npm run build` comme commande de construction ;
+2. conserver `npm run qa` comme commande de construction ;
 3. conserver `dist` comme dossier de sortie ;
 4. déployer.
 
@@ -95,7 +99,8 @@ lazarus-assembly/
 │   ├── styles.css      # direction artistique responsive
 │   └── visuals.js      # illustrations SVG procédurales
 ├── tests/
-│   └── logic.test.mjs
+│   ├── logic.test.mjs
+│   └── platform.test.mjs
 ├── tools/
 │   ├── build.mjs
 │   ├── check.mjs
@@ -125,9 +130,14 @@ La suite actuelle couvre notamment :
 - la création d’un sujet avec des valeurs bornées ;
 - les coûts et l’écoulement du temps ;
 - les raisons de blocage d’une action ;
+- les rendements décroissants et les coûts des événements ;
 - la résolution des missions ;
+- la difficulté, la rotation et la prévision des missions ;
+- la crise narrative du jour 13 et la garantie d’une fin au jour 14 ;
+- la stabilité de la simulation quel que soit le pas temporel ;
 - l’aller-retour d’une sauvegarde JSON ;
-- l’ouverture des conclusions au jour 14.
+- le filtrage des imports malformés et les erreurs de stockage ;
+- le serveur local, le cache hors-ligne et leurs frontières de sécurité.
 
 ## Licence
 

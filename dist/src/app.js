@@ -2,6 +2,7 @@ import {
   ACTIONS,
   APPROACHES,
   CAMPAIGN_DAYS,
+  DIFFICULTIES,
   INVENTORY_DEFS,
   SLOT_DEFS,
   SURGERY_STEPS,
@@ -37,12 +38,14 @@ import {
   loadSettings,
   loadState,
   missionAvailability,
+  missionForecast,
   performAction,
   projectedSurvival,
   recordSurgeryPass,
   refreshMarket,
   resolveEventChoice,
   resolveMission,
+  SETTINGS_KEY,
   saveSettings,
   saveState,
   selectedCost,
@@ -65,6 +68,7 @@ import {
 const app = document.querySelector('#app');
 const modalRoot = document.querySelector('#modal-root');
 const toastRoot = document.querySelector('#toast-root');
+const routeStatus = document.querySelector('#route-status');
 const saveFileInput = document.querySelector('#save-file-input');
 
 const audio = new AudioEngine();
@@ -75,6 +79,22 @@ let calibrationFrame = 0;
 let calibrationPosition = 0;
 let transientMissionResult = null;
 let settingsCache = loadSettings();
+let renderedModalKey = '';
+let modalReturnFocus = null;
+let announcedView = '';
+
+function hasStoredSettings() {
+  try {
+    return Boolean(globalThis.localStorage?.getItem?.(SETTINGS_KEY));
+  } catch {
+    return false;
+  }
+}
+
+if (!hasStoredSettings() && globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+  settingsCache.reducedMotion = true;
+  saveSettings(settingsCache);
+}
 
 const ICONS = {
   credits: '¤', research: '⌁', power: 'ϟ', suspicion: '◎', ethics: '◇',
@@ -88,13 +108,20 @@ function applySettings() {
   document.documentElement.classList.toggle('reduced-motion', Boolean(settings.reducedMotion));
   audio.setEnabled(settings.audio !== false);
   audio.setAmbientEnabled(settings.ambient !== false);
+  audio.setVolume(settings.volume ?? 0.75);
 }
 
 function persist() {
-  if (!state) return;
+  if (!state) return false;
   state.updatedAt = new Date().toISOString();
-  saveState(state);
+  const saved = saveState(state);
+  if (!saved && !persist.storageWarningShown) {
+    persist.storageWarningShown = true;
+    toast('La sauvegarde locale est indisponible. Exportez le dossier avant de quitter.', 'danger');
+  }
+  return saved;
 }
+persist.storageWarningShown = false;
 
 function toast(message, tone = 'info') {
   const node = document.createElement('div');
@@ -106,7 +133,49 @@ function toast(message, tone = 'info') {
   window.setTimeout(() => {
     node.classList.remove('is-visible');
     window.setTimeout(() => node.remove(), 280);
-  }, 3200);
+  }, tone === 'danger' ? 6500 : 4200);
+}
+
+function focusToken(element = document.activeElement) {
+  if (!(element instanceof HTMLElement) || !app.contains(element)) return null;
+  return {
+    id: element.id || '',
+    action: element.dataset.action || '',
+    key: element.dataset.id || element.dataset.tab || element.dataset.slot || element.dataset.section || element.dataset.mission || element.dataset.ending || ''
+  };
+}
+
+function restoreFocus(token) {
+  if (!token || modalRoot.firstElementChild) return;
+  let target = token.id ? document.getElementById(token.id) : null;
+  if (!target && token.action) {
+    target = [...app.querySelectorAll(`[data-action="${token.action}"]`)].find((candidate) => {
+      const key = candidate.dataset.id || candidate.dataset.tab || candidate.dataset.slot || candidate.dataset.section || candidate.dataset.mission || candidate.dataset.ending || '';
+      return key === token.key;
+    });
+  }
+  (target || app).focus({ preventScroll: true });
+}
+
+function viewAnnouncement() {
+  if (!state) return route === 'setup' ? 'Initialisation d’un nouveau protocole.' : 'Écran titre.';
+  if (state.phase === 'assembly') return 'Phase 1 : sélection des neuf modules corporels.';
+  if (state.phase === 'surgery') return state.surgery.complete
+    ? 'Réanimation terminée. Nommez le sujet.'
+    : `Phase 2 : réanimation, calibration ${state.surgery.scores.length + 1} sur 12.`;
+  if (state.phase === 'raising') {
+    const tab = TABS.find((item) => item.id === state.ui.activeTab)?.label || 'Habitat';
+    return `Jour ${state.day}, ${formatGameTime(state)}. Onglet ${tab}.`;
+  }
+  if (state.phase === 'ending') return `Conclusion : ${state.ending?.title || 'fin du protocole'}.`;
+  return '';
+}
+
+function announceCurrentView() {
+  const message = viewAnnouncement();
+  if (!message || message === announcedView) return;
+  announcedView = message;
+  routeStatus.textContent = message;
 }
 
 function formatNumber(value) {
@@ -128,7 +197,7 @@ function statTone(key, value) {
 function meter(label, value, key, detail = '') {
   const numeric = clamp(value);
   const tone = statTone(key, numeric);
-  return `<div class="meter meter-${tone}">
+  return `<div class="meter meter-${tone}" role="progressbar" aria-label="${escapeHtml(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(numeric)}">
     <div class="meter-head"><span><b>${ICONS[key] || '•'}</b>${escapeHtml(label)}</span><strong>${Math.round(numeric)}%</strong></div>
     <div class="meter-track"><span style="width:${numeric}%"></span></div>
     ${detail ? `<small>${escapeHtml(detail)}</small>` : ''}
@@ -141,7 +210,14 @@ function resourceCost(costs = {}) {
   return entries.map(([key, value]) => `<span class="cost-token"><b>${ICONS[key] || INVENTORY_DEFS[key]?.icon || '•'}</b>${formatNumber(value)} ${escapeHtml(humanizeStat(key))}</span>`).join('');
 }
 
+function disabledAttributes(availability, fallback = 'Action indisponible.') {
+  if (availability?.available) return '';
+  const reason = escapeHtml(availability?.reason || fallback);
+  return `aria-disabled="true" data-disabled-reason="${reason}" title="${reason}"`;
+}
+
 function render() {
+  const previousFocus = focusToken();
   cancelAnimationFrame(calibrationFrame);
   calibrationFrame = 0;
   applySettings();
@@ -161,11 +237,14 @@ function render() {
   }
 
   renderModalLayer();
+  announceCurrentView();
+  requestAnimationFrame(() => restoreFocus(previousFocus));
   if (state?.phase === 'surgery' && !state.surgery.complete) startCalibrationLoop();
 }
 
 function renderTitle() {
   const continuation = hasSave();
+  const continuationAvailability = { available: continuation, reason: 'Aucune sauvegarde locale disponible.' };
   return `<main class="title-screen">
     <div class="title-noise" aria-hidden="true"></div>
     <header class="title-topbar">
@@ -181,7 +260,7 @@ function renderTitle() {
       <p class="title-pitch">Assemblez un revenant à partir de neuf modules, déclenchez son éveil, puis accompagnez quatorze jours de survie clandestine. Chaque choix façonne son corps, son intelligence et ce qu’il pense de vous.</p>
       <div class="title-actions">
         <button class="button primary large" data-action="show-setup"><span>NOUVEAU PROTOCOLE</span><b>↝</b></button>
-        <button class="button secondary large" data-action="continue-game" ${continuation ? '' : 'disabled'}><span>CONTINUER</span><b>${continuation ? '▤' : '—'}</b></button>
+        <button class="button secondary large" data-action="continue-game" ${disabledAttributes(continuationAvailability)}><span>CONTINUER</span><b>${continuation ? '▤' : '—'}</b></button>
       </div>
       <button class="text-button" data-action="open-help">Comment fonctionne le protocole ?</button>
     </section>
@@ -191,7 +270,7 @@ function renderTitle() {
       <article><b>08</b><span>conclusions selon votre conduite</span></article>
       <article><b>∞</b><span>profils comportementaux émergents</span></article>
     </section>
-    <footer class="title-footer"><span>VERSION 1.0.0</span><span>SAUVEGARDE LOCALE · JOUABLE HORS LIGNE</span><span>SCIENCE ENTIÈREMENT FICTIONNELLE</span></footer>
+    <footer class="title-footer"><span>VERSION 1.1.0</span><span>SAUVEGARDE LOCALE · JOUABLE HORS LIGNE</span><span>SCIENCE ENTIÈREMENT FICTIONNELLE</span></footer>
   </main>`;
 }
 
@@ -213,6 +292,9 @@ function renderSetup() {
         <label><span>Nom de l’opérateur</span><input id="operator-name" name="operator" maxlength="40" value="Dr. Moreau" required /></label>
         <label><span>Nom du laboratoire</span><input id="lab-name" name="lab" maxlength="50" value="Sous-sol 17" required /></label>
         <label><span>Graine de simulation <small>optionnelle</small></span><input id="game-seed" name="seed" maxlength="60" placeholder="Laisser vide pour une partie unique" /></label>
+        <fieldset class="difficulty-selector"><legend>Intensité de la campagne</legend><div>
+          ${DIFFICULTIES.map((difficulty) => `<label><input type="radio" name="difficulty" value="${difficulty.id}" ${difficulty.id === 'standard' ? 'checked' : ''} /><span><b>${difficulty.icon} ${escapeHtml(difficulty.title)}</b><small>${escapeHtml(difficulty.description)}</small></span></label>`).join('')}
+        </div></fieldset>
         <div class="protocol-warning"><b>NOTE NEX</b><p>Les actes biologiques montrés sont abstraits, fictifs et non reproductibles. Le jeu traite surtout de responsabilité, de santé et de relation.</p></div>
         <button type="submit" class="button primary large" data-action="start-game">Ouvrir le catalogue biologique <b>↝</b></button>
       </form>
@@ -246,6 +328,7 @@ function renderAssembly() {
       <div class="phase-steps"><span class="active">01 · SOURCING</span><span>02 · ASSEMBLAGE</span><span>03 · ÉVEIL</span></div>
       <div class="header-actions"><span class="currency">¤ ${formatNumber(state.credits)}</span><button class="icon-button" data-action="open-settings" aria-label="Paramètres">⚙</button></div>
     </header>
+    <h1 class="sr-only">Assemblage du sujet</h1>
 
     <section class="assembly-layout">
       <aside class="module-sidebar">
@@ -273,7 +356,7 @@ function renderAssembly() {
             <div><span>Budget engagé</span><strong>${formatNumber(total)} ¤</strong><small>Disponible : ${formatNumber(state.credits)} ¤</small></div>
             <div><span>Cohérence globale</span><strong>${compatibility >= 75 ? 'Haute' : compatibility >= 55 ? 'Acceptable' : 'Fragile'}</strong><small>Qualité, intégrité, fraîcheur et symétrie</small></div>
           </div>
-          <button class="button primary commit-button" data-action="commit-assembly" ${commit.available ? '' : 'disabled'}><span>Valider l’assemblage</span><b>↝</b><small>${commit.available ? `${formatNumber(total)} crédits` : escapeHtml(commit.reason)}</small></button>
+          <button class="button primary commit-button" data-action="commit-assembly" ${disabledAttributes(commit)}><span>Valider l’assemblage</span><b>↝</b><small>${commit.available ? `${formatNumber(total)} crédits` : escapeHtml(commit.reason)}</small></button>
         </div>
       </section>
 
@@ -372,9 +455,10 @@ function renderSurgery() {
             <div class="scope-grid"></div><div class="target-zone" style="left:${target.left}%;width:${target.width}%"><span>ZONE STABLE</span></div><div id="calibration-marker" class="calibration-marker"><i></i></div>
           </div>
           <div class="calibration-actions">
-            <button class="button primary large" data-action="surgery-lock">VERROUILLER AU SIGNAL <b>⌁</b></button>
-            <button class="button secondary" data-action="surgery-assist">Assistance automatique <small>score plafonné à 74</small></button>
+            <button class="button primary large" data-action="surgery-lock" aria-keyshortcuts="Space">${state.settings.reducedMotion ? 'VALIDER LA MESURE STATIQUE' : 'VERROUILLER AU SIGNAL'} <b>⌁</b></button>
+            <button class="button secondary" data-action="surgery-assist" aria-keyshortcuts="A">Assistance automatique <small>score plafonné à 74</small></button>
           </div>
+          <small class="control-hint">Clavier : Espace pour verrouiller · A pour l’assistance${state.settings.reducedMotion ? ' · le mode statique applique le plafond d’assistance' : ''}</small>
           <small class="fiction-note">La procédure NEX est une mécanique de science-fiction abstraite, sans correspondance médicale réelle.</small>
         </section>`}
       </section>
@@ -393,9 +477,16 @@ function startCalibrationLoop() {
   const marker = document.querySelector('#calibration-marker');
   if (!marker) return;
   const reduced = Boolean((state?.settings || settingsCache).reducedMotion);
+  if (reduced) {
+    const target = surgeryTarget();
+    calibrationPosition = target.left + target.width / 2;
+    marker.style.left = `${calibrationPosition}%`;
+    marker.classList.add('is-static');
+    return;
+  }
   const offset = state.surgery.scores.length * 0.173;
   const loop = (time) => {
-    const speed = reduced ? 3700 : 2200;
+    const speed = 2200;
     const cycle = (time / speed + offset) % 2;
     calibrationPosition = cycle <= 1 ? cycle * 100 : (2 - cycle) * 100;
     marker.style.left = `${calibrationPosition}%`;
@@ -404,32 +495,56 @@ function startCalibrationLoop() {
   calibrationFrame = requestAnimationFrame(loop);
 }
 
+function currentObjective() {
+  const creature = state.creature;
+  if (state.campaignReady) return { icon: '14', title: 'Choisir une conclusion', text: 'Le protocole est arrivé à son terme. Consultez les issues rendues possibles par vos décisions.', tab: 'records', section: 'conclusion' };
+  if (creature.needs.tissue <= 38 || creature.needs.infection >= 52) return { icon: '✚', title: 'Stabiliser les tissus', text: 'L’intégrité biologique devient prioritaire. Un diagnostic ou un soin évitera une cascade de complications.', tab: 'clinic' };
+  if (creature.needs.hydration <= 38) return { icon: '◇', title: 'Rétablir l’hydratation', text: 'La déshydratation accélère les complications et la perte d’intégrité.', tab: 'habitat' };
+  if (creature.needs.nutrition <= 38) return { icon: '◒', title: 'Rétablir la nutrition', text: 'Les réserves sont basses. Nourrir le sujet protège les prochaines heures.', tab: 'habitat' };
+  if (state.suspicion >= 68) return { icon: '◎', title: 'Réduire l’exposition', text: 'La couverture du laboratoire est fragile. Évitez les approches directes et améliorez le camouflage.', tab: 'workshop' };
+  if (!state.missionHistory.some((entry) => entry.day === state.day)) return { icon: '▦', title: 'Préparer une sortie', text: 'Les réserves sont stables : choisissez une mission et une approche adaptées au profil du sujet.', tab: 'city' };
+  if (creature.personality.trust < 42) return { icon: '∞', title: 'Construire la confiance', text: 'La survie est assurée pour l’instant ; la qualité de la relation déterminera les conclusions possibles.', tab: 'habitat' };
+  if (creature.attributes.cognition < 38 || creature.attributes.empathy < 34) return { icon: '⌁', title: 'Développer l’autonomie', text: 'Un apprentissage mesuré ouvre des solutions au-delà du simple contrôle.', tab: 'training' };
+  return { icon: '◌', title: 'Consolider le protocole', text: 'Maintenez les besoins, diversifiez les interactions et préparez plusieurs issues avant le jour 14.', tab: 'records', section: 'overview' };
+}
+
+function campaignProgress() {
+  const elapsedHours = Math.max(0, (state.day - 1) * 24 + state.hour - 6);
+  return clamp(elapsedHours / ((CAMPAIGN_DAYS - 1) * 24) * 100);
+}
+
 function renderGame() {
   const creature = state.creature;
   const profile = behaviorProfile(state);
-  const progress = clamp((state.day - 1 + state.hour / 24) / CAMPAIGN_DAYS * 100);
+  const difficulty = DIFFICULTIES.find((item) => item.id === state.difficulty) || DIFFICULTIES[1];
+  const progress = campaignProgress();
+  const objective = currentObjective();
   return `<main class="game-shell">
     <header class="game-header">
-      <div class="brand-mini"><span class="brand-mark">L</span><div><b>LAZARUS // ASSEMBLY</b><small>${escapeHtml(state.profile.labName)}</small></div></div>
+      <div class="brand-mini"><span class="brand-mark">L</span><div><b>LAZARUS // ASSEMBLY</b><small>${escapeHtml(state.profile.labName)} · ${escapeHtml(difficulty.title)}</small></div></div>
       <div class="campaign-clock"><div><span>JOUR <b>${String(state.day).padStart(2, '0')}</b> / ${CAMPAIGN_DAYS}</span><strong>${formatGameTime(state)}</strong></div><i><b style="width:${progress}%"></b></i></div>
       <div class="header-resources"><span title="Crédits"><b>¤</b>${formatNumber(state.credits)}</span><span title="Recherche"><b>⌁</b>${formatNumber(state.research)}</span><span title="Énergie"><b>ϟ</b>${Math.round(state.power)}%</span><span class="${statTone('suspicion', state.suspicion)}" title="Suspicion"><b>◎</b>${Math.round(state.suspicion)}%</span></div>
       <div class="header-buttons"><button class="icon-button" data-action="quick-save" aria-label="Sauvegarder">▤</button><button class="icon-button" data-action="open-settings" aria-label="Paramètres">⚙</button></div>
     </header>
+    <h1 class="sr-only">Laboratoire de ${escapeHtml(state.profile.labName)}</h1>
+
+    <div class="mobile-resource-hud" aria-label="Ressources essentielles"><span>Crédits<strong>¤ ${formatNumber(state.credits)}</strong></span><span>Recherche<strong>⌁ ${formatNumber(state.research)}</strong></span><span>Énergie<strong>ϟ ${Math.round(state.power)}%</strong></span><span>Suspicion<strong>◎ ${Math.round(state.suspicion)}%</strong></span></div>
 
     <div class="game-layout">
       <aside class="game-nav">
         <div class="subject-mini"><span>${escapeHtml(creature.name.slice(0, 1).toUpperCase())}</span><div><strong>${escapeHtml(creature.name)}</strong><small>${escapeHtml(profile.title)}</small></div><i class="${statTone('tissue', creature.needs.tissue)}"></i></div>
-        <nav>${TABS.map((tab) => `<button class="nav-tab ${state.ui.activeTab === tab.id ? 'active' : ''}" data-action="switch-tab" data-tab="${tab.id}" title="${escapeHtml(tab.label)} (${tab.shortcut})"><b>${tab.icon}</b><span>${escapeHtml(tab.label)}</span><kbd>${tab.shortcut}</kbd></button>`).join('')}</nav>
+        <nav role="tablist" aria-label="Sections du laboratoire">${TABS.map((tab) => `<button id="lab-tab-${tab.id}" role="tab" aria-selected="${state.ui.activeTab === tab.id}" aria-controls="game-tab-panel" aria-keyshortcuts="${tab.shortcut}" tabindex="${state.ui.activeTab === tab.id ? '0' : '-1'}" class="nav-tab ${state.ui.activeTab === tab.id ? 'active' : ''}" data-action="switch-tab" data-tab="${tab.id}" title="${escapeHtml(tab.label)} (${tab.shortcut})"><b>${tab.icon}</b><span>${escapeHtml(tab.label)}</span><kbd>${tab.shortcut}</kbd></button>`).join('')}</nav>
         <div class="nav-bottom"><button class="button secondary compact" data-action="sleep-until-morning"><span>Passer à 06:00</span><b>☾</b></button><small>Les besoins continuent d’évoluer.</small></div>
       </aside>
 
       <section class="game-main">
+        <section class="game-objective-banner" aria-labelledby="daily-objective-title"><span>${objective.icon}</span><div><small class="eyebrow">OBJECTIF PRIORITAIRE</small><strong id="daily-objective-title">${escapeHtml(objective.title)}</strong><p>${escapeHtml(objective.text)}</p></div><button class="button secondary compact" data-action="follow-objective" data-tab="${objective.tab}" data-section="${objective.section || ''}" aria-label="Voir l’objectif : ${escapeHtml(objective.title)}">VOIR</button></section>
         <div class="lab-viewport panel">
           <div class="lab-viewport-top"><span>CAMÉRA // HABITAT PRINCIPAL</span><div><i class="live-dot"></i>EN DIRECT</div></div>
           ${labScene(state)}
           <div class="subject-caption"><div><p class="eyebrow">SUJET ${escapeHtml(creature.id.slice(-6).toUpperCase())}</p><h2>${escapeHtml(creature.name)}</h2></div><span><b>${profile.icon}</b>${escapeHtml(profile.title)}</span></div>
         </div>
-        <div class="tab-view">${renderActiveTab()}</div>
+        <div id="game-tab-panel" class="tab-view" role="tabpanel" aria-labelledby="lab-tab-${state.ui.activeTab}" tabindex="0">${renderActiveTab()}</div>
       </section>
 
       <aside class="status-rail">
@@ -442,7 +557,7 @@ function renderGame() {
 }
 
 function tabHeading(kicker, title, description, aside = '') {
-  return `<header class="tab-heading"><div><p class="eyebrow">${escapeHtml(kicker)}</p><h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p></div>${aside}</header>`;
+  return `<header class="tab-heading"><div><p class="eyebrow">${escapeHtml(kicker)}</p><h2>${escapeHtml(title)}</h2><p>${escapeHtml(description)}</p></div>${aside}</header>`;
 }
 
 function renderActiveTab() {
@@ -460,8 +575,9 @@ function renderActiveTab() {
 function renderActionCards(section) {
   return `<div class="action-grid">${(ACTIONS[section] || []).map((action) => {
     const availability = actionAvailability(state, action);
-    return `<button class="action-card" data-action="perform-action" data-id="${action.id}" ${availability.available ? '' : 'disabled'}>
-      <span class="action-icon">${action.icon}</span><div class="action-copy"><h3>${escapeHtml(action.title)}</h3><p>${escapeHtml(action.description)}</p><div class="action-meta"><span>◷ ${formatDuration(action.time)}</span>${resourceCost(action.costs)}</div>${availability.available ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</div><i>↝</i>
+    const repetitionNote = availability.repetition?.reduced ? `<small class="repetition-note">Rendement aujourd’hui : ${Math.round(availability.repetition.multiplier * 100)}% · variez les interactions</small>` : '';
+    return `<button class="action-card" data-action="perform-action" data-id="${action.id}" ${disabledAttributes(availability)}>
+      <span class="action-icon">${action.icon}</span><div class="action-copy"><h3>${escapeHtml(action.title)}</h3><p>${escapeHtml(action.description)}</p><div class="action-meta"><span>◷ ${formatDuration(action.time)}</span>${resourceCost(action.costs)}</div>${repetitionNote}${availability.available ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</div><i>↝</i>
     </button>`;
   }).join('')}</div>`;
 }
@@ -499,13 +615,27 @@ function selectedMission() {
   return mission;
 }
 
+function renderMissionCard(item, selected) {
+  return `<button class="mission-card ${item.uid === selected?.uid ? 'selected' : ''} ${item.completed ? 'completed' : ''}" data-action="select-mission" data-mission="${item.uid}"><span class="mission-icon">${escapeHtml(item.icon)}</span><div><small>${escapeHtml(item.district)}</small><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p><footer><span>◷ ${item.time} h</span><span>Risque ${Math.round(item.risk)}%</span><span>${item.completed ? escapeHtml(humanizeStat(item.result?.tier || 'success')) : 'Disponible'}</span></footer></div><i>${item.completed ? '✓' : '↝'}</i></button>`;
+}
+
+function renderApproachCard(mission, approach) {
+  const availability = missionAvailability(state, mission, approach);
+  const forecast = missionForecast(state, mission, approach);
+  const detail = availability.available && forecast
+    ? `${forecast.label} · issue utile ${forecast.viableChance}% · succès franc ${forecast.successChance}% · risque ${Math.round(forecast.risk)}`
+    : availability.reason;
+  return `<button class="approach-card forecast-${availability.available ? forecast?.id || 'uncertain' : 'locked'}" data-action="resolve-mission" data-mission="${mission.uid}" data-approach="${approach.id}" ${disabledAttributes(availability)}><span>${escapeHtml(approach.icon)}</span><div><strong>${escapeHtml(approach.title)}</strong><p>${escapeHtml(approach.description)}</p><small>${escapeHtml(detail)}</small></div><i>↝</i></button>`;
+}
+
 function renderCityTab() {
   const mission = selectedMission();
-  return `${tabHeading('EXTÉRIEUR // VILLE CONTEMPORAINE', 'Sortir sans révéler l’impossible', 'Récupérez de quoi maintenir le laboratoire. La réussite dépend du corps assemblé, de l’éducation et de votre discrétion.', `<div class="tab-score ${statTone('suspicion', state.suspicion)}"><span>Exposition publique</span><b>${Math.round(state.suspicion)}% suspicion</b><small>${state.suspicion < 35 ? 'Couverture crédible' : state.suspicion < 70 ? 'Anomalies remarquées' : 'Enquête probable'}</small></div>`)}
-    <div class="mission-layout">
-      <div class="mission-list">${state.missions.map((item) => `<button class="mission-card ${item.uid === mission?.uid ? 'selected' : ''} ${item.completed ? 'completed' : ''}" data-action="select-mission" data-mission="${item.uid}"><span class="mission-icon">${item.icon}</span><div><small>${escapeHtml(item.district)}</small><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p><footer><span>◷ ${item.time} h</span><span>Risque ${Math.round(item.risk)}%</span><span>${item.completed ? humanizeStat(item.result?.tier || 'success') : 'Disponible'}</span></footer></div><i>${item.completed ? '✓' : '↝'}</i></button>`).join('')}</div>
-      ${mission ? `<section class="mission-plan panel"><div class="mission-plan-head"><span>${mission.icon}</span><div><p class="eyebrow">PLANIFICATION</p><h2>${escapeHtml(mission.title)}</h2><small>${escapeHtml(mission.district)} · ${mission.time} h</small></div></div><p>${escapeHtml(mission.description)}</p><div class="expected-rewards"><small>RÉCUPÉRATION POSSIBLE</small><div>${Object.entries(mission.rewards).map(([key, range]) => `<span><b>${ICONS[key] || INVENTORY_DEFS[key]?.icon || '•'}</b>${escapeHtml(humanizeStat(key))} ${Array.isArray(range) ? `${range[0]}–${range[1]}` : range}</span>`).join('')}</div></div><h3>Choisir une approche</h3><div class="approach-list">${APPROACHES.map((approach) => { const availability = missionAvailability(state, mission, approach); return `<button class="approach-card" data-action="resolve-mission" data-mission="${mission.uid}" data-approach="${approach.id}" ${availability.available ? '' : 'disabled'}><span>${approach.icon}</span><div><strong>${escapeHtml(approach.title)}</strong><p>${escapeHtml(approach.description)}</p><small>${availability.available ? `Risque modifié ${approach.riskMod >= 0 ? '+' : ''}${approach.riskMod} · récompense ×${approach.rewardMod}` : escapeHtml(availability.reason)}</small></div><i>↝</i></button>`; }).join('')}</div></section>` : '<section class="mission-plan empty-state">Aucune mission disponible.</section>'}
-    </div>`;
+  const exposure = state.suspicion < 35 ? 'Couverture crédible' : state.suspicion < 70 ? 'Anomalies remarquées' : 'Enquête probable';
+  const missionPlan = mission
+    ? `<section class="mission-plan panel"><div class="mission-plan-head"><span>${escapeHtml(mission.icon)}</span><div><p class="eyebrow">PLANIFICATION</p><h2>${escapeHtml(mission.title)}</h2><small>${escapeHtml(mission.district)} · ${mission.time} h</small></div></div><p>${escapeHtml(mission.description)}</p><div class="expected-rewards"><small>RÉCUPÉRATION POSSIBLE</small><div>${Object.entries(mission.rewards).map(([key, range]) => `<span><b>${ICONS[key] || INVENTORY_DEFS[key]?.icon || '•'}</b>${escapeHtml(humanizeStat(key))} ${Array.isArray(range) ? `${range[0]}–${range[1]}` : range}</span>`).join('')}</div></div><h3>Choisir une approche</h3><div class="approach-list">${APPROACHES.map((approach) => renderApproachCard(mission, approach)).join('')}</div></section>`
+    : '<section class="mission-plan empty-state">Aucune mission disponible.</section>';
+  return `${tabHeading('EXTÉRIEUR // VILLE CONTEMPORAINE', 'Sortir sans révéler l’impossible', 'Récupérez de quoi maintenir le laboratoire. La réussite dépend du corps assemblé, de l’éducation et de votre discrétion.', `<div class="tab-score ${statTone('suspicion', state.suspicion)}"><span>Exposition publique</span><b>${Math.round(state.suspicion)}% suspicion</b><small>${exposure}</small></div>`)}
+    <div class="mission-layout"><div class="mission-list">${state.missions.map((item) => renderMissionCard(item, mission)).join('')}</div>${missionPlan}</div>`;
 }
 
 function renderWorkshopTab() {
@@ -513,7 +643,7 @@ function renderWorkshopTab() {
     <div class="upgrade-grid">${UPGRADES.map((upgrade) => {
       const availability = upgradeAvailability(state, upgrade);
       const level = state.upgrades[upgrade.id] || 0;
-      return `<article class="upgrade-card ${level >= upgrade.levelMax ? 'maxed' : ''}"><div class="upgrade-top"><span>${upgrade.icon}</span><div><small>NIVEAU ${level}/${upgrade.levelMax}</small><h3>${escapeHtml(upgrade.title)}</h3></div></div><p>${escapeHtml(upgrade.description)}</p><div class="level-pips">${Array.from({ length: upgrade.levelMax }, (_, index) => `<i class="${index < level ? 'filled' : ''}"></i>`).join('')}</div><footer><div>${availability.cost ? resourceCost(availability.cost) : '<span class="cost-free">Installation complète</span>'}</div><button class="button ${availability.available ? 'primary' : 'secondary'} compact" data-action="buy-upgrade" data-id="${upgrade.id}" ${availability.available ? '' : 'disabled'}>${level >= upgrade.levelMax ? 'MAXIMUM' : 'INSTALLER'}${availability.available ? ' ↝' : ''}</button></footer>${!availability.available && level < upgrade.levelMax ? `<small class="unavailable">${escapeHtml(availability.reason)}</small>` : ''}</article>`;
+      return `<article class="upgrade-card ${level >= upgrade.levelMax ? 'maxed' : ''}"><div class="upgrade-top"><span>${upgrade.icon}</span><div><small>NIVEAU ${level}/${upgrade.levelMax}</small><h3>${escapeHtml(upgrade.title)}</h3></div></div><p>${escapeHtml(upgrade.description)}</p><div class="level-pips">${Array.from({ length: upgrade.levelMax }, (_, index) => `<i class="${index < level ? 'filled' : ''}"></i>`).join('')}</div><footer><div>${availability.cost ? resourceCost(availability.cost) : '<span class="cost-free">Installation complète</span>'}</div><button class="button ${availability.available ? 'primary' : 'secondary'} compact" data-action="buy-upgrade" data-id="${upgrade.id}" ${disabledAttributes(availability)}>${level >= upgrade.levelMax ? 'MAXIMUM' : 'INSTALLER'}${availability.available ? ' ↝' : ''}</button></footer>${!availability.available && level < upgrade.levelMax ? `<small class="unavailable">${escapeHtml(availability.reason)}</small>` : ''}</article>`;
     }).join('')}</div>`;
 }
 
@@ -522,7 +652,7 @@ function renderRecordsTab() {
     ['overview', 'Vue générale'], ['anatomy', 'Anatomie'], ['journal', 'Journal'], ['saves', 'Sauvegardes'], ['conclusion', 'Conclusion']
   ];
   return `${tabHeading('DOSSIER LAZARUS // ARCHIVES', 'Tout ce que le laboratoire sait', 'Anatomie, décisions, incidents et possibilités de sortie sont consignés ici.', '')}
-    <nav class="records-nav">${sections.map(([id, label]) => `<button class="${state.ui.recordsSection === id ? 'active' : ''}" data-action="records-section" data-section="${id}">${escapeHtml(label)}</button>`).join('')}</nav>
+    <nav class="records-nav" aria-label="Sections du dossier">${sections.map(([id, label]) => `<button aria-current="${state.ui.recordsSection === id ? 'page' : 'false'}" class="${state.ui.recordsSection === id ? 'active' : ''}" data-action="records-section" data-section="${id}">${escapeHtml(label)}</button>`).join('')}</nav>
     <div class="records-content">${renderRecordsSection()}</div>`;
 }
 
@@ -548,11 +678,11 @@ function renderRecordsSection() {
 
 function renderConclusionRecord() {
   if (state.day < CAMPAIGN_DAYS) {
-    const percent = clamp((state.day - 1 + state.hour / 24) / CAMPAIGN_DAYS * 100);
+    const percent = campaignProgress();
     return `<section class="conclusion-locked panel"><span class="lock-sigil">${CAMPAIGN_DAYS - state.day + 1}</span><div><p class="eyebrow">PROTOCOLE EN COURS</p><h2>La conclusion s’ouvrira au jour ${CAMPAIGN_DAYS}</h2><p>Il reste environ ${Math.max(0, CAMPAIGN_DAYS - state.day)} jours pour stabiliser le corps, développer son autonomie et décider quelle relation vous construisez.</p><i><b style="width:${percent}%"></b></i><small>${Math.round(percent)}% du protocole écoulé</small></div></section>`;
   }
   const options = campaignOptions(state);
-  return `<section class="ending-options"><header><p class="eyebrow">JOUR ${CAMPAIGN_DAYS} // DÉCISION IRRÉVERSIBLE</p><h2>Que devient ${escapeHtml(state.creature.name)} ?</h2><p>Les possibilités reflètent son état réel et vos méthodes. Une conclusion verrouillée peut être comprise, mais pas choisie.</p></header><div class="ending-option-grid">${options.map((option) => `<article class="ending-option ${option.available ? '' : 'locked'}"><span>${option.icon}</span><div><small>SCORE ${Math.round(option.score)}</small><h3>${escapeHtml(option.title.replace(/^Fin — /, ''))}</h3><p>${escapeHtml(option.text)}</p><em>${escapeHtml(option.reason)}</em></div><button class="button ${option.available ? 'primary' : 'secondary'}" data-action="choose-ending" data-ending="${option.id}" ${option.available ? '' : 'disabled'}>${option.available ? 'CHOISIR CETTE FIN ↝' : 'CONDITION INSUFFISANTE'}</button></article>`).join('')}</div></section>`;
+  return `<section class="ending-options"><header><p class="eyebrow">JOUR ${CAMPAIGN_DAYS} // DÉCISION IRRÉVERSIBLE</p><h2>Que devient ${escapeHtml(state.creature.name)} ?</h2><p>Les possibilités reflètent son état réel et vos méthodes. Une conclusion verrouillée peut être comprise, mais pas choisie.</p></header><div class="ending-option-grid">${options.map((option) => `<article class="ending-option ${option.available ? '' : 'locked'}"><span>${option.icon}</span><div><small>SCORE ${Math.round(option.score)}</small><h3>${escapeHtml(option.title.replace(/^Fin — /, ''))}</h3><p>${escapeHtml(option.text)}</p><em>${escapeHtml(option.reason)}</em></div><button class="button ${option.available ? 'primary' : 'secondary'}" data-action="choose-ending" data-ending="${option.id}" ${disabledAttributes(option)}>${option.available ? 'CHOISIR CETTE FIN ↝' : 'CONDITION INSUFFISANTE'}</button></article>`).join('')}</div></section>`;
 }
 
 function renderEnding() {
@@ -561,7 +691,7 @@ function renderEnding() {
   const profile = creature ? behaviorProfile(state) : null;
   return `<main class="ending-screen ending-${escapeHtml(ending?.tone || 'ambiguous')}">
     <div class="ending-background"><span></span><i></i></div>
-    <header><div class="brand-mini"><span class="brand-mark">L</span><div><b>LAZARUS // ASSEMBLY</b><small>DOSSIER CLOS</small></div></div><button class="icon-button" data-action="open-settings">⚙</button></header>
+    <header><div class="brand-mini"><span class="brand-mark">L</span><div><b>LAZARUS // ASSEMBLY</b><small>DOSSIER CLOS</small></div></div><button class="icon-button" data-action="open-settings" aria-label="Paramètres">⚙</button></header>
     <section class="ending-story">
       <span class="ending-icon">${ending?.icon || '∅'}</span>
       <p class="eyebrow">CONCLUSION // JOUR ${state.day} · ${formatGameTime(state)}</p>
@@ -581,17 +711,47 @@ function modalFrame(content, options = {}) {
 
 function renderModalLayer() {
   let markup = '';
+  let modalKey = '';
   if (activeModal === 'settings') markup = renderSettingsModal();
   else if (activeModal === 'help') markup = renderHelpModal();
+  else if (activeModal === 'new-game') markup = renderNewGameModal();
   else if (activeModal === 'delete') markup = renderDeleteModal();
   else if (transientMissionResult) markup = renderMissionResultModal();
   else if (state?.pendingEvent) markup = renderEventModal();
   else if (state?.ui?.tutorialOpen) markup = renderTutorialModal();
+
+  if (activeModal) modalKey = activeModal;
+  else if (transientMissionResult) modalKey = `mission:${transientMissionResult.mission.uid}`;
+  else if (state?.pendingEvent) modalKey = `event:${state.pendingEvent.id}`;
+  else if (state?.ui?.tutorialOpen) modalKey = `tutorial:${state.ui.tutorialIndex}`;
+
+  const wasOpen = Boolean(renderedModalKey);
+  const opening = Boolean(modalKey && modalKey !== renderedModalKey);
+  if (opening && !wasOpen) modalReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   modalRoot.innerHTML = markup;
+
+  if (markup) {
+    if (opening) {
+      const initialFocus = modalRoot.querySelector('[autofocus], input:not([type="hidden"]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])');
+      initialFocus?.focus({ preventScroll: true });
+    }
+    app.inert = true;
+    app.setAttribute('aria-hidden', 'true');
+  } else {
+    app.inert = false;
+    app.removeAttribute('aria-hidden');
+    if (wasOpen) {
+      const returnTarget = modalReturnFocus?.isConnected ? modalReturnFocus : app;
+      requestAnimationFrame(() => returnTarget.focus({ preventScroll: true }));
+      modalReturnFocus = null;
+    }
+  }
+  renderedModalKey = modalKey;
 }
 
 function renderSettingsModal() {
   const settings = state?.settings || settingsCache;
+  const volume = Math.round((settings.volume ?? 0.75) * 100);
   const content = `<header class="modal-header"><p class="eyebrow">SYSTÈME</p><h2 id="modal-title">Paramètres</h2><p>Les options d’accessibilité sont appliquées immédiatement.</p></header><div class="settings-list">
     ${[
       ['audio', 'Effets sonores', 'Signaux procéduraux de l’interface.'],
@@ -601,6 +761,7 @@ function renderSettingsModal() {
       ['highContrast', 'Contraste renforcé', 'Accentue les contours et les niveaux de gris.'],
       ['tutorial', 'Tutoriel au réveil', 'Affiche quatre écrans d’aide lors d’une nouvelle partie.']
     ].map(([key, label, text]) => `<label class="setting-row"><span><strong>${escapeHtml(label)}</strong><small>${escapeHtml(text)}</small></span><input type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}/><i></i></label>`).join('')}
+    <label class="volume-setting"><span><strong>Volume général</strong><small>Règle les signaux et l’ambiance sans modifier leur équilibre.</small></span><input type="range" min="0" max="1" step="0.05" value="${volume / 100}" data-setting="volume" aria-label="Volume général"/><output data-volume-output>${volume}%</output></label>
   </div><footer class="modal-footer"><button class="button primary" data-action="close-modal">Terminé</button></footer>`;
   return modalFrame(content, { size: 'small' });
 }
@@ -608,6 +769,11 @@ function renderSettingsModal() {
 function renderHelpModal() {
   const content = `<header class="modal-header"><p class="eyebrow">DOSSIER D’ORIENTATION</p><h2 id="modal-title">Créer, éveiller, élever</h2><p>LAZARUS // ASSEMBLY est une simulation narrative solo. Elle ne cherche pas à enseigner une procédure réelle.</p></header><div class="help-grid"><article><span>01</span><div><h3>Assembler</h3><p>Choisissez un encéphale, une tête, un tronc, deux organes et quatre membres. Prix, qualité, profil et symétrie déterminent la compatibilité.</p></div></article><article><span>02</span><div><h3>Réanimer</h3><p>Verrouillez douze calibrations. Votre précision se combine à la compatibilité pour créer l’état de départ du sujet.</p></div></article><article><span>03</span><div><h3>Élever</h3><p>Nourrissez, soignez, dialoguez et enseignez. Besoins, aptitudes et personnalité évoluent en continu.</p></div></article><article><span>04</span><div><h3>Rester caché</h3><p>Les ressources viennent de sorties en ville. Plus elles sont directes, plus la suspicion et le danger augmentent.</p></div></article><article><span>05</span><div><h3>Assumer</h3><p>Au jour 14, les fins disponibles dépendent de l’autonomie, du lien, des méthodes et de la santé du sujet.</p></div></article><article><span>⌨</span><div><h3>Commandes</h3><p>Souris ou tactile. Dans le laboratoire, les touches 1 à 6 changent d’onglet. Échap ferme les fenêtres non urgentes.</p></div></article></div><div class="fiction-banner"><b>Science-fiction responsable</b><p>Le fluide NEX, les greffes, la réanimation et leurs instruments sont volontairement abstraits et impossibles à reproduire.</p></div><footer class="modal-footer"><button class="button primary" data-action="close-modal">Compris</button></footer>`;
   return modalFrame(content, { size: 'large' });
+}
+
+function renderNewGameModal() {
+  const content = `<header class="modal-header danger"><p class="eyebrow">SAUVEGARDE EXISTANTE</p><h2 id="modal-title">Ouvrir un nouveau protocole ?</h2><p>Le nouveau dossier remplacera la sauvegarde automatique actuelle lorsque vous validerez le formulaire. Exportez d’abord le dossier depuis l’onglet Sauvegardes si vous souhaitez le conserver.</p></header><footer class="modal-footer split"><button class="button secondary" data-action="close-modal">Conserver le dossier actuel</button><button class="button danger" data-action="confirm-new-protocol">Préparer un nouveau dossier</button></footer>`;
+  return modalFrame(content, { size: 'small', closable: false });
 }
 
 function renderDeleteModal() {
@@ -625,7 +791,7 @@ function renderMissionResultModal() {
 
 function renderEventModal() {
   const event = state.pendingEvent;
-  const content = `<header class="modal-header event-header"><span class="event-icon">${event.icon}</span><p class="eyebrow">ÉVÉNEMENT // JOUR ${state.day}</p><h2 id="modal-title">${escapeHtml(event.title)}</h2><p>${escapeHtml(event.body)}</p></header><div class="event-choices">${event.choices.map((choice) => { const availability = eventChoiceAvailability(state, event, choice); return `<button data-action="event-choice" data-choice="${choice.id}" ${availability.available ? '' : 'disabled'}><span>↝</span><div><strong>${escapeHtml(choice.label)}</strong><p>${escapeHtml(choice.text)}</p><footer>${resourceCost(choice.costs)}${choice.effects ? `<small>${escapeHtml(summarizeEffects(choice.effects))}</small>` : ''}</footer>${availability.available ? '' : `<em>${escapeHtml(availability.reason)}</em>`}</div></button>`; }).join('')}</div>`;
+  const content = `<header class="modal-header event-header"><span class="event-icon">${escapeHtml(event.icon)}</span><p class="eyebrow">ÉVÉNEMENT // JOUR ${state.day}</p><h2 id="modal-title">${escapeHtml(event.title)}</h2><p>${escapeHtml(event.body)}</p></header><div class="event-choices">${event.choices.map((choice) => { const availability = eventChoiceAvailability(state, event, choice); return `<button data-action="event-choice" data-choice="${escapeHtml(choice.id)}" ${disabledAttributes(availability)}><span>↝</span><div><strong>${escapeHtml(choice.label)}</strong><p>${escapeHtml(choice.text)}</p><footer>${resourceCost(choice.costs)}${choice.effects ? `<small>${escapeHtml(summarizeEffects(choice.effects))}</small>` : ''}</footer>${availability.available ? '' : `<em>${escapeHtml(availability.reason)}</em>`}</div></button>`; }).join('')}</div>`;
   return modalFrame(content, { size: 'medium', closable: false });
 }
 
@@ -653,9 +819,21 @@ async function handleAction(element, event) {
   switch (action) {
     case 'show-setup':
     case 'new-protocol':
+      if (hasSave()) {
+        activeModal = 'new-game';
+        renderModalLayer();
+        break;
+      }
       state = null;
       route = 'setup';
       activeModal = null;
+      render();
+      break;
+    case 'confirm-new-protocol':
+      state = null;
+      route = 'setup';
+      activeModal = null;
+      transientMissionResult = null;
       render();
       break;
     case 'go-title':
@@ -675,11 +853,14 @@ async function handleAction(element, event) {
     }
     case 'start-game': {
       event.preventDefault();
+      const form = document.querySelector('#setup-form');
+      if (!form?.reportValidity()) return;
       const operator = document.querySelector('#operator-name')?.value.trim();
       const lab = document.querySelector('#lab-name')?.value.trim();
       const seed = document.querySelector('#game-seed')?.value.trim();
+      const difficulty = form.querySelector('[name="difficulty"]:checked')?.value || 'standard';
       if (!operator || !lab) return toast('Renseignez l’opérateur et le laboratoire.', 'danger');
-      state = createGameState({ operatorName: operator, labName: lab, seed: seed || undefined, settings: settingsCache });
+      state = createGameState({ operatorName: operator, labName: lab, seed: seed || undefined, difficulty, settings: settingsCache });
       persist();
       render();
       audio.success();
@@ -738,7 +919,8 @@ async function handleAction(element, event) {
       const center = target.left + target.width / 2;
       const distance = Math.abs(calibrationPosition - center);
       const score = clamp(100 - distance * 2.05 - Math.max(0, distance - target.width / 2) * 1.4);
-      const result = recordSurgeryPass(state, score, false);
+      const staticMode = Boolean(state.settings.reducedMotion);
+      const result = recordSurgeryPass(state, staticMode ? 72 : score, staticMode);
       if (!result.ok) return toast(result.reason, 'danger');
       persist();
       if (result.score >= 80) { audio.success(); toast(`Verrouillage précis : ${Math.round(result.score)}.`, 'success'); }
@@ -769,12 +951,18 @@ async function handleAction(element, event) {
       persist();
       render();
       break;
+    case 'follow-objective':
+      state.ui.activeTab = element.dataset.tab || 'habitat';
+      if (element.dataset.section) state.ui.recordsSection = element.dataset.section;
+      persist();
+      render();
+      break;
     case 'perform-action': {
       const result = performAction(state, element.dataset.id);
       if (!result.ok) { audio.error(); return toast(result.reason, 'danger'); }
       persist();
       render();
-      toast(`${result.action.title} terminé.`, 'success');
+      toast(result.repetition?.reduced ? `${result.action.title} terminé · rendement ${Math.round(result.repetition.multiplier * 100)}% aujourd’hui.` : `${result.action.title} terminé.`, 'success');
       if (state.ending) audio.warning();
       break;
     }
@@ -819,9 +1007,10 @@ async function handleAction(element, event) {
       render();
       break;
     case 'quick-save':
-      persist();
-      toast('Dossier sauvegardé localement.', 'success');
-      audio.success();
+      if (persist()) {
+        toast('Dossier sauvegardé localement.', 'success');
+        audio.success();
+      }
       break;
     case 'export-save':
       if (!state) return;
@@ -835,7 +1024,7 @@ async function handleAction(element, event) {
       renderModalLayer();
       break;
     case 'delete-save':
-      deleteSave();
+      if (!deleteSave()) return toast('La sauvegarde locale n’a pas pu être effacée sur cet appareil.', 'danger');
       state = null;
       route = 'title';
       activeModal = null;
@@ -901,6 +1090,10 @@ app.addEventListener('click', (event) => {
   }
   const element = event.target.closest('[data-action]');
   if (!element || element.disabled) return;
+  if (element.getAttribute('aria-disabled') === 'true') {
+    toast(element.dataset.disabledReason || 'Cette action est indisponible.', 'info');
+    return;
+  }
   handleAction(element, event).catch((error) => {
     console.error(error);
     toast('Une erreur inattendue a interrompu cette action.', 'danger');
@@ -917,25 +1110,34 @@ app.addEventListener('submit', (event) => {
 
 modalRoot.addEventListener('click', (event) => {
   // Backdrop closing is deliberately exact-target only: clicks inside a modal never leak through.
-  if (event.target.matches('[data-modal-backdrop]') && activeModal && !['delete'].includes(activeModal)) {
+  if (event.target.matches('[data-modal-backdrop]') && activeModal && !['delete', 'new-game'].includes(activeModal)) {
     closeModal();
     return;
   }
   const element = event.target.closest('[data-action]');
   if (!element || element.disabled) return;
+  if (element.getAttribute('aria-disabled') === 'true') {
+    toast(element.dataset.disabledReason || 'Cette action est indisponible.', 'info');
+    return;
+  }
   handleAction(element, event).catch((error) => {
     console.error(error);
     toast('Impossible d’appliquer ce choix.', 'danger');
   });
 });
 
-modalRoot.addEventListener('change', (event) => {
+modalRoot.addEventListener('input', (event) => {
   const input = event.target.closest('[data-setting]');
   if (!input) return;
   const key = input.dataset.setting;
   const target = state?.settings || settingsCache;
-  target[key] = input.checked;
-  settingsCache = { ...settingsCache, [key]: input.checked };
+  const value = input.type === 'checkbox' ? input.checked : Number(input.value);
+  target[key] = value;
+  settingsCache = { ...settingsCache, [key]: value };
+  if (key === 'volume') {
+    const output = modalRoot.querySelector('[data-volume-output]');
+    if (output) output.textContent = `${Math.round(value * 100)}%`;
+  }
   saveSettings(settingsCache);
   if (state) persist();
   applySettings();
@@ -946,40 +1148,112 @@ saveFileInput.addEventListener('change', async () => {
   saveFileInput.value = '';
   if (!file) return;
   try {
+    if (file.size > 1_500_000) throw new RangeError('Fichier trop volumineux.');
     const imported = deserializeState(await file.text());
+    const previousState = state;
+    const previousSettings = settingsCache;
     state = imported;
     settingsCache = { ...settingsCache, ...state.settings };
-    persist();
     activeModal = null;
     transientMissionResult = null;
-    render();
+    try {
+      render();
+      if (!persist()) throw new Error('Stockage local indisponible.');
+    } catch (error) {
+      state = previousState;
+      settingsCache = previousSettings;
+      render();
+      throw error;
+    }
     toast('Dossier importé avec succès.', 'success');
     audio.success();
   } catch {
-    toast('Ce fichier ne contient pas une sauvegarde Lazarus valide.', 'danger');
+    toast('Import refusé : le fichier est invalide, incomplet ou trop volumineux.', 'danger');
     audio.error();
   }
 });
 
+function modalFocusableElements() {
+  return [...modalRoot.querySelectorAll('button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')]
+    .filter((element) => !element.hasAttribute('hidden') && element.getAttribute('aria-hidden') !== 'true');
+}
+
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && activeModal) {
-    closeModal();
+  const dialog = modalRoot.querySelector('[role="dialog"]');
+  if (dialog) {
+    if (event.key === 'Escape' && activeModal) {
+      event.preventDefault();
+      closeModal();
+      return;
+    }
+    if (event.key === 'Tab') {
+      const focusable = modalFocusableElements();
+      if (!focusable.length) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
     return;
   }
-  if (state?.phase !== 'raising' || activeModal || state.pendingEvent) return;
+
+  const editing = event.target instanceof HTMLElement && event.target.matches('input, textarea, select, [contenteditable="true"]');
+  if (!editing && state?.phase === 'surgery' && !state.surgery.complete) {
+    if (event.code === 'Space') {
+      event.preventDefault();
+      document.querySelector('[data-action="surgery-lock"]')?.click();
+      return;
+    }
+    if (event.key.toLowerCase() === 'a') {
+      event.preventDefault();
+      document.querySelector('[data-action="surgery-assist"]')?.click();
+      return;
+    }
+  }
+
+  if (state?.phase !== 'raising' || state.pendingEvent || editing) return;
+  const focusedTab = event.target instanceof HTMLElement ? event.target.closest('[role="tab"]') : null;
+  if (focusedTab && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+    event.preventDefault();
+    const currentIndex = TABS.findIndex((item) => item.id === focusedTab.dataset.tab);
+    const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
+    state.ui.activeTab = TABS[nextIndex].id;
+    persist();
+    render();
+    requestAnimationFrame(() => document.querySelector(`[data-tab="${TABS[nextIndex].id}"]`)?.focus());
+    return;
+  }
   const tab = TABS.find((item) => item.shortcut === event.key);
   if (tab) {
     state.ui.activeTab = tab.id;
     persist();
     render();
+    requestAnimationFrame(() => document.querySelector(`[data-tab="${tab.id}"]`)?.focus());
   }
 });
 
 window.addEventListener('beforeunload', () => persist());
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') persist();
+  if (document.visibilityState === 'hidden') {
+    persist();
+    audio.suspend().catch(() => {});
+  } else {
+    audio.resume().catch(() => {});
+  }
 });
+
+window.addEventListener('offline', () => toast('Mode hors ligne actif · la campagne reste jouable.', 'info'));
+window.addEventListener('online', () => toast('Connexion rétablie.', 'success'));
 
 if ('serviceWorker' in navigator && ['http:', 'https:'].includes(location.protocol)) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(() => {}));

@@ -6,6 +6,7 @@ export class AudioEngine {
     this.ambientNodes = [];
     this.enabled = true;
     this.ambientEnabled = true;
+    this.volume = 0.75;
   }
 
   async init() {
@@ -17,7 +18,7 @@ export class AudioEngine {
     if (!AudioContextClass) return null;
     this.context = new AudioContextClass();
     this.master = this.context.createGain();
-    this.master.gain.value = this.enabled ? 0.24 : 0;
+    this.master.gain.value = this.enabled ? 0.24 * this.volume : 0;
     this.master.connect(this.context.destination);
     this.ambientGain = this.context.createGain();
     this.ambientGain.gain.value = this.ambientEnabled ? 0.055 : 0;
@@ -30,8 +31,25 @@ export class AudioEngine {
     this.enabled = Boolean(value);
     if (this.master && this.context) {
       this.master.gain.cancelScheduledValues(this.context.currentTime);
-      this.master.gain.setTargetAtTime(this.enabled ? 0.24 : 0, this.context.currentTime, 0.025);
+      this.master.gain.setTargetAtTime(this.enabled ? 0.24 * this.volume : 0, this.context.currentTime, 0.025);
     }
+  }
+
+  setVolume(value) {
+    const numeric = Number(value);
+    this.volume = Number.isFinite(numeric) ? Math.min(1, Math.max(0, numeric)) : 0.75;
+    if (this.master && this.context) {
+      this.master.gain.cancelScheduledValues(this.context.currentTime);
+      this.master.gain.setTargetAtTime(this.enabled ? 0.24 * this.volume : 0, this.context.currentTime, 0.025);
+    }
+  }
+
+  async suspend() {
+    if (this.context?.state === 'running') await this.context.suspend();
+  }
+
+  async resume() {
+    if (this.enabled && this.context?.state === 'suspended') await this.context.resume();
   }
 
   setAmbientEnabled(value) {

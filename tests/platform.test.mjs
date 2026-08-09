@@ -1,0 +1,198 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import {
+  createDevServer,
+  DEFAULT_HOST,
+  publicFileForRequest
+} from '../tools/dev-server.mjs';
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const APP_CACHE = 'lazarus-assembly-1.1.0';
+
+async function startServer(t) {
+  const server = createDevServer({ root: ROOT });
+  server.listen(0, DEFAULT_HOST);
+  await once(server, 'listening');
+  t.after(() => new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  }));
+  const { port } = server.address();
+  return `http://${DEFAULT_HOST}:${port}`;
+}
+
+function cacheKey(request) {
+  return typeof request === 'string' ? request : request.url;
+}
+
+class MemoryCache {
+  constructor() {
+    this.responses = new Map();
+  }
+
+  async addAll() {}
+
+  async match(request) {
+    const response = this.responses.get(cacheKey(request));
+    return response?.clone();
+  }
+
+  async put(request, response) {
+    this.responses.set(cacheKey(request), response.clone());
+  }
+}
+
+async function serviceWorkerHarness() {
+  const listeners = {};
+  const stores = new Map();
+  let fetchImplementation = async () => new Response('network', { status: 200 });
+  let claimed = false;
+
+  const cacheStorage = {
+    async open(name) {
+      if (!stores.has(name)) stores.set(name, new MemoryCache());
+      return stores.get(name);
+    },
+    async keys() {
+      return [...stores.keys()];
+    },
+    async delete(name) {
+      return stores.delete(name);
+    }
+  };
+
+  const self = {
+    registration: { scope: 'https://example.test/' },
+    clients: { async claim() { claimed = true; } },
+    async skipWaiting() {},
+    addEventListener(type, listener) { listeners[type] = listener; }
+  };
+
+  const source = await readFile(new URL('../service-worker.js', import.meta.url), 'utf8');
+  vm.runInNewContext(source, {
+    URL,
+    Set,
+    Promise,
+    Response,
+    self,
+    caches: cacheStorage,
+    fetch: (request) => fetchImplementation(request)
+  }, { filename: 'service-worker.js' });
+
+  return {
+    listeners,
+    stores,
+    setFetch(implementation) { fetchImplementation = implementation; },
+    wasClaimed() { return claimed; }
+  };
+}
+
+function dispatchFetch(listener, request) {
+  const lifetime = [];
+  let responsePromise = null;
+  listener({
+    request,
+    waitUntil(promise) { lifetime.push(Promise.resolve(promise)); },
+    respondWith(promise) { responsePromise = Promise.resolve(promise); }
+  });
+  return { lifetime, responsePromise };
+}
+
+test('le serveur local reste sur la boucle locale et résout uniquement les fichiers publics', () => {
+  assert.equal(DEFAULT_HOST, '127.0.0.1');
+  assert.equal(publicFileForRequest('/'), 'index.html');
+  assert.equal(publicFileForRequest('/src/app.js?cache=1'), 'src/app.js');
+  assert.equal(publicFileForRequest('/.env.local'), null);
+  assert.equal(publicFileForRequest('/.git/config'), null);
+  assert.equal(publicFileForRequest('/package.json'), null);
+  assert.equal(publicFileForRequest('/..%5Clazarus-assembly.zip'), null);
+});
+
+test('le serveur renvoie les ressources publiques et de vrais 404 pour les secrets', async (t) => {
+  const baseUrl = await startServer(t);
+  const appResponse = await fetch(`${baseUrl}/src/app.js`);
+  assert.equal(appResponse.status, 200);
+  assert.match(appResponse.headers.get('content-type'), /^text\/javascript/);
+  assert.match(await appResponse.text(), /from '\.\/logic\.js'/);
+
+  for (const pathname of ['/.env.local', '/.git/config', '/.vercel/project.json', '/package.json', '/missing.js']) {
+    const response = await fetch(`${baseUrl}${pathname}`);
+    assert.equal(response.status, 404, pathname);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+  }
+
+  const headResponse = await fetch(`${baseUrl}/index.html`, { method: 'HEAD' });
+  assert.equal(headResponse.status, 200);
+  assert.equal(await headResponse.text(), '');
+});
+
+test('le service worker ignore les requêtes externes et les fichiers non publics', async () => {
+  const harness = await serviceWorkerHarness();
+  const external = dispatchFetch(harness.listeners.fetch, {
+    method: 'GET', url: 'https://cdn.example/app.js', mode: 'cors'
+  });
+  const secret = dispatchFetch(harness.listeners.fetch, {
+    method: 'GET', url: 'https://example.test/.env.local', mode: 'cors'
+  });
+  assert.equal(external.responsePromise, null);
+  assert.equal(secret.responsePromise, null);
+  assert.equal(external.lifetime.length, 0);
+  assert.equal(secret.lifetime.length, 0);
+});
+
+test('le service worker ne remplace jamais un asset sain par une réponse en erreur', async () => {
+  const harness = await serviceWorkerHarness();
+  const cache = await harness.stores.get(APP_CACHE) || new MemoryCache();
+  harness.stores.set(APP_CACHE, cache);
+  const request = { method: 'GET', url: 'https://example.test/src/app.js', mode: 'cors' };
+  await cache.put(request, new Response('version-cachee', { status: 200 }));
+  harness.setFetch(async () => new Response('erreur-amont', { status: 500 }));
+
+  const dispatched = dispatchFetch(harness.listeners.fetch, request);
+  const response = await dispatched.responsePromise;
+  await Promise.all(dispatched.lifetime);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'version-cachee');
+  assert.equal(await (await cache.match(request)).text(), 'version-cachee');
+});
+
+test('la navigation utilise le réseau puis le document hors ligne en repli', async () => {
+  const harness = await serviceWorkerHarness();
+  const cache = new MemoryCache();
+  harness.stores.set(APP_CACHE, cache);
+  await cache.put('https://example.test/index.html', new Response('document-hors-ligne', { status: 200 }));
+  harness.setFetch(async () => { throw new Error('offline'); });
+
+  const dispatched = dispatchFetch(harness.listeners.fetch, {
+    method: 'GET', url: 'https://example.test/dossier', mode: 'navigate'
+  });
+  const response = await dispatched.responsePromise;
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'document-hors-ligne');
+
+  harness.setFetch(async () => new Response('service-amont-indisponible', { status: 503 }));
+  const serverFailure = dispatchFetch(harness.listeners.fetch, {
+    method: 'GET', url: 'https://example.test/laboratoire', mode: 'navigate'
+  });
+  const fallbackResponse = await serverFailure.responsePromise;
+  assert.equal(fallbackResponse.status, 200);
+  assert.equal(await fallbackResponse.text(), 'document-hors-ligne');
+});
+
+test('l’activation ne supprime que les anciennes caches Lazarus', async () => {
+  const harness = await serviceWorkerHarness();
+  harness.stores.set(APP_CACHE, new MemoryCache());
+  harness.stores.set('lazarus-assembly-ancienne', new MemoryCache());
+  harness.stores.set('autre-application', new MemoryCache());
+  const lifetime = [];
+  harness.listeners.activate({ waitUntil(promise) { lifetime.push(Promise.resolve(promise)); } });
+  await Promise.all(lifetime);
+
+  assert.equal(harness.stores.has(APP_CACHE), true);
+  assert.equal(harness.stores.has('lazarus-assembly-ancienne'), false);
+  assert.equal(harness.stores.has('autre-application'), true);
+  assert.equal(harness.wasClaimed(), true);
+});

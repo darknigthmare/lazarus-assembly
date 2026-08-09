@@ -2,6 +2,7 @@ import {
   ACTIONS,
   APPROACHES,
   CAMPAIGN_DAYS,
+  DIFFICULTIES,
   ENDINGS,
   GAME_VERSION,
   INVENTORY_DEFS,
@@ -21,6 +22,21 @@ const ATTRIBUTE_KEYS = new Set(['strength', 'mobility', 'cognition', 'perception
 const PERSONALITY_KEYS = new Set(['aggression', 'curiosity', 'attachment', 'fear', 'trust']);
 const INVENTORY_KEYS = new Set(Object.keys(INVENTORY_DEFS));
 const UPGRADE_IDS = new Set(UPGRADES.map((upgrade) => upgrade.id));
+const ACTION_IDS = new Set(Object.values(ACTIONS).flat().map((action) => action.id));
+const DAILY_ACTION_EFFECT_MULTIPLIERS = [1, 0.75, 0.5, 0.35, 0.25];
+const GAME_PHASES = new Set(['assembly', 'surgery', 'raising', 'ending']);
+const TAB_IDS = new Set(['habitat', 'clinic', 'training', 'city', 'workshop', 'records']);
+const RECORD_SECTIONS = new Set(['overview', 'anatomy', 'journal', 'saves', 'conclusion']);
+const MISSION_TIERS = new Set(['exceptional', 'success', 'partial', 'failure']);
+const LOG_TYPES = new Set(['info', 'system', 'major', 'action', 'event', 'milestone', 'danger', 'day', 'mission', 'upgrade']);
+const MILESTONE_IDS = new Set(['walk', 'word', 'empathy', 'stable', 'bond']);
+const APPROACH_IDS = new Set(APPROACHES.map((approach) => approach.id));
+const EVENT_IDS = new Set(RANDOM_EVENTS.map((event) => event.id));
+const DIFFICULTY_IDS = new Set(DIFFICULTIES.map((difficulty) => difficulty.id));
+const SIMULATION_SUBSTEP_HOURS = 0.25;
+const MAX_SERIALIZED_SAVE_LENGTH = 2_000_000;
+const MAX_LOG_ENTRIES = 160;
+const MAX_HISTORY_ENTRIES = 64;
 
 export function clamp(value, min = 0, max = 100) {
   const numeric = Number(value);
@@ -108,6 +124,7 @@ function defaultSettings() {
   return {
     audio: true,
     ambient: true,
+    volume: 0.75,
     reducedMotion: false,
     largeText: false,
     highContrast: false,
@@ -115,10 +132,40 @@ function defaultSettings() {
   };
 }
 
+function normalizedSettings(input = {}) {
+  const defaults = defaultSettings();
+  const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+  for (const key of ['audio', 'ambient', 'reducedMotion', 'largeText', 'highContrast', 'tutorial']) {
+    if (typeof source[key] === 'boolean') defaults[key] = source[key];
+  }
+  const volume = Number(source.volume);
+  if (Number.isFinite(volume)) defaults.volume = round(clamp(volume, 0, 1), 2);
+  return defaults;
+}
+
+export function difficultyProfile(stateOrId = 'standard') {
+  const id = typeof stateOrId === 'string' ? stateOrId : stateOrId?.difficulty;
+  return DIFFICULTIES.find((difficulty) => difficulty.id === id)
+    || DIFFICULTIES.find((difficulty) => difficulty.id === 'standard')
+    || DIFFICULTIES[0];
+}
+
 export function createGameState(options = {}) {
   const seed = String(options.seed || `${Date.now()}-${Math.floor(Math.random() * 1e6)}`);
   const now = new Date().toISOString();
-  const settings = { ...defaultSettings(), ...(options.settings || {}) };
+  const settings = normalizedSettings(options.settings);
+  const difficulty = difficultyProfile(options.difficulty);
+  const startingInventory = {
+    nutrients: 4,
+    hydrationPacks: 4,
+    antiseptic: 3,
+    stabilizer: 2,
+    sedative: 2,
+    scrap: 7,
+    wiring: 4,
+    memoryMedia: 0,
+    ...(difficulty.startingInventory || {})
+  };
   const upgrades = Object.fromEntries(UPGRADES.map((upgrade) => [upgrade.id, 0]));
   const selectedParts = Object.fromEntries(SLOT_DEFS.map((slot) => [slot.id, null]));
 
@@ -132,24 +179,16 @@ export function createGameState(options = {}) {
       operatorName: String(options.operatorName || 'Dr. Moreau').slice(0, 40),
       labName: String(options.labName || 'Sous-sol 17').slice(0, 50)
     },
+    difficulty: difficulty.id,
     phase: 'assembly',
     day: 0,
     hour: 20,
-    credits: 1850,
+    credits: difficulty.startingCredits,
     research: 0,
     suspicion: 6,
     power: 94,
     ethics: 0,
-    inventory: {
-      nutrients: 4,
-      hydrationPacks: 4,
-      antiseptic: 3,
-      stabilizer: 2,
-      sedative: 2,
-      scrap: 7,
-      wiring: 4,
-      memoryMedia: 0
-    },
+    inventory: startingInventory,
     upgrades,
     market: generatePartMarket(seed),
     selectedParts,
@@ -183,8 +222,13 @@ export function createGameState(options = {}) {
       tutorialOpen: false,
       recordsSection: 'overview'
     },
+    dailyActionUsage: {
+      day: 0,
+      counts: {}
+    },
     stats: {
       actions: 0,
+      effectiveActions: 0,
       compassionateActions: 0,
       coerciveActions: 0,
       successfulMissions: 0,
@@ -413,6 +457,7 @@ export function finalizeSurgery(state, creatureName) {
   state.phase = 'raising';
   state.day = 1;
   state.hour = 6;
+  state.dailyActionUsage = { day: state.day, counts: {} };
   state.missions = generateDailyMissions(state);
   state.dailySummary = buildDailySummary(state, 'Premier réveil');
   state.ui.tutorialOpen = Boolean(state.settings.tutorial);
@@ -488,6 +533,39 @@ export function getActionById(actionId) {
   return null;
 }
 
+function ensureDailyActionUsage(state) {
+  const day = Math.max(0, Math.floor(Number(state.day || 0)));
+  const usage = state.dailyActionUsage;
+  if (!usage || Number(usage.day) !== day || !usage.counts || typeof usage.counts !== 'object' || Array.isArray(usage.counts)) {
+    state.dailyActionUsage = { day, counts: {} };
+  }
+  return state.dailyActionUsage;
+}
+
+function dailyActionEffectMultiplier(dailyUses) {
+  const index = Math.min(
+    DAILY_ACTION_EFFECT_MULTIPLIERS.length - 1,
+    Math.max(0, Math.floor(Number(dailyUses || 0)))
+  );
+  return DAILY_ACTION_EFFECT_MULTIPLIERS[index];
+}
+
+export function actionRepetitionInfo(state, actionOrId) {
+  const action = typeof actionOrId === 'string' ? getActionById(actionOrId) : actionOrId;
+  const usage = ensureDailyActionUsage(state);
+  const dailyUses = action ? Math.max(0, Math.floor(Number(usage.counts[action.id] || 0))) : 0;
+  const multiplier = dailyActionEffectMultiplier(dailyUses);
+  return {
+    actionId: action?.id || null,
+    day: usage.day,
+    dailyUses,
+    useNumber: dailyUses + 1,
+    multiplier,
+    reduced: multiplier < 1,
+    nextMultiplier: dailyActionEffectMultiplier(dailyUses + 1)
+  };
+}
+
 export function actionAvailability(state, actionOrId) {
   const action = typeof actionOrId === 'string' ? getActionById(actionOrId) : actionOrId;
   if (!action) return { available: false, reason: 'Action inconnue.' };
@@ -506,55 +584,86 @@ export function actionAvailability(state, actionOrId) {
   if (readyAt > absoluteHour(state)) {
     return { available: false, reason: `Disponible dans ${formatDuration(readyAt - absoluteHour(state))}.` };
   }
-  return { available: true, reason: '' };
+  return { available: true, reason: '', repetition: actionRepetitionInfo(state, action) };
 }
 
-function actionMultiplier(state, action) {
+function actionEffectUpgradeMultiplier(state, action, key, value) {
   let multiplier = 1;
   const tutorLevel = state.upgrades?.neuralTutor || 0;
-  if (tutorLevel && ['light', 'symbols', 'gesture', 'emotion'].includes(action.id)) multiplier += tutorLevel * 0.13;
+  if (
+    tutorLevel
+    && Number(value) > 0
+    && ['light', 'symbols', 'gesture', 'emotion'].includes(action.id)
+    && ['cognition', 'perception', 'empathy'].includes(key)
+  ) multiplier += tutorLevel * 0.13;
   const filterLevel = state.upgrades?.filterPump || 0;
-  if (filterLevel && ['clean', 'stabilize'].includes(action.id)) multiplier += filterLevel * 0.12;
+  if (
+    filterLevel
+    && ['clean', 'stabilize'].includes(action.id)
+    && ((key === 'tissue' && Number(value) > 0) || (key === 'infection' && Number(value) < 0))
+  ) multiplier += filterLevel * 0.12;
   return multiplier;
+}
+
+function applyActionEffects(state, action, repetitionMultiplier) {
+  const applied = {};
+  let strongestMultiplier = repetitionMultiplier;
+  for (const [key, amount] of Object.entries(action.effects || {})) {
+    const effectMultiplier = repetitionMultiplier * actionEffectUpgradeMultiplier(state, action, key, amount);
+    strongestMultiplier = Math.max(strongestMultiplier, effectMultiplier);
+    const before = getStatValue(state, key);
+    setStatValue(state, key, before + Number(amount || 0) * effectMultiplier);
+    applied[key] = round(getStatValue(state, key) - before, 1);
+  }
+  state.stats.maxSuspicion = Math.max(state.stats.maxSuspicion, state.suspicion);
+  return { applied, strongestMultiplier: round(strongestMultiplier, 3) };
 }
 
 export function performAction(state, actionId) {
   const action = getActionById(actionId);
   const availability = actionAvailability(state, action);
   if (!availability.available) return { ok: false, reason: availability.reason };
+  const repetition = availability.repetition || actionRepetitionInfo(state, action);
   payCosts(state, action.costs);
-  const effects = applyEffects(state, action.effects, actionMultiplier(state, action));
+  const actionEffects = applyActionEffects(state, action, repetition.multiplier);
+  const effects = actionEffects.applied;
+  const effectMultiplier = actionEffects.strongestMultiplier;
+  const usage = ensureDailyActionUsage(state);
+  usage.counts[action.id] = repetition.dailyUses + 1;
   if (action.cooldown) state.cooldowns[action.id] = absoluteHour(state) + Number(action.cooldown);
   state.stats.actions += 1;
+  state.stats.effectiveActions = round(Number(state.stats.effectiveActions || 0) + repetition.multiplier, 2);
   if ((action.tags || []).includes('relation') || (action.effects?.ethics || 0) > 0) state.stats.compassionateActions += 1;
   if ((action.tags || []).includes('contrôle') || (action.effects?.ethics || 0) < 0) state.stats.coerciveActions += 1;
   addLog(state, `${action.title} — ${summarizeEffects(effects) || 'aucun changement notable'}.`, 'action');
   const timeResult = advanceTime(state, Number(action.time || 0));
   checkMilestones(state);
-  return { ok: true, action, effects, ...timeResult };
+  return { ok: true, action, effects, effectMultiplier, repetition, ...timeResult };
 }
 
 function decayCreature(state, hours) {
   if (!state.creature || hours <= 0) return;
   const creature = state.creature;
+  const decayScale = difficultyProfile(state).decayMultiplier;
+  const scaledHours = hours * decayScale;
   const coldReduction = 1 - (state.upgrades?.coldUnit || 0) * 0.12;
   const filterReduction = 1 - (state.upgrades?.filterPump || 0) * 0.14;
   const lowNutrition = Math.max(0, 35 - creature.needs.nutrition) / 35;
   const lowHydration = Math.max(0, 35 - creature.needs.hydration) / 35;
 
-  creature.needs.nutrition = clamp(creature.needs.nutrition - creature.metabolism.nutritionDrain * hours);
-  creature.needs.hydration = clamp(creature.needs.hydration - creature.metabolism.hydrationDrain * hours);
-  creature.needs.fatigue = clamp(creature.needs.fatigue + hours * 2.1);
-  creature.needs.infection = clamp(creature.needs.infection + hours * (0.17 + lowNutrition * 0.52 + lowHydration * 0.68) * filterReduction);
-  creature.needs.tissue = clamp(creature.needs.tissue - hours * (0.12 + lowNutrition * 0.75 + lowHydration * 0.85 + creature.needs.infection / 450) * coldReduction);
+  creature.needs.nutrition = clamp(creature.needs.nutrition - creature.metabolism.nutritionDrain * scaledHours);
+  creature.needs.hydration = clamp(creature.needs.hydration - creature.metabolism.hydrationDrain * scaledHours);
+  creature.needs.fatigue = clamp(creature.needs.fatigue + scaledHours * 2.1);
+  creature.needs.infection = clamp(creature.needs.infection + scaledHours * (0.17 + lowNutrition * 0.52 + lowHydration * 0.68) * filterReduction);
+  creature.needs.tissue = clamp(creature.needs.tissue - scaledHours * (0.12 + lowNutrition * 0.75 + lowHydration * 0.85 + creature.needs.infection / 450) * coldReduction);
 
   const ambientStress = (creature.needs.nutrition < 20 ? 0.9 : 0)
     + (creature.needs.hydration < 20 ? 1.1 : 0)
     + (creature.needs.tissue < 35 ? 0.65 : 0)
     + (creature.needs.fatigue > 80 ? 0.4 : 0);
   const audioCalm = state.upgrades?.audioRig ? 0.08 : 0;
-  creature.needs.stress = clamp(creature.needs.stress + hours * (ambientStress - audioCalm));
-  state.power = clamp(state.power - hours * (0.34 + (state.upgrades?.coldUnit || 0) * 0.07));
+  creature.needs.stress = clamp(creature.needs.stress + scaledHours * (ambientStress - audioCalm));
+  state.power = clamp(state.power - scaledHours * (0.34 + (state.upgrades?.coldUnit || 0) * 0.07));
 }
 
 export function advanceTime(state, hours = 0) {
@@ -562,7 +671,7 @@ export function advanceTime(state, hours = 0) {
   const daysProcessed = [];
   while (remaining > 0 && state.phase === 'raising') {
     const untilMidnight = Math.max(0.001, 24 - state.hour);
-    const chunk = Math.min(remaining, untilMidnight);
+    const chunk = Math.min(remaining, untilMidnight, SIMULATION_SUBSTEP_HOURS);
     decayCreature(state, chunk);
     state.hour = round(state.hour + chunk, 2);
     remaining = round(remaining - chunk, 3);
@@ -586,6 +695,7 @@ export function processNewDay(state) {
   const maskingLevel = state.upgrades?.cameraBlind || 0;
   const isolationLevel = state.upgrades?.soundproofing || 0;
 
+  state.dailyActionUsage = { day: state.day, counts: {} };
   state.power = clamp(state.power + 9 + generatorLevel * 12);
   state.suspicion = clamp(state.suspicion - 1.5 - maskingLevel * 2.2 - isolationLevel * 0.6);
   state.creature.needs.fatigue = clamp(state.creature.needs.fatigue - 13);
@@ -610,7 +720,9 @@ export function processNewDay(state) {
 }
 
 export function generateDailyMissions(state) {
-  const pool = [...MISSION_TEMPLATES];
+  const previousIds = new Set((state.missions || []).map((mission) => mission.id));
+  const unseenSinceYesterday = MISSION_TEMPLATES.filter((mission) => !previousIds.has(mission.id));
+  const pool = [...(unseenSinceYesterday.length >= 3 ? unseenSinceYesterday : MISSION_TEMPLATES)];
   const missions = [];
   const count = Math.min(3, pool.length);
   for (let index = 0; index < count; index += 1) {
@@ -663,6 +775,39 @@ function missionSkillScore(state, mission, approach) {
   return average + biasBonus + condition + emotional;
 }
 
+function missionAdjustedRisk(state, mission, approach) {
+  return Number(mission.risk || 0)
+    + Number(approach.riskMod || 0)
+    + Number(difficultyProfile(state).missionRisk || 0);
+}
+
+export function missionForecast(state, missionOrId, approachOrId = 'careful') {
+  const mission = typeof missionOrId === 'string'
+    ? state.missions.find((item) => item.uid === missionOrId || item.id === missionOrId)
+    : missionOrId;
+  const approach = typeof approachOrId === 'string'
+    ? APPROACHES.find((item) => item.id === approachOrId)
+    : approachOrId;
+  if (!mission || !approach || !state.creature) return null;
+  const risk = missionAdjustedRisk(state, mission, approach);
+  const expectedScore = missionSkillScore(state, mission, approach) - risk * 0.58 + 27;
+  const successChance = round(clamp(((expectedScore + 19 - 57) / 38) * 100), 0);
+  const viableChance = round(clamp(((expectedScore + 19 - 39) / 38) * 100), 0);
+  const outlook = viableChance >= 70
+    ? { id: 'favorable', label: 'Favorable' }
+    : viableChance >= 40
+      ? { id: 'uncertain', label: 'Incertain' }
+      : { id: 'difficult', label: 'Difficile' };
+  return {
+    ...outlook,
+    viableChance,
+    successChance,
+    expectedScore: round(expectedScore, 1),
+    risk: round(risk, 1),
+    scoreRange: [round(expectedScore - 19, 1), round(expectedScore + 19, 1)]
+  };
+}
+
 function rollReward(state, range, salt) {
   if (!Array.isArray(range)) return Number(range || 0);
   const [min, max] = range;
@@ -676,7 +821,7 @@ export function resolveMission(state, missionId, approachId = 'careful') {
   if (!availability.available) return { ok: false, reason: availability.reason };
 
   const skill = missionSkillScore(state, mission, approach);
-  const risk = Number(mission.risk || 0) + Number(approach.riskMod || 0);
+  const risk = missionAdjustedRisk(state, mission, approach);
   const randomSwing = (stateRandom(state, `mission-roll:${mission.uid}:${approach.id}`) - 0.5) * 38;
   const score = skill - risk * 0.58 + randomSwing + 27;
   let tier = 'failure';
@@ -697,7 +842,12 @@ export function resolveMission(state, missionId, approachId = 'careful') {
   const isolation = 1 - (state.upgrades?.soundproofing || 0) * 0.15;
   const masking = 1 - (state.upgrades?.cameraBlind || 0) * 0.16;
   const tierSuspicion = tier === 'failure' ? 1.55 : tier === 'partial' ? 1.15 : tier === 'exceptional' ? 0.72 : 1;
-  const suspicionGain = Number(mission.suspicion || 0) * Number(approach.suspicionMod || 1) * tierSuspicion * isolation * masking;
+  const suspicionGain = Number(mission.suspicion || 0)
+    * Number(approach.suspicionMod || 1)
+    * tierSuspicion
+    * isolation
+    * masking
+    * difficultyProfile(state).suspicionMultiplier;
   applyEffects(state, { suspicion: suspicionGain });
 
   if (!approach.operatorOnly) {
@@ -777,6 +927,8 @@ export function chooseDailyEvent(state) {
   if (state.phase !== 'raising' || state.pendingEvent || state.day >= CAMPAIGN_DAYS) return null;
   const eligible = RANDOM_EVENTS.filter((event) => eventIsEligible(state, event));
   if (!eligible.length) return null;
+  const finalAudit = eligible.find((event) => event.id === 'final_audit');
+  if (state.day === CAMPAIGN_DAYS - 1 && finalAudit) return clone(finalAudit);
   const baseChance = state.day <= 2 ? 0.5 : 0.72;
   if (stateRandom(state, `event-chance:${state.day}`) > baseChance) return null;
   const index = Math.floor(stateRandom(state, `event-pick:${state.day}`) * eligible.length);
@@ -834,12 +986,14 @@ export function checkMilestones(state) {
 export function evaluateFailure(state) {
   if (state.phase !== 'raising' || !state.creature || state.ending) return state.ending;
   let endingId = null;
+  const reinforcedDoorLevel = Math.floor(clamp(state.upgrades?.reinforcedDoor || 0, 0, 2));
+  const escapeThreshold = 82 + reinforcedDoorLevel * 7;
   if (state.creature.needs.tissue <= 0 || state.creature.needs.infection >= 100) endingId = 'collapse';
   else if (state.suspicion >= 100) endingId = 'raid';
   else if (
     state.day >= 4
-    && state.creature.personality.aggression >= 82
-    && state.creature.needs.stress >= 82
+    && state.creature.personality.aggression >= escapeThreshold
+    && state.creature.needs.stress >= escapeThreshold
     && state.creature.personality.trust <= 18
   ) endingId = 'escape';
 
@@ -855,11 +1009,12 @@ export function evaluateFailure(state) {
 export function campaignOptions(state) {
   if (!state.creature || state.day < CAMPAIGN_DAYS) return [];
   const c = state.creature;
+  const effectiveActions = Number(state.stats.effectiveActions ?? state.stats.actions ?? 0);
   const personScore = c.attributes.cognition * 0.27 + c.attributes.empathy * 0.25 + c.personality.trust * 0.22 + c.attributes.mobility * 0.12 + state.ethics * 0.14;
   const companionScore = c.personality.trust * 0.35 + c.personality.attachment * 0.28 + (100 - c.needs.stress) * 0.16 + c.needs.tissue * 0.12 + state.ethics * 0.09;
   const releaseScore = c.attributes.mobility * 0.25 + c.attributes.cognition * 0.22 + c.attributes.perception * 0.17 + c.attributes.empathy * 0.12 + c.personality.trust * 0.12 + (100 - state.suspicion) * 0.12;
   const weaponScore = c.attributes.strength * 0.27 + c.attributes.obedience * 0.31 + c.personality.fear * 0.14 + (100 - c.attributes.empathy) * 0.12 + Math.max(0, -state.ethics) * 0.16;
-  const researchScore = state.research * 0.34 + c.surgeryQuality * 0.2 + c.compatibility * 0.16 + state.stats.actions * 0.15 + Math.max(0, -state.ethics) * 0.15;
+  const researchScore = state.research * 0.34 + c.surgeryQuality * 0.2 + c.compatibility * 0.16 + effectiveActions * 0.15 + Math.max(0, -state.ethics) * 0.15;
 
   const definitions = [
     { id: 'person', score: personScore, threshold: 48, reason: 'Cognition, empathie, confiance et choix bienveillants.' },
@@ -868,12 +1023,23 @@ export function campaignOptions(state) {
     { id: 'weapon', score: weaponScore, threshold: 43, reason: 'Force et obéissance obtenues par le conditionnement.' },
     { id: 'research', score: researchScore, threshold: 38, reason: 'Données, reproductibilité et valeur scientifique clandestine.' }
   ];
+  const hasQualifiedOption = definitions.some((item) => item.score >= item.threshold);
+  const fallbackId = hasQualifiedOption ? null : definitions.reduce((best, item) => {
+    const ratio = Number.isFinite(item.score) ? item.score / item.threshold : -Infinity;
+    const bestRatio = Number.isFinite(best.score) ? best.score / best.threshold : -Infinity;
+    return ratio > bestRatio ? item : best;
+  }, definitions[0]).id;
   return definitions.map((item) => ({
     ...clone(ENDINGS[item.id]),
     id: item.id,
     score: round(item.score, 1),
-    available: item.score >= item.threshold,
-    reason: item.score >= item.threshold ? item.reason : `${item.reason} Score requis ${item.threshold}, actuel ${round(item.score)}.`
+    available: item.score >= item.threshold || item.id === fallbackId,
+    fallback: item.id === fallbackId,
+    reason: item.score >= item.threshold
+      ? item.reason
+      : item.id === fallbackId
+        ? `${item.reason} Aucun arc n’a franchi son seuil ; cette orientation reste la plus aboutie du dossier.`
+        : `${item.reason} Score requis ${item.threshold}, actuel ${round(item.score)}.`
   }));
 }
 
@@ -1039,86 +1205,456 @@ export function serializeState(state) {
   return JSON.stringify({ ...state, version: GAME_VERSION, updatedAt: new Date().toISOString() }, null, 2);
 }
 
+function isRecord(value) {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+function finiteNumber(value, fallback = 0, min = -Infinity, max = Infinity) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return fallback;
+  return Math.min(max, Math.max(min, numeric));
+}
+
+function finiteInteger(value, fallback = 0, min = 0, max = Number.MAX_SAFE_INTEGER) {
+  return Math.floor(finiteNumber(value, fallback, min, max));
+}
+
+function safeText(value, fallback = '', maxLength = 160) {
+  if (!['string', 'number'].includes(typeof value)) return fallback;
+  const text = String(value).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, maxLength);
+  return text || fallback;
+}
+
+function safeIdentifier(value, fallback = '', maxLength = 120) {
+  const identifier = safeText(value, '', maxLength);
+  return /^[a-zA-Z0-9_-]+$/.test(identifier) ? identifier : fallback;
+}
+
+function safeIsoDate(value, fallback) {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : fallback;
+}
+
+function sanitizeMarket(input, seed) {
+  const source = isRecord(input) ? input : {};
+  const generated = generatePartMarket(seed);
+  const market = {};
+  for (const slot of SLOT_DEFS) {
+    const sourceParts = Array.isArray(source[slot.id]) ? source[slot.id] : [];
+    const blueprints = PART_BLUEPRINTS[slot.id] || [];
+    const usedIds = new Set();
+    market[slot.id] = blueprints.map((blueprint, index) => {
+      const fallback = generated[slot.id][index];
+      const candidate = isRecord(sourceParts[index]) ? sourceParts[index] : {};
+      let id = safeIdentifier(candidate.id, fallback.id);
+      if (usedIds.has(id)) id = fallback.id;
+      usedIds.add(id);
+      return {
+        ...clone(blueprint),
+        id,
+        slotId: slot.id,
+        donorCode: /^[A-Z]{2}-\d{3}$/.test(String(candidate.donorCode || '')) ? candidate.donorCode : fallback.donorCode,
+        quality: round(finiteNumber(candidate.quality, fallback.quality, 0, 100), 1),
+        integrity: round(finiteNumber(candidate.integrity, fallback.integrity, 0, 100), 1),
+        freshness: round(finiteNumber(candidate.freshness, fallback.freshness, 0, 100), 1),
+        price: finiteInteger(candidate.price, fallback.price, 0, 100000),
+        batch: fallback.batch
+      };
+    });
+  }
+  return market;
+}
+
+function sanitizeSelectedParts(input, market) {
+  const source = isRecord(input) ? input : {};
+  return Object.fromEntries(SLOT_DEFS.map((slot) => {
+    const selectedId = safeIdentifier(source[slot.id]);
+    const exists = market[slot.id].some((part) => part.id === selectedId);
+    return [slot.id, exists ? selectedId : null];
+  }));
+}
+
+function sanitizeSurgery(input) {
+  const source = isRecord(input) ? input : {};
+  const scores = (Array.isArray(source.scores) ? source.scores : [])
+    .slice(0, 12)
+    .map((score) => round(clamp(score), 1));
+  const complete = Boolean(source.complete) && scores.length === 12;
+  return {
+    stepIndex: complete ? 5 : finiteInteger(source.stepIndex, 0, 0, 4),
+    passIndex: complete ? 0 : finiteInteger(source.passIndex, 0, 0, 2),
+    scores,
+    quality: round(clamp(source.quality), 1),
+    assistanceUsed: Boolean(source.assistanceUsed),
+    complete
+  };
+}
+
+function sanitizeStatBlock(input, defaults) {
+  const source = isRecord(input) ? input : {};
+  return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => [
+    key,
+    round(finiteNumber(source[key], fallback, 0, 100), 1)
+  ]));
+}
+
+function sanitizeCreature(input, selectedParts, market) {
+  if (!isRecord(input)) return null;
+  const parts = SLOT_DEFS.map((slot) => market[slot.id].find((part) => part.id === selectedParts[slot.id])).filter(Boolean);
+  if (parts.length !== SLOT_DEFS.length) return null;
+  const compatibility = round(finiteNumber(input.compatibility, calculateCompatibility(parts), 0, 100), 1);
+  const surgeryQuality = round(finiteNumber(input.surgeryQuality, compatibility, 0, 100), 1);
+  const name = safeText(input.name, 'Lazarus', 28);
+  const creature = createCreature(parts, compatibility, surgeryQuality, name);
+  creature.bornAt = safeIsoDate(input.bornAt, creature.bornAt);
+  creature.needs = sanitizeStatBlock(input.needs, creature.needs);
+  creature.attributes = sanitizeStatBlock(input.attributes, creature.attributes);
+  creature.personality = sanitizeStatBlock(input.personality, creature.personality);
+  creature.metabolism = {
+    nutritionDrain: round(finiteNumber(input.metabolism?.nutritionDrain, creature.metabolism.nutritionDrain, 0.1, 10), 3),
+    hydrationDrain: round(finiteNumber(input.metabolism?.hydrationDrain, creature.metabolism.hydrationDrain, 0.1, 10), 3)
+  };
+  creature.status = safeText(input.status, creature.status, 80);
+  return creature;
+}
+
+function sanitizeRewards(input, allowedKeys) {
+  const source = isRecord(input) ? input : {};
+  const rewards = {};
+  for (const key of allowedKeys) {
+    const amount = finiteInteger(source[key], 0, 0, 1000000);
+    if (amount) rewards[key] = amount;
+  }
+  return rewards;
+}
+
+function sanitizeMissionResult(input, template) {
+  if (!isRecord(input) || !MISSION_TIERS.has(input.tier) || !APPROACH_IDS.has(input.approachId)) return null;
+  return {
+    tier: input.tier,
+    score: round(finiteNumber(input.score, 0, -100, 200), 1),
+    rewards: sanitizeRewards(input.rewards, Object.keys(template.rewards || {})),
+    approachId: input.approachId
+  };
+}
+
+function sanitizeMissions(input, day) {
+  const source = Array.isArray(input) ? input.slice(0, 3) : [];
+  const seen = new Set();
+  const missions = [];
+  for (const candidate of source) {
+    if (!isRecord(candidate) || seen.has(candidate.id)) continue;
+    const template = MISSION_TEMPLATES.find((mission) => mission.id === candidate.id);
+    if (!template) continue;
+    seen.add(template.id);
+    const result = sanitizeMissionResult(candidate.result, template);
+    missions.push({
+      ...clone(template),
+      uid: `${Math.floor(day)}-${template.id}-${missions.length}`,
+      risk: round(finiteNumber(candidate.risk, template.risk, 0, 100), 1),
+      completed: Boolean(candidate.completed) && Boolean(result),
+      result
+    });
+  }
+  return missions;
+}
+
+function sanitizeMissionHistory(input) {
+  const source = Array.isArray(input) ? input.slice(0, MAX_HISTORY_ENTRIES) : [];
+  const history = [];
+  for (const candidate of source) {
+    if (!isRecord(candidate)) continue;
+    const template = MISSION_TEMPLATES.find((mission) => mission.id === candidate.missionId);
+    if (!template || !MISSION_TIERS.has(candidate.tier) || !APPROACH_IDS.has(candidate.approachId)) continue;
+    const day = finiteInteger(candidate.day, 0, 0, 10000);
+    history.push({
+      day,
+      hour: round(finiteNumber(candidate.hour, 0, 0, 24), 2),
+      missionId: template.id,
+      uid: safeIdentifier(candidate.uid, `${day}-${template.id}-${history.length}`),
+      title: template.title,
+      approachId: candidate.approachId,
+      tier: candidate.tier,
+      rewards: sanitizeRewards(candidate.rewards, Object.keys(template.rewards || {})),
+      score: round(finiteNumber(candidate.score, 0, -100, 200), 1)
+    });
+  }
+  return history;
+}
+
+function sanitizePendingEvent(input) {
+  if (!isRecord(input)) return null;
+  const event = RANDOM_EVENTS.find((candidate) => candidate.id === input.id);
+  return event ? clone(event) : null;
+}
+
+function sanitizeEffectRecord(input) {
+  const source = isRecord(input) ? input : {};
+  const effects = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (![STATE_KEYS, NEED_KEYS, ATTRIBUTE_KEYS, PERSONALITY_KEYS, INVENTORY_KEYS].some((keys) => keys.has(key))) continue;
+    effects[key] = round(finiteNumber(value, 0, -1000, 1000), 1);
+  }
+  return effects;
+}
+
+function sanitizeEventHistory(input) {
+  const source = Array.isArray(input) ? input.slice(0, MAX_HISTORY_ENTRIES) : [];
+  const history = [];
+  for (const candidate of source) {
+    if (!isRecord(candidate)) continue;
+    const event = RANDOM_EVENTS.find((item) => item.id === candidate.eventId);
+    const choice = event?.choices?.find((item) => item.id === candidate.choiceId);
+    if (!event || !choice) continue;
+    history.push({
+      day: finiteInteger(candidate.day, 0, 0, 10000),
+      hour: round(finiteNumber(candidate.hour, 0, 0, 24), 2),
+      eventId: event.id,
+      title: event.title,
+      choiceId: choice.id,
+      choiceLabel: choice.label,
+      effects: sanitizeEffectRecord(candidate.effects)
+    });
+  }
+  return history;
+}
+
+function sanitizeEnding(input) {
+  if (!isRecord(input) || !Object.hasOwn(ENDINGS, input.id)) return null;
+  const ending = {
+    id: input.id,
+    ...clone(ENDINGS[input.id]),
+    day: finiteInteger(input.day, 0, 0, 10000),
+    hour: round(finiteNumber(input.hour, 0, 0, 24), 2)
+  };
+  if (Number.isFinite(Number(input.score))) ending.score = round(finiteNumber(input.score, 0, -1000, 1000), 1);
+  return ending;
+}
+
+function sanitizeLog(input, fallback) {
+  const source = Array.isArray(input) ? input.slice(0, MAX_LOG_ENTRIES) : fallback;
+  const now = new Date().toISOString();
+  return source.filter(isRecord).map((entry, index) => ({
+    id: safeIdentifier(entry.id, `import-${index}`),
+    day: finiteInteger(entry.day, 0, 0, 10000),
+    hour: round(finiteNumber(entry.hour, 0, 0, 24), 2),
+    type: LOG_TYPES.has(entry.type) ? entry.type : 'info',
+    text: safeText(entry.text, '', 600),
+    at: safeIsoDate(entry.at, now)
+  }));
+}
+
+function resolveStorage(storage) {
+  if (storage !== undefined) return storage;
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 export function deserializeState(serialized) {
-  const parsed = typeof serialized === 'string' ? JSON.parse(serialized) : clone(serialized);
+  if (typeof serialized === 'string' && serialized.length > MAX_SERIALIZED_SAVE_LENGTH) {
+    throw new RangeError('Sauvegarde trop volumineuse.');
+  }
+  const parsed = typeof serialized === 'string' ? JSON.parse(serialized) : serialized;
   return sanitizeState(parsed);
 }
 
 export function sanitizeState(input) {
-  if (!input || typeof input !== 'object') throw new TypeError('Sauvegarde invalide.');
+  if (!isRecord(input)) throw new TypeError('Sauvegarde invalide.');
+  const seed = safeText(input.seed, String(Date.now()), 120);
+  const settings = normalizedSettings(input.settings);
+  const difficulty = DIFFICULTY_IDS.has(input.difficulty) ? input.difficulty : 'standard';
+  const now = new Date().toISOString();
   const base = createGameState({
-    seed: input.seed || Date.now(),
-    operatorName: input.profile?.operatorName,
-    labName: input.profile?.labName,
-    settings: input.settings
+    seed,
+    operatorName: safeText(input.profile?.operatorName, 'Dr. Moreau', 40),
+    labName: safeText(input.profile?.labName, 'Sous-sol 17', 50),
+    difficulty,
+    settings
   });
-  const state = {
-    ...base,
-    ...clone(input),
-    profile: { ...base.profile, ...(input.profile || {}) },
-    settings: { ...base.settings, ...(input.settings || {}) },
-    ui: { ...base.ui, ...(input.ui || {}) },
-    stats: { ...base.stats, ...(input.stats || {}) },
-    inventory: { ...base.inventory, ...(input.inventory || {}) },
-    upgrades: { ...base.upgrades, ...(input.upgrades || {}) },
-    selectedParts: { ...base.selectedParts, ...(input.selectedParts || {}) },
-    surgery: { ...base.surgery, ...(input.surgery || {}) },
-    cooldowns: { ...(input.cooldowns || {}) }
+  const state = base;
+  state.createdAt = safeIsoDate(input.createdAt, now);
+  state.updatedAt = now;
+  state.rngCounter = finiteInteger(input.rngCounter, 0, 0, 1000000000);
+  state.settings = settings;
+  state.difficulty = difficulty;
+  state.day = finiteInteger(input.day, 0, 0, 10000);
+  state.hour = round(finiteNumber(input.hour, 0, 0, 24), 2);
+  state.credits = round(finiteNumber(input.credits, base.credits, 0, 1000000000), 1);
+  state.research = round(finiteNumber(input.research, 0, 0, 1000000), 1);
+  state.suspicion = round(clamp(input.suspicion), 1);
+  state.power = round(clamp(input.power), 1);
+  state.ethics = round(finiteNumber(input.ethics, 0, -1000, 1000), 1);
+
+  const inventorySource = isRecord(input.inventory) ? input.inventory : {};
+  state.inventory = Object.fromEntries(Object.entries(INVENTORY_DEFS).map(([key, definition]) => [
+    key,
+    round(finiteNumber(inventorySource[key], base.inventory[key], 0, definition.max ?? 999), 1)
+  ]));
+  const upgradeSource = isRecord(input.upgrades) ? input.upgrades : {};
+  state.upgrades = Object.fromEntries(UPGRADES.map((upgrade) => [
+    upgrade.id,
+    finiteInteger(upgradeSource[upgrade.id], 0, 0, upgrade.levelMax)
+  ]));
+
+  state.market = sanitizeMarket(input.market, seed);
+  state.selectedParts = sanitizeSelectedParts(input.selectedParts, state.market);
+  state.surgery = sanitizeSurgery(input.surgery);
+  state.creature = sanitizeCreature(input.creature, state.selectedParts, state.market);
+
+  let phase = GAME_PHASES.has(input.phase) ? input.phase : 'assembly';
+  if (phase === 'surgery' && !assemblyComplete(state)) phase = 'assembly';
+  if (['raising', 'ending'].includes(phase) && !state.creature) phase = 'assembly';
+  state.ending = sanitizeEnding(input.ending);
+  if (phase === 'ending' && !state.ending) phase = state.creature ? 'raising' : 'assembly';
+  if (phase !== 'ending') state.ending = null;
+  if (!['raising', 'ending'].includes(phase)) state.creature = null;
+  state.phase = phase;
+  if (state.creature && ['raising', 'ending'].includes(phase) && !state.surgery.complete) {
+    state.surgery = {
+      ...state.surgery,
+      stepIndex: 5,
+      passIndex: 0,
+      scores: Array(12).fill(round(state.creature.surgeryQuality, 1)),
+      quality: round(state.creature.surgeryQuality, 1),
+      complete: true
+    };
+  }
+  state.assemblyCommitted = phase !== 'assembly' && assemblyComplete(state);
+
+  const cooldownSource = isRecord(input.cooldowns) ? input.cooldowns : {};
+  state.cooldowns = Object.fromEntries(Object.entries(cooldownSource)
+    .filter(([actionId]) => ACTION_IDS.has(actionId))
+    .map(([actionId, readyAt]) => [actionId, round(finiteNumber(readyAt, 0, 0, 1000000), 2)]));
+
+  const statsSource = isRecord(input.stats) ? input.stats : {};
+  state.stats = {
+    actions: finiteInteger(statsSource.actions, 0, 0, 1000000),
+    effectiveActions: round(finiteNumber(statsSource.effectiveActions, finiteNumber(statsSource.actions, 0, 0, 1000000), 0, 1000000), 2),
+    compassionateActions: finiteInteger(statsSource.compassionateActions, 0, 0, 1000000),
+    coerciveActions: finiteInteger(statsSource.coerciveActions, 0, 0, 1000000),
+    successfulMissions: finiteInteger(statsSource.successfulMissions, 0, 0, 1000000),
+    failedMissions: finiteInteger(statsSource.failedMissions, 0, 0, 1000000),
+    daysStable: finiteInteger(statsSource.daysStable, 0, 0, CAMPAIGN_DAYS),
+    maxSuspicion: round(finiteNumber(statsSource.maxSuspicion, state.suspicion, 0, 100), 1)
   };
-  for (const key of Object.keys(state.upgrades)) if (!UPGRADE_IDS.has(key)) delete state.upgrades[key];
-  state.day = Math.max(0, Number(state.day || 0));
-  state.hour = clamp(Number(state.hour || 0), 0, 24);
-  state.credits = Math.max(0, Number(state.credits || 0));
-  state.research = Math.max(0, Number(state.research || 0));
-  state.suspicion = clamp(state.suspicion);
-  state.power = clamp(state.power);
+
+  const usageDay = finiteInteger(input.dailyActionUsage?.day, state.day, 0, 10000);
+  const usageCounts = isRecord(input.dailyActionUsage?.counts)
+    ? Object.fromEntries(Object.entries(input.dailyActionUsage.counts)
+      .filter(([actionId]) => ACTION_IDS.has(actionId))
+      .map(([actionId, count]) => [actionId, finiteInteger(count, 0, 0, 10000)]))
+    : {};
+  state.dailyActionUsage = usageDay === Math.floor(state.day)
+    ? { day: usageDay, counts: usageCounts }
+    : { day: Math.floor(state.day), counts: {} };
+
+  state.missions = state.creature ? sanitizeMissions(input.missions, state.day) : [];
+  state.missionHistory = sanitizeMissionHistory(input.missionHistory);
+  const knownMissionUids = new Set([
+    ...state.missions.map((mission) => mission.uid),
+    ...state.missionHistory.map((mission) => mission.uid)
+  ]);
+  state.completedMissionIds = [...new Set((Array.isArray(input.completedMissionIds) ? input.completedMissionIds : [])
+    .map((id) => safeIdentifier(id))
+    .filter((id) => knownMissionUids.has(id)))]
+    .slice(0, MAX_HISTORY_ENTRIES);
+
+  state.eventsSeen = [...new Set((Array.isArray(input.eventsSeen) ? input.eventsSeen : [])
+    .filter((id) => EVENT_IDS.has(id)))]
+    .slice(0, EVENT_IDS.size);
+  state.eventHistory = sanitizeEventHistory(input.eventHistory);
+  state.campaignReady = state.phase === 'raising' && state.day >= CAMPAIGN_DAYS;
+  const importedPendingEvent = state.phase === 'raising' && !state.campaignReady ? sanitizePendingEvent(input.pendingEvent) : null;
+  const finalAudit = RANDOM_EVENTS.find((event) => event.id === 'final_audit');
+  if (state.phase === 'raising' && state.day === CAMPAIGN_DAYS - 1 && !state.eventsSeen.includes('final_audit') && finalAudit) {
+    state.pendingEvent = clone(finalAudit);
+  } else {
+    state.pendingEvent = importedPendingEvent && eventIsEligible(state, importedPendingEvent) ? importedPendingEvent : null;
+  }
+  state.milestones = [...new Set((Array.isArray(input.milestones) ? input.milestones : [])
+    .filter((id) => MILESTONE_IDS.has(id)))]
+    .slice(0, MILESTONE_IDS.size);
+
+  const uiSource = isRecord(input.ui) ? input.ui : {};
+  const selectedMission = safeIdentifier(uiSource.selectedMission);
+  state.ui = {
+    activeTab: TAB_IDS.has(uiSource.activeTab) ? uiSource.activeTab : base.ui.activeTab,
+    selectedSlot: SLOT_DEFS.some((slot) => slot.id === uiSource.selectedSlot) ? uiSource.selectedSlot : base.ui.selectedSlot,
+    selectedMission: state.missions.some((mission) => mission.uid === selectedMission) ? selectedMission : null,
+    tutorialIndex: finiteInteger(uiSource.tutorialIndex, 0, 0, 3),
+    tutorialOpen: Boolean(uiSource.tutorialOpen),
+    recordsSection: RECORD_SECTIONS.has(uiSource.recordsSection) ? uiSource.recordsSection : base.ui.recordsSection
+  };
+  state.log = sanitizeLog(input.log, base.log);
+  state.dailySummary = state.creature && input.dailySummary
+    ? buildDailySummary(state, safeText(input.dailySummary?.title, '', 100))
+    : null;
   state.version = GAME_VERSION;
   state.updatedAt = new Date().toISOString();
-  if (!state.market || typeof state.market !== 'object') state.market = generatePartMarket(state.seed);
-  if (state.creature) {
-    state.creature.needs = { nutrition: 50, hydration: 50, tissue: 50, infection: 20, stress: 40, fatigue: 20, ...(state.creature.needs || {}) };
-    state.creature.attributes = { strength: 20, mobility: 20, cognition: 20, perception: 20, obedience: 20, empathy: 10, ...(state.creature.attributes || {}) };
-    state.creature.personality = { aggression: 20, curiosity: 30, attachment: 15, fear: 40, trust: 20, ...(state.creature.personality || {}) };
-    state.creature.metabolism = { nutritionDrain: 2.15, hydrationDrain: 2.45, ...(state.creature.metabolism || {}) };
-  }
   return state;
 }
 
-export function saveState(state, storage = globalThis.localStorage) {
-  if (!storage?.setItem) return false;
-  storage.setItem(SAVE_KEY, serializeState(state));
-  return true;
+export function saveState(state, storage) {
+  try {
+    const target = resolveStorage(storage);
+    if (!target?.setItem) return false;
+    target.setItem(SAVE_KEY, serializeState(state));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-export function loadState(storage = globalThis.localStorage) {
-  if (!storage?.getItem) return null;
-  const raw = storage.getItem(SAVE_KEY);
-  if (!raw) return null;
+export function loadState(storage) {
   try {
+    const target = resolveStorage(storage);
+    if (!target?.getItem) return null;
+    const raw = target.getItem(SAVE_KEY);
+    if (!raw) return null;
     return deserializeState(raw);
   } catch {
     return null;
   }
 }
 
-export function hasSave(storage = globalThis.localStorage) {
-  return Boolean(storage?.getItem?.(SAVE_KEY));
-}
-
-export function deleteSave(storage = globalThis.localStorage) {
-  storage?.removeItem?.(SAVE_KEY);
-}
-
-export function saveSettings(settings, storage = globalThis.localStorage) {
-  if (!storage?.setItem) return false;
-  storage.setItem(SETTINGS_KEY, JSON.stringify({ ...defaultSettings(), ...(settings || {}) }));
-  return true;
-}
-
-export function loadSettings(storage = globalThis.localStorage) {
-  if (!storage?.getItem) return defaultSettings();
+export function hasSave(storage) {
   try {
-    return { ...defaultSettings(), ...JSON.parse(storage.getItem(SETTINGS_KEY) || '{}') };
+    return Boolean(resolveStorage(storage)?.getItem?.(SAVE_KEY));
+  } catch {
+    return false;
+  }
+}
+
+export function deleteSave(storage) {
+  try {
+    const target = resolveStorage(storage);
+    if (!target?.removeItem) return false;
+    target.removeItem(SAVE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveSettings(settings, storage) {
+  try {
+    const target = resolveStorage(storage);
+    if (!target?.setItem) return false;
+    target.setItem(SETTINGS_KEY, JSON.stringify(normalizedSettings(settings)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadSettings(storage) {
+  try {
+    const target = resolveStorage(storage);
+    if (!target?.getItem) return defaultSettings();
+    return normalizedSettings(JSON.parse(target.getItem(SETTINGS_KEY) || '{}'));
   } catch {
     return defaultSettings();
   }

@@ -1,5 +1,11 @@
-export const GAME_VERSION = '1.0.0';
+export const GAME_VERSION = '1.1.0';
 export const CAMPAIGN_DAYS = 14;
+
+export const DIFFICULTIES = [
+  { id: 'story', title: 'Récit', icon: '◇', description: 'Des réserves plus larges et des risques atténués pour privilégier les choix narratifs.', startingCredits: 2050, startingInventory: { nutrients: 6, hydrationPacks: 6, antiseptic: 4, stabilizer: 3, sedative: 3 }, decayMultiplier: 0.82, missionRisk: -6, suspicionMultiplier: 0.8 },
+  { id: 'standard', title: 'Protocole', icon: '◈', description: 'L’équilibre prévu entre soins, ressources, exposition et progression.', startingCredits: 1850, startingInventory: {}, decayMultiplier: 1, missionRisk: 0, suspicionMultiplier: 1 },
+  { id: 'survival', title: 'Survie', icon: '◆', description: 'Une simulation experte : besoins rapides, sorties risquées et couverture fragile.', startingCredits: 1650, startingInventory: { hydrationPacks: 5 }, decayMultiplier: 1.1, missionRisk: 5, suspicionMultiplier: 1.15 }
+];
 
 export const SLOT_DEFS = [
   { id: 'brain', label: 'Encéphale', short: 'Cerveau', icon: '◉', vital: true, organ: true },
@@ -136,7 +142,12 @@ export const MISSION_TEMPLATES = [
   { id: 'archives', title: 'Archives municipales', district: 'Centre administratif', icon: '▤', description: 'Un dossier lié à l’un des donneurs pourrait expliquer certains souvenirs résiduels.', time: 5, risk: 42, suspicion: 15, rewards: { memoryMedia: [1, 1], research: [8, 16], credits: [0, 50] }, skills: ['cognition', 'perception', 'empathy'] },
   { id: 'basement', title: 'Sous-sol d’une clinique abandonnée', district: 'Ancien quartier médical', icon: '⌂', description: 'Un inventaire incomplet mentionne du matériel NEX expérimental.', time: 6, risk: 48, suspicion: 13, rewards: { stabilizer: [1, 3], sedative: [1, 2], research: [5, 12] }, skills: ['perception', 'strength', 'obedience'] },
   { id: 'market', title: 'Marché nocturne clandestin', district: 'Quais', icon: '◈', description: 'Un intermédiaire échange des fournitures contre des composants ou des données.', time: 3, risk: 20, suspicion: 5, rewards: { nutrients: [1, 3], antiseptic: [1, 2], credits: [70, 160] }, skills: ['empathy', 'cognition', 'perception'] },
-  { id: 'substation', title: 'Poste électrique désaffecté', district: 'Ceinture industrielle', icon: 'ϟ', description: 'Des batteries intactes pourraient alimenter le laboratoire plusieurs jours.', time: 5, risk: 38, suspicion: 9, rewards: { power: [20, 45], wiring: [2, 6], scrap: [2, 5] }, skills: ['cognition', 'strength', 'mobility'] }
+  { id: 'substation', title: 'Poste électrique désaffecté', district: 'Ceinture industrielle', icon: 'ϟ', description: 'Des batteries intactes pourraient alimenter le laboratoire plusieurs jours.', time: 5, risk: 38, suspicion: 9, rewards: { power: [20, 45], wiring: [2, 6], scrap: [2, 5] }, skills: ['cognition', 'strength', 'mobility'] },
+  { id: 'waterworks', title: 'Station de pompage secondaire', district: 'Réseau souterrain', icon: '≈', description: 'Une dérivation condamnée contient encore des poches de traitement, des filtres et de petites pompes sous scellés.', time: 4, risk: 26, suspicion: 6, rewards: { hydrationPacks: [2, 4], scrap: [1, 4], power: [4, 12] }, skills: ['cognition', 'perception', 'strength'] },
+  { id: 'greenhouse', title: 'Serre municipale automatisée', district: 'Toits techniques', icon: '☼', description: 'Des cultures nutritives et leurs réserves d’irrigation doivent être détruites après l’arrêt du programme qui les entretenait.', time: 5, risk: 31, suspicion: 9, rewards: { nutrients: [2, 5], hydrationPacks: [1, 3], research: [2, 7] }, skills: ['empathy', 'cognition', 'mobility'] },
+  { id: 'relay', title: 'Relais de données expérimental', district: 'Quartier universitaire', icon: '⌁', description: 'Un serveur isolé conserve des mesures NEX obsolètes et du matériel de transmission promis au recyclage.', time: 6, risk: 45, suspicion: 14, rewards: { research: [12, 24], wiring: [2, 5], credits: [30, 90] }, skills: ['cognition', 'perception', 'obedience'] },
+  { id: 'stormdrain', title: 'Galerie de crue condamnée', district: 'Collecteur nord', icon: '≋', description: 'Une équipe de chantier a abandonné des renforts, des câbles étanches et plusieurs conteneurs techniques derrière une zone instable.', time: 7, risk: 56, suspicion: 7, rewards: { scrap: [7, 13], wiring: [3, 7], stabilizer: [0, 2] }, skills: ['strength', 'mobility', 'perception'] },
+  { id: 'sorting', title: 'Centre de tri nocturne', district: 'Couronne commerciale', icon: '▦', description: 'Des colis non réclamés vont être dispersés entre plusieurs dépôts à l’aube. Une fausse réaffectation peut encore les détourner.', time: 3, risk: 32, suspicion: 12, rewards: { credits: [100, 210], nutrients: [1, 3], antiseptic: [0, 2] }, skills: ['empathy', 'obedience', 'cognition'] }
 ];
 
 export const RANDOM_EVENTS = [
@@ -171,8 +182,8 @@ export const RANDOM_EVENTS = [
     { id: 'store', label: 'Conserver l’archive', text: 'Vous attendez un moment plus stable.', effects: { stress: -1 } }
   ]},
   { id: 'neighbor', minDay: 8, minSuspicion: 32, title: 'Une voisine insiste', icon: '⌂', body: 'La voisine du rez-de-chaussée demande pourquoi les livraisons continuent la nuit. Elle dit avoir entendu une voix rauque.', choices: [
-    { id: 'explain', label: 'Improviser une explication crédible', text: 'Votre couverture tient, pour l’instant.', effects: { suspicion: -9, credits: -25 } },
-    { id: 'kind', label: 'L’aider sur un problème concret', text: 'La confiance sociale détourne son attention.', effects: { suspicion: -6, credits: -55, ethics: 1 } },
+    { id: 'explain', label: 'Improviser une explication crédible', text: 'Votre couverture tient, pour l’instant.', costs: { credits: 25 }, effects: { suspicion: -9 } },
+    { id: 'kind', label: 'L’aider sur un problème concret', text: 'La confiance sociale détourne son attention.', costs: { credits: 55 }, effects: { suspicion: -6, ethics: 1 } },
     { id: 'threat', label: 'La décourager sèchement', text: 'Elle part, mais n’oublie pas.', effects: { suspicion: 8, aggression: 1, ethics: -2 } }
   ]},
   { id: 'fever', minDay: 5, minInfection: 28, title: 'Poussée inflammatoire', icon: '✚', body: 'La température des jonctions augmente. Le sujet tremble et refuse le contact.', choices: [
@@ -186,14 +197,19 @@ export const RANDOM_EVENTS = [
     { id: 'record', label: 'Répéter l’exercice', text: 'La performance progresse, l’instant humain se referme.', effects: { cognition: 4, obedience: 3, trust: -3, ethics: -1 } }
   ]},
   { id: 'investigation', minDay: 10, minSuspicion: 58, title: 'Appel administratif', icon: '◎', body: 'Un agent demande à vérifier une anomalie de consommation électrique liée au sous-sol.', choices: [
-    { id: 'pay', label: 'Faire régulariser le dossier', text: 'Une intervention coûteuse efface plusieurs incohérences.', effects: { credits: -180, suspicion: -20 } },
-    { id: 'data', label: 'Falsifier les relevés', text: 'Vos compétences suffisent, mais la trace numérique subsiste.', effects: { research: -8, suspicion: -11 } },
+    { id: 'pay', label: 'Faire régulariser le dossier', text: 'Une intervention coûteuse efface plusieurs incohérences.', costs: { credits: 180 }, effects: { suspicion: -20 } },
+    { id: 'data', label: 'Falsifier les relevés', text: 'Vos compétences suffisent, mais la trace numérique subsiste.', costs: { research: 8 }, effects: { suspicion: -11 } },
     { id: 'deny', label: 'Refuser l’accès', text: 'Vous gagnez du temps et attirez l’attention.', effects: { suspicion: 18, stress: 4 } }
   ]},
   { id: 'gift', minDay: 9, requires: { empathy: 30 }, title: 'Un objet offert', icon: '◈', body: 'Le sujet dépose devant vous une petite rondelle métallique polie. Il l’a gardée pendant plusieurs jours.', choices: [
     { id: 'accept', label: 'Accepter et le remercier', text: 'Il comprend que son intention a été reçue.', effects: { trust: 10, empathy: 4, attachment: 5, stress: -7, ethics: 1 } },
     { id: 'study', label: 'Demander pourquoi', text: 'Il cherche ses mots, puis désigne votre main.', effects: { cognition: 3, empathy: 2, trust: 4, research: 3 } },
     { id: 'return', label: 'Le rendre sans commentaire', text: 'Il reprend l’objet et s’éloigne.', effects: { trust: -5, stress: 4 } }
+  ]},
+  { id: 'final_audit', minDay: 13, once: true, title: 'La dernière nuit', icon: '⌛', body: 'À l’aube, une inspection du bâtiment rendra le laboratoire intenable. Le sujet comprend que cette nuit est la dernière ici et attend votre décision.', choices: [
+    { id: 'confess', label: 'Lui dire toute la vérité', text: 'Vous exposez les donneurs, le protocole et les risques. Il décidera en connaissance de cause.', effects: { cognition: 4, empathy: 3, trust: 9, stress: 7, suspicion: 5, ethics: 3 } },
+    { id: 'erase', label: 'Effacer les traces du protocole', text: 'Vous sacrifiez les données et une part de sa confiance pour réduire l’étau administratif.', costs: { research: 10 }, effects: { suspicion: -18, trust: -6, fear: 4, ethics: -2 } },
+    { id: 'prepare', label: 'Préparer une sortie commune', text: 'Vous transformez la crise en répétition générale et lui confiez un rôle actif.', effects: { mobility: 3, perception: 3, trust: 5, attachment: 3, stress: 4, suspicion: 8, ethics: 2 } }
   ]}
 ];
 

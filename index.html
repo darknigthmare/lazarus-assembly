@@ -11,10 +11,12 @@
   <title>LAZARUS // ASSEMBLY</title>
 </head>
 <body>
+  <a class="skip-link" href="#app">Passer au jeu</a>
   <noscript><div class="noscript">Ce jeu nécessite JavaScript pour fonctionner.</div></noscript>
-  <div id="app" aria-live="polite"></div>
+  <div id="route-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="app" tabindex="-1"></div>
   <div id="modal-root"></div>
-  <div id="toast-root" aria-live="assertive" aria-atomic="true"></div>
+  <div id="toast-root"></div>
   <input id="save-file-input" type="file" accept="application/json,.json" hidden />
   <script type="module" src="./src/app.js"></script>
 </body>
