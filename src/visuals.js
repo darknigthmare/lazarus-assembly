@@ -119,7 +119,7 @@ export function labScene(state) {
         <radialGradient id="lampCone"><stop offset="0" stop-color="rgba(226,235,211,.32)"/><stop offset="1" stop-color="rgba(226,235,211,0)"/></radialGradient>
         <filter id="softGlow"><feGaussianBlur stdDeviation="4"/></filter>
       </defs>
-      <rect width="520" height="360" fill="url(#labWall)"/>
+      <rect class="lab-procedural-backdrop" width="520" height="360" fill="url(#labWall)"/>
       <path class="wall-grid" d="M0 58h520M0 116h520M0 174h520M0 232h520M0 290h520M65 0v360M130 0v360M195 0v360M260 0v360M325 0v360M390 0v360M455 0v360"/>
       <path class="pipe" d="M24 0v101h55v55M46 0v79h54v77M467 0v114h-51v48"/>
       <g class="cabinet"><rect x="376" y="106" width="113" height="190" rx="4"/><path d="M386 144h93M386 192h93M386 240h93"/><circle cx="464" cy="125" r="4"/></g>

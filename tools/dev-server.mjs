@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { ART_FILE_PATHS } from '../src/art.js';
 
 export const DEFAULT_HOST = '127.0.0.1';
 
@@ -12,7 +13,9 @@ const PUBLIC_FILES = Object.freeze({
   '/manifest.webmanifest': 'manifest.webmanifest',
   '/service-worker.js': 'service-worker.js',
   '/assets/icon.svg': 'assets/icon.svg',
+  ...Object.fromEntries(ART_FILE_PATHS.map((file) => [`/${file}`, file])),
   '/src/styles.css': 'src/styles.css',
+  '/src/art.js': 'src/art.js',
   '/src/data.js': 'src/data.js',
   '/src/logic.js': 'src/logic.js',
   '/src/audio.js': 'src/audio.js',
@@ -26,7 +29,10 @@ const MIME_TYPES = Object.freeze({
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
-  '.svg': 'image/svg+xml; charset=utf-8'
+  '.svg': 'image/svg+xml; charset=utf-8',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png'
 });
 
 function textResponse(res, status, message, headers = {}) {
@@ -81,10 +87,15 @@ export function createDevServer(options = {}) {
       const target = path.join(root, ...publicFile.split('/'));
       const data = await readFile(target);
       const extension = path.extname(publicFile).toLowerCase();
+      const isVersionedArt = publicFile.startsWith('assets/art/v1/');
       res.writeHead(200, {
         'Content-Type': MIME_TYPES[extension] || 'application/octet-stream',
         'Content-Length': data.length,
-        'Cache-Control': extension === '.html' ? 'no-cache' : 'public, max-age=60',
+        'Cache-Control': extension === '.html'
+          ? 'no-cache'
+          : isVersionedArt
+            ? 'public, max-age=31536000, immutable'
+            : 'public, max-age=60',
         'X-Content-Type-Options': 'nosniff'
       });
       res.end(method === 'HEAD' ? undefined : data);

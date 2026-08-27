@@ -3,6 +3,7 @@ import {
   APPROACHES,
   CAMPAIGN_DAYS,
   DIFFICULTIES,
+  GAME_VERSION,
   INVENTORY_DEFS,
   SLOT_DEFS,
   SURGERY_STEPS,
@@ -64,6 +65,7 @@ import {
   radarChart,
   tinyPulseGraph
 } from './visuals.js';
+import { ART, artFor } from './art.js';
 
 const app = document.querySelector('#app');
 const modalRoot = document.querySelector('#modal-root');
@@ -101,6 +103,19 @@ const ICONS = {
   nutrition: '◒', hydration: '◇', tissue: '✣', infection: '⊘', stress: '≈', fatigue: '☾'
 };
 
+function gameArt(src, className, options = {}) {
+  if (!src) return '';
+  const width = Number(options.width || 1536);
+  const height = Number(options.height || 1024);
+  const loading = options.eager ? 'eager' : 'lazy';
+  const priority = options.eager ? ' fetchpriority="high"' : '';
+  return `<img class="game-art ${escapeHtml(className)}" src="${escapeHtml(src)}" alt="" aria-hidden="true" draggable="false" width="${width}" height="${height}" loading="${loading}" decoding="async"${priority} />`;
+}
+
+document.addEventListener('error', (event) => {
+  if (event.target instanceof HTMLImageElement && event.target.matches('.game-art')) event.target.hidden = true;
+}, true);
+
 function applySettings() {
   const settings = state?.settings || settingsCache;
   document.documentElement.classList.toggle('large-text', Boolean(settings.largeText));
@@ -124,8 +139,14 @@ function persist() {
 persist.storageWarningShown = false;
 
 function toast(message, tone = 'info') {
+  for (const existing of toastRoot.querySelectorAll('.toast')) {
+    if (existing.dataset.message === message && existing.dataset.tone === tone) existing.remove();
+  }
+  while (toastRoot.childElementCount >= 4) toastRoot.firstElementChild?.remove();
   const node = document.createElement('div');
   node.className = `toast toast-${tone}`;
+  node.dataset.message = message;
+  node.dataset.tone = tone;
   node.setAttribute('role', tone === 'danger' ? 'alert' : 'status');
   node.innerHTML = `<span class="toast-mark">${tone === 'danger' ? '!' : tone === 'success' ? '✓' : '◌'}</span><span>${escapeHtml(message)}</span>`;
   toastRoot.append(node);
@@ -246,6 +267,7 @@ function renderTitle() {
   const continuation = hasSave();
   const continuationAvailability = { available: continuation, reason: 'Aucune sauvegarde locale disponible.' };
   return `<main class="title-screen">
+    ${gameArt(ART.core.title, 'title-art', { eager: true, width: 1600, height: 900 })}
     <div class="title-noise" aria-hidden="true"></div>
     <header class="title-topbar">
       <span>SIMULATION NARRATIVE // PROTOCOLE FICTIF</span>
@@ -270,13 +292,14 @@ function renderTitle() {
       <article><b>08</b><span>conclusions selon votre conduite</span></article>
       <article><b>∞</b><span>profils comportementaux émergents</span></article>
     </section>
-    <footer class="title-footer"><span>VERSION 1.1.0</span><span>SAUVEGARDE LOCALE · JOUABLE HORS LIGNE</span><span>SCIENCE ENTIÈREMENT FICTIONNELLE</span></footer>
+    <footer class="title-footer"><span>VERSION ${escapeHtml(GAME_VERSION)}</span><span>SAUVEGARDE LOCALE · JOUABLE HORS LIGNE</span><span>SCIENCE ENTIÈREMENT FICTIONNELLE</span></footer>
   </main>`;
 }
 
 function renderSetup() {
   return `<main class="setup-screen">
     <div class="setup-visual" aria-hidden="true">
+      ${gameArt(ART.core.setup, 'setup-art', { eager: true, width: 1000, height: 1250 })}
       <div class="setup-grid"></div>
       <div class="setup-capsule"><span></span><i></i><b>NEX</b></div>
       <div class="setup-readout">SIGNAL // ABSENT<br>MODULES // 0/9<br>STATUT // EN ATTENTE</div>
@@ -349,7 +372,7 @@ function renderAssembly() {
 
       <section class="body-workbench panel">
         <div class="workbench-top"><div><p class="eyebrow">PROJECTION MORPHOLOGIQUE</p><h2>${complete ? 'Sujet complet' : 'Assemblage en cours'}</h2></div><div class="workbench-code">DOSSIER ${escapeHtml(String(state.seed).slice(0, 12).toUpperCase())}</div></div>
-        <div class="body-stage">${assemblyFigure(parts, selectedSlot.id)}<div class="body-callout"><span>${selectedSlot.icon}</span><b>${escapeHtml(selectedSlot.label)}</b><small>Cliquez sur un module du corps ou dans la liste.</small></div></div>
+        <div class="body-stage">${gameArt(ART.core.assembly, 'assembly-art', { width: 1600, height: 900 })}${assemblyFigure(parts, selectedSlot.id)}<div class="body-callout"><span>${selectedSlot.icon}</span><b>${escapeHtml(selectedSlot.label)}</b><small>Cliquez sur un module du corps ou dans la liste.</small></div></div>
         <div class="assembly-summary">
           ${compatibilityRing(compatibility)}
           <div class="summary-metrics">
@@ -435,6 +458,7 @@ function renderSurgery() {
 
       <section class="surgery-main">
         <div class="surgery-visual panel">
+          ${gameArt(ART.core.surgery, 'surgery-art', { width: 1600, height: 900 })}
           <div class="visual-overlay"><span>CAM 03 // TABLE NEX</span><span>REC ●</span></div>
           ${assemblyFigure(selectedPartMap(), complete ? '' : ['torso', 'heart', 'brain', 'lungs', 'head'][Math.min(state.surgery.stepIndex, 4)])}
           <div class="cable cable-a"></div><div class="cable cable-b"></div>
@@ -540,6 +564,7 @@ function renderGame() {
       <section class="game-main">
         <section class="game-objective-banner" aria-labelledby="daily-objective-title"><span>${objective.icon}</span><div><small class="eyebrow">OBJECTIF PRIORITAIRE</small><strong id="daily-objective-title">${escapeHtml(objective.title)}</strong><p>${escapeHtml(objective.text)}</p></div><button class="button secondary compact" data-action="follow-objective" data-tab="${objective.tab}" data-section="${objective.section || ''}" aria-label="Voir l’objectif : ${escapeHtml(objective.title)}">VOIR</button></section>
         <div class="lab-viewport panel">
+          ${gameArt(ART.core.habitat, 'habitat-art', { width: 1440, height: 960 })}
           <div class="lab-viewport-top"><span>CAMÉRA // HABITAT PRINCIPAL</span><div><i class="live-dot"></i>EN DIRECT</div></div>
           ${labScene(state)}
           <div class="subject-caption"><div><p class="eyebrow">SUJET ${escapeHtml(creature.id.slice(-6).toUpperCase())}</p><h2>${escapeHtml(creature.name)}</h2></div><span><b>${profile.icon}</b>${escapeHtml(profile.title)}</span></div>
@@ -632,7 +657,13 @@ function renderCityTab() {
   const mission = selectedMission();
   const exposure = state.suspicion < 35 ? 'Couverture crédible' : state.suspicion < 70 ? 'Anomalies remarquées' : 'Enquête probable';
   const missionPlan = mission
-    ? `<section class="mission-plan panel"><div class="mission-plan-head"><span>${escapeHtml(mission.icon)}</span><div><p class="eyebrow">PLANIFICATION</p><h2>${escapeHtml(mission.title)}</h2><small>${escapeHtml(mission.district)} · ${mission.time} h</small></div></div><p>${escapeHtml(mission.description)}</p><div class="expected-rewards"><small>RÉCUPÉRATION POSSIBLE</small><div>${Object.entries(mission.rewards).map(([key, range]) => `<span><b>${ICONS[key] || INVENTORY_DEFS[key]?.icon || '•'}</b>${escapeHtml(humanizeStat(key))} ${Array.isArray(range) ? `${range[0]}–${range[1]}` : range}</span>`).join('')}</div></div><h3>Choisir une approche</h3><div class="approach-list">${APPROACHES.map((approach) => renderApproachCard(mission, approach)).join('')}</div></section>`
+    ? `<section class="mission-plan panel">
+        <div class="mission-plan-art">${gameArt(artFor('missions', mission.id), 'mission-image', { width: 1200, height: 800 })}<span>${escapeHtml(mission.district)}</span></div>
+        <div class="mission-plan-head"><span>${escapeHtml(mission.icon)}</span><div><p class="eyebrow">PLANIFICATION</p><h2>${escapeHtml(mission.title)}</h2><small>${escapeHtml(mission.district)} · ${mission.time} h</small></div></div>
+        <p>${escapeHtml(mission.description)}</p>
+        <div class="expected-rewards"><small>RÉCUPÉRATION POSSIBLE</small><div>${Object.entries(mission.rewards).map(([key, range]) => `<span><b>${ICONS[key] || INVENTORY_DEFS[key]?.icon || '•'}</b>${escapeHtml(humanizeStat(key))} ${Array.isArray(range) ? `${range[0]}–${range[1]}` : range}</span>`).join('')}</div></div>
+        <h3>Choisir une approche</h3><div class="approach-list">${APPROACHES.map((approach) => renderApproachCard(mission, approach)).join('')}</div>
+      </section>`
     : '<section class="mission-plan empty-state">Aucune mission disponible.</section>';
   return `${tabHeading('EXTÉRIEUR // VILLE CONTEMPORAINE', 'Sortir sans révéler l’impossible', 'Récupérez de quoi maintenir le laboratoire. La réussite dépend du corps assemblé, de l’éducation et de votre discrétion.', `<div class="tab-score ${statTone('suspicion', state.suspicion)}"><span>Exposition publique</span><b>${Math.round(state.suspicion)}% suspicion</b><small>${exposure}</small></div>`)}
     <div class="mission-layout"><div class="mission-list">${state.missions.map((item) => renderMissionCard(item, mission)).join('')}</div>${missionPlan}</div>`;
@@ -690,7 +721,7 @@ function renderEnding() {
   const creature = state.creature;
   const profile = creature ? behaviorProfile(state) : null;
   return `<main class="ending-screen ending-${escapeHtml(ending?.tone || 'ambiguous')}">
-    <div class="ending-background"><span></span><i></i></div>
+    <div class="ending-background">${gameArt(artFor('endings', ending?.id), 'ending-art', { eager: true, width: 1600, height: 900 })}<span></span><i></i></div>
     <header><div class="brand-mini"><span class="brand-mark">L</span><div><b>LAZARUS // ASSEMBLY</b><small>DOSSIER CLOS</small></div></div><button class="icon-button" data-action="open-settings" aria-label="Paramètres">⚙</button></header>
     <section class="ending-story">
       <span class="ending-icon">${ending?.icon || '∅'}</span>
@@ -785,13 +816,13 @@ function renderMissionResultModal() {
   const result = transientMissionResult;
   const titles = { exceptional: 'Récupération exceptionnelle', success: 'Sortie réussie', partial: 'Retour difficile', failure: 'Sortie compromise' };
   const tone = result.tier === 'failure' ? 'danger' : result.tier === 'partial' ? 'warning' : 'success';
-  const content = `<header class="modal-header result-${tone}"><span class="result-icon">${result.tier === 'failure' ? '!' : result.tier === 'partial' ? '≈' : '✓'}</span><p class="eyebrow">COMPTE RENDU EXTÉRIEUR</p><h2 id="modal-title">${escapeHtml(titles[result.tier])}</h2><p>${escapeHtml(result.mission.title)} · approche ${escapeHtml(result.approach.title.toLowerCase())}</p></header><div class="result-score"><span><small>SCORE D’ISSUE</small><b>${Math.round(result.score)}</b></span><i><b style="width:${clamp(result.score)}%"></b></i></div><div class="result-rewards"><h3>Ressources récupérées</h3>${Object.keys(result.rewards).length ? Object.entries(result.rewards).map(([key, value]) => `<span><b>${ICONS[key] || INVENTORY_DEFS[key]?.icon || '•'}</b><strong>+${formatNumber(value)}</strong><small>${escapeHtml(humanizeStat(key))}</small></span>`).join('') : '<p>Aucune ressource exploitable n’a été ramenée.</p>'}</div><p class="result-consequence">Suspicion : +${Math.round(result.suspicionGain)}. Le temps et l’état du sujet ont continué d’évoluer pendant la sortie.</p><footer class="modal-footer"><button class="button primary" data-action="close-mission-result">Fermer le rapport</button></footer>`;
+  const content = `<header class="modal-header has-art result-${tone}">${gameArt(artFor('missions', result.mission.id), 'modal-header-art', { width: 1200, height: 800 })}<span class="result-icon">${result.tier === 'failure' ? '!' : result.tier === 'partial' ? '≈' : '✓'}</span><p class="eyebrow">COMPTE RENDU EXTÉRIEUR</p><h2 id="modal-title">${escapeHtml(titles[result.tier])}</h2><p>${escapeHtml(result.mission.title)} · approche ${escapeHtml(result.approach.title.toLowerCase())}</p></header><div class="result-score"><span><small>SCORE D’ISSUE</small><b>${Math.round(result.score)}</b></span><i><b style="width:${clamp(result.score)}%"></b></i></div><div class="result-rewards"><h3>Ressources récupérées</h3>${Object.keys(result.rewards).length ? Object.entries(result.rewards).map(([key, value]) => `<span><b>${ICONS[key] || INVENTORY_DEFS[key]?.icon || '•'}</b><strong>+${formatNumber(value)}</strong><small>${escapeHtml(humanizeStat(key))}</small></span>`).join('') : '<p>Aucune ressource exploitable n’a été ramenée.</p>'}</div><p class="result-consequence">Suspicion : +${Math.round(result.suspicionGain)}. Le temps et l’état du sujet ont continué d’évoluer pendant la sortie.</p><footer class="modal-footer"><button class="button primary" data-action="close-mission-result">Fermer le rapport</button></footer>`;
   return modalFrame(content, { size: 'medium', closable: false });
 }
 
 function renderEventModal() {
   const event = state.pendingEvent;
-  const content = `<header class="modal-header event-header"><span class="event-icon">${escapeHtml(event.icon)}</span><p class="eyebrow">ÉVÉNEMENT // JOUR ${state.day}</p><h2 id="modal-title">${escapeHtml(event.title)}</h2><p>${escapeHtml(event.body)}</p></header><div class="event-choices">${event.choices.map((choice) => { const availability = eventChoiceAvailability(state, event, choice); return `<button data-action="event-choice" data-choice="${escapeHtml(choice.id)}" ${disabledAttributes(availability)}><span>↝</span><div><strong>${escapeHtml(choice.label)}</strong><p>${escapeHtml(choice.text)}</p><footer>${resourceCost(choice.costs)}${choice.effects ? `<small>${escapeHtml(summarizeEffects(choice.effects))}</small>` : ''}</footer>${availability.available ? '' : `<em>${escapeHtml(availability.reason)}</em>`}</div></button>`; }).join('')}</div>`;
+  const content = `<header class="modal-header event-header has-art">${gameArt(artFor('events', event.id), 'modal-header-art', { width: 1200, height: 675 })}<span class="event-icon">${escapeHtml(event.icon)}</span><p class="eyebrow">ÉVÉNEMENT // JOUR ${state.day}</p><h2 id="modal-title">${escapeHtml(event.title)}</h2><p>${escapeHtml(event.body)}</p></header><div class="event-choices">${event.choices.map((choice) => { const availability = eventChoiceAvailability(state, event, choice); return `<button data-action="event-choice" data-choice="${escapeHtml(choice.id)}" ${disabledAttributes(availability)}><span>↝</span><div><strong>${escapeHtml(choice.label)}</strong><p>${escapeHtml(choice.text)}</p><footer>${resourceCost(choice.costs)}${choice.effects ? `<small>${escapeHtml(summarizeEffects(choice.effects))}</small>` : ''}</footer>${availability.available ? '' : `<em>${escapeHtml(availability.reason)}</em>`}</div></button>`; }).join('')}</div>`;
   return modalFrame(content, { size: 'medium', closable: false });
 }
 

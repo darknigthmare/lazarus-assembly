@@ -4,6 +4,8 @@
 
 Le projet ne se limite pas à un écran de démonstration : il comprend une campagne complète, une économie, un mini-jeu de réanimation, des besoins continus, une personnalité émergente, des missions, des événements, des améliorations, des sauvegardes et plusieurs conclusions.
 
+La version 1.2.0 ajoute une identité illustrée complète : 37 scènes narratives originales générées avec OpenAI ImageGen, une icône d’application originale, des dérivés PWA et Open Graph, tout en conservant les silhouettes SVG dynamiques pour le gameplay.
+
 > Toute la science NEX du jeu est volontairement abstraite, impossible et fictive. Le jeu ne fournit aucune procédure médicale réelle.
 
 ## Boucle de jeu
@@ -34,6 +36,8 @@ Le projet ne se limite pas à un écran de démonstration : il comprend une camp
 - sauvegarde automatique locale, export et import JSON ;
 - application installable et cache hors ligne ;
 - effets sonores et ambiance entièrement procéduraux ;
+- 5 décors de phase, 12 lieux de mission, 12 événements et 8 conclusions illustrés ;
+- chargement différé, cache hors ligne et fallbacks CSS pour les images narratives ;
 - interface responsive pour ordinateur, tablette et téléphone ;
 - options de texte agrandi, contraste renforcé et réduction des mouvements.
 
@@ -90,15 +94,18 @@ Le jeu est également compatible avec tout hébergement de fichiers statiques se
 ```text
 lazarus-assembly/
 ├── assets/
+│   ├── art/v1/         # 44 images web optimisées et versionnées
 │   └── icon.svg
 ├── src/
 │   ├── app.js          # interface, navigation et événements
+│   ├── art.js          # registre fermé des illustrations
 │   ├── audio.js        # synthèse Web Audio
 │   ├── data.js         # contenu et équilibrage
 │   ├── logic.js        # moteur de simulation
 │   ├── styles.css      # direction artistique responsive
 │   └── visuals.js      # illustrations SVG procédurales
 ├── tests/
+│   ├── art.test.mjs
 │   ├── logic.test.mjs
 │   └── platform.test.mjs
 ├── tools/
@@ -106,6 +113,7 @@ lazarus-assembly/
 │   ├── check.mjs
 │   └── dev-server.mjs
 ├── GAME_DESIGN.md
+├── ART_PROVENANCE.md
 ├── CHANGELOG.md
 ├── manifest.webmanifest
 ├── service-worker.js
@@ -138,6 +146,7 @@ La suite actuelle couvre notamment :
 - l’aller-retour d’une sauvegarde JSON ;
 - le filtrage des imports malformés et les erreurs de stockage ;
 - le serveur local, le cache hors-ligne et leurs frontières de sécurité.
+- la couverture, les dimensions, le budget et la publication des 44 ressources visuelles.
 
 ## Licence
 

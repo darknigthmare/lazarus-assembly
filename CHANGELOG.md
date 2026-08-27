@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.2.0 — Édition visuelle OpenAI
+
+### Direction artistique
+
+- cinq décors de phase originaux pour le titre, l’initialisation, l’assemblage, la réanimation et l’habitat ;
+- douze lieux de mission, douze événements narratifs et huit conclusions avec une illustration distincte ;
+- icône d’application originale, variantes PWA 192/512/maskable, icône Apple et couverture Open Graph ;
+- bible visuelle biopunk clinique cohérente, non gore, sans texte intégré ni asset tiers protégé ;
+- silhouettes anatomiques, créature, radars et signaux conservés en SVG dynamique au-dessus des décors.
+
+### Intégration et performance
+
+- registre statique fermé reliant chaque ID canonique à son illustration ;
+- JPEG optimisés et PNG d’icônes pour un budget total inférieur à 6 Mio ;
+- chargement différé des scènes narratives, préchargement du titre et fallback CSS en cas d’échec ;
+- contraste élevé renforcé, images décoratives ignorées par les technologies d’assistance et responsive mobile ;
+- serveur local et service worker étendus aux assets versionnés avec cache hors ligne à la demande.
+
+### Qualité
+
+- tests dédiés à la couverture des 37 scènes, aux 44 fichiers publiés, aux dimensions, au budget et aux métadonnées PWA/sociales ;
+- contrôle serveur du type MIME et du cache immuable des images versionnées.
+
 ## 1.1.0 — Édition publiable
 
 ### Jeu

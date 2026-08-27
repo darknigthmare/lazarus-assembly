@@ -13,5 +13,26 @@
   "theme_color": "#101719",
   "categories": ["games", "entertainment", "simulation"],
   "prefer_related_applications": false,
-  "icons": [{ "src": "/assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "screenshots": [
+    {
+      "src": "/assets/art/v1/screenshots/desktop-title.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Écran titre de LAZARUS // ASSEMBLY sur ordinateur"
+    },
+    {
+      "src": "/assets/art/v1/screenshots/mobile-title.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Écran titre de LAZARUS // ASSEMBLY sur mobile"
+    }
+  ],
+  "icons": [
+    { "src": "/assets/art/v1/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/art/v1/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/art/v1/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
 }

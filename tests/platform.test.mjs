@@ -11,7 +11,7 @@ import {
 } from '../tools/dev-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const APP_CACHE = 'lazarus-assembly-1.1.0';
+const APP_CACHE = 'lazarus-assembly-1.2.0';
 
 async function startServer(t) {
   const server = createDevServer({ root: ROOT });
@@ -105,6 +105,8 @@ test('le serveur local reste sur la boucle locale et résout uniquement les fich
   assert.equal(DEFAULT_HOST, '127.0.0.1');
   assert.equal(publicFileForRequest('/'), 'index.html');
   assert.equal(publicFileForRequest('/src/app.js?cache=1'), 'src/app.js');
+  assert.equal(publicFileForRequest('/assets/art/v1/missions/pharmacy.jpg'), 'assets/art/v1/missions/pharmacy.jpg');
+  assert.equal(publicFileForRequest('/assets/art/v1/missions/inconnu.jpg'), null);
   assert.equal(publicFileForRequest('/.env.local'), null);
   assert.equal(publicFileForRequest('/.git/config'), null);
   assert.equal(publicFileForRequest('/package.json'), null);
@@ -117,6 +119,11 @@ test('le serveur renvoie les ressources publiques et de vrais 404 pour les secre
   assert.equal(appResponse.status, 200);
   assert.match(appResponse.headers.get('content-type'), /^text\/javascript/);
   assert.match(await appResponse.text(), /from '\.\/logic\.js'/);
+
+  const artResponse = await fetch(`${baseUrl}/assets/art/v1/core/title-subject.jpg`);
+  assert.equal(artResponse.status, 200);
+  assert.equal(artResponse.headers.get('content-type'), 'image/jpeg');
+  assert.equal(artResponse.headers.get('cache-control'), 'public, max-age=31536000, immutable');
 
   for (const pathname of ['/.env.local', '/.git/config', '/.vercel/project.json', '/package.json', '/missing.js']) {
     const response = await fetch(`${baseUrl}${pathname}`);
@@ -157,6 +164,24 @@ test('le service worker ne remplace jamais un asset sain par une réponse en err
   assert.equal(response.status, 200);
   assert.equal(await response.text(), 'version-cachee');
   assert.equal(await (await cache.match(request)).text(), 'version-cachee');
+});
+
+test('le service worker accepte et conserve les illustrations versionnées', async () => {
+  const harness = await serviceWorkerHarness();
+  const cache = new MemoryCache();
+  harness.stores.set(APP_CACHE, cache);
+  const request = { method: 'GET', url: 'https://example.test/assets/art/v1/events/mirror.jpg', mode: 'cors' };
+  harness.setFetch(async () => new Response('illustration', { status: 200 }));
+
+  const online = dispatchFetch(harness.listeners.fetch, request);
+  const onlineResponse = await online.responsePromise;
+  await Promise.all(online.lifetime);
+  assert.equal(await onlineResponse.text(), 'illustration');
+
+  harness.setFetch(async () => { throw new Error('offline'); });
+  const offline = dispatchFetch(harness.listeners.fetch, request);
+  const offlineResponse = await offline.responsePromise;
+  assert.equal(await offlineResponse.text(), 'illustration');
 });
 
 test('la navigation utilise le réseau puis le document hors ligne en repli', async () => {

@@ -1,15 +1,25 @@
 const CACHE_PREFIX = 'lazarus-assembly-';
-const CACHE_VERSION = '1.1.0';
+const CACHE_VERSION = '1.2.0';
 const APP_CACHE = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const scopeUrl = new URL(self.registration.scope);
 const appUrl = (relativePath) => new URL(relativePath, scopeUrl).href;
+const ART_ASSET_PREFIX = new URL('./assets/art/v1/', scopeUrl).pathname;
 
 const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './assets/icon.svg',
+  './assets/art/v1/core/title-subject.jpg',
+  './assets/art/v1/core/setup-capsule.jpg',
+  './assets/art/v1/core/assembly-stage.jpg',
+  './assets/art/v1/core/surgery-stage.jpg',
+  './assets/art/v1/core/lab-habitat.jpg',
+  './assets/art/v1/icons/icon-192.png',
+  './assets/art/v1/icons/icon-512.png',
+  './assets/art/v1/icons/icon-maskable-512.png',
   './src/styles.css',
+  './src/art.js',
   './src/data.js',
   './src/logic.js',
   './src/audio.js',
@@ -79,7 +89,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (!PUBLIC_ASSET_PATHS.has(url.pathname)) return;
+  const isNarrativeArt = url.pathname.startsWith(ART_ASSET_PREFIX);
+  if (!PUBLIC_ASSET_PATHS.has(url.pathname) && !isNarrativeArt) return;
 
   const networkResponse = fetchAndCache(request).catch(() => null);
   event.waitUntil(networkResponse.then(() => undefined));

@@ -1,10 +1,12 @@
-# Rapport de validation — LAZARUS // ASSEMBLY 1.1.0
+# Rapport de validation — LAZARUS // ASSEMBLY 1.2.0
 
-Date de clôture : **9 août 2026**
+Date de validation locale : **27 août 2026**
 
 ## Résultat général
 
-La version 1.1.0 franchit les barrières automatisées du projet et est servie sur [https://lazarus-assembly.vercel.app](https://lazarus-assembly.vercel.app). Le moteur, les sauvegardes, la plateforme hors-ligne, le build Vercel et les ressources publiques ont été vérifiés sur le code livré.
+La version 1.2.0 est une édition visuelle complète de la campagne. Elle ajoute **37 illustrations narratives originales générées avec OpenAI ImageGen** — 5 scènes principales, 12 missions, 12 événements et 8 conclusions — ainsi qu’une icône d’application originale et ses dérivés PWA, Open Graph et Apple.
+
+Les silhouettes SVG procédurales restent au premier plan pendant l’assemblage et la chirurgie : les nouvelles images enrichissent la mise en scène sans masquer les informations jouables.
 
 ## Barrière de publication
 
@@ -14,81 +16,66 @@ Commande canonique :
 npm run qa
 ```
 
-Résultat :
+Résultat du 27 août 2026 :
 
-- syntaxe valide sur **10 fichiers JavaScript** ;
-- **25 tests réussis sur 25** ;
+- syntaxe valide sur **12 fichiers JavaScript** ;
+- **31 tests réussis sur 31** ;
 - build statique recréé dans `dist/` ;
-- aucune erreur de diff détectée par `git diff --check`.
+- **44 ressources visuelles** présentes, uniques et aux dimensions attendues ;
+- budget visuel total inférieur à **6 Mio**.
 
-`vercel.json` exécute cette commande avant chaque build distant. Le déploiement de contrôle Vercel `dpl_J2BoC4Evj1dwHUHtFkHdGyJFrLvX` est passé à l’état **READY** avec cette barrière.
-
-## Couverture automatisée
-
-La suite couvre notamment :
-
-1. marché des 9 modules et sélection complète sous budget ;
-2. réanimation, bornage du sujet et progression temporelle ;
-3. coûts, blocages et rendements décroissants des actions ;
-4. coûts réels des choix narratifs ;
-5. résolution, rotation et prévision des 12 familles de missions ;
-6. trois intensités de campagne et leurs effets réels ;
-7. invariance de la simulation par sous-pas fixes ;
-8. porte renforcée et améliorations ciblées sans amplifier les effets indésirables ;
-9. crise finale garantie au jour 13 et conclusion toujours disponible au jour 14 ;
-10. sérialisation, migration et reconstruction canonique des imports ;
-11. erreurs de quota ou de sécurité du stockage local ;
-12. liste blanche du serveur local, refus des secrets et méthodes HTTP ;
-13. périmètre, repli 5xx/hors-ligne et nettoyage ciblé du service worker.
-
-## Équilibrage de fumée
-
-Un bot déterministe orienté ressources a joué 500 graines par intensité, avec une sortie quotidienne, soins prioritaires et sans amélioration :
-
-| Intensité | Campagnes au jour 14 | Lecture |
-|---|---:|---|
-| Récit | 500/500 — 100 % | expérience narrative tolérante |
-| Protocole | 390/500 — 78 % | réglage de référence |
-| Survie | 121/500 — 24,2 % | mode expert sévère |
-
-Ce test ne remplace pas des sessions humaines, mais détecte les trajectoires structurellement impossibles. Le réglage Survie initial terminait seulement 16/500 campagnes ; ses réserves hydriques et multiplicateurs ont donc été corrigés.
-
-## Dépendances et sécurité
+Audit des dépendances :
 
 ```bash
 npm audit --omit=dev
 ```
 
-Résultat : **0 vulnérabilité**. Le client n’emploie aucune dépendance externe à l’exécution.
+Résultat : **0 vulnérabilité**.
 
-Contrôles complémentaires :
+## Couverture automatisée
 
-- serveur de développement lié à `127.0.0.1` et limité aux fichiers publics ;
-- `/.env.local`, `/.git/config`, `/package.json` et les routes inconnues renvoient 404 en production ;
-- import limité en taille, appliqué transactionnellement et reconstruit depuis les définitions de jeu ;
-- erreurs `SecurityError`/`QuotaExceededError` non bloquantes ;
-- cache limité à la même origine et aux ressources déclarées ;
-- CSP, anti-framing, isolation d’origine, politique de permissions et `nosniff` servis en production.
+La suite vérifie notamment :
 
-## Validation HTTP et Vercel
+1. correspondance exacte entre les registres de missions, événements et conclusions et leurs illustrations ;
+2. existence, unicité, dimensions et budget des 44 fichiers publiés ;
+3. métadonnées Open Graph, icônes, capture large et capture mobile du manifeste PWA ;
+4. marché des neuf modules, assemblage, chirurgie, actions et rendements décroissants ;
+5. coûts narratifs, missions, trois difficultés, crise finale et huit conclusions ;
+6. sérialisation, migration, stockage dégradé et reconstruction canonique des imports ;
+7. liste blanche du serveur local, types MIME et cache immuable des images versionnées ;
+8. cache hors-ligne, repli de navigation et nettoyage ciblé du service worker.
 
-URL canonique : [https://lazarus-assembly.vercel.app](https://lazarus-assembly.vercel.app)
+## Contrôle navigateur local
 
-- `/` : HTTP 200 ;
-- `/src/app.js`, `/src/styles.css`, `/service-worker.js`, `/manifest.webmanifest`, `/assets/icon.svg` : HTTP 200 ;
-- application servie avec le marqueur `VERSION 1.1.0` et le choix d’intensité ;
-- service worker servi avec `CACHE_VERSION = '1.1.0'` ;
-- manifeste servi en `fr-FR` ;
-- en-têtes vérifiés : CSP, `X-Frame-Options: DENY`, COOP, CORP, HSTS, `X-Content-Type-Options: nosniff`.
+Un parcours automatisé avec Chrome a été exécuté sur le serveur local :
 
-## Contrôle visuel
+- **ordinateur 1280 × 720** : titre, configuration, assemblage, chirurgie, éveil, habitat et ville ;
+- **mobile 390 × 844** : titre et configuration ;
+- toutes les images attendues ont été chargées ;
+- aucune image cassée, requête échouée ou erreur d’exécution ;
+- aucun débordement horizontal ;
+- phase active et marqueur de version `1.2.0` conformes.
 
-Le contrôle initial de la production a été effectué à **1440 × 900** et **390 × 844**. Il a révélé un débordement horizontal du titre mobile, corrigé par des tailles fluides, des contraintes de largeur et les zones sûres. La structure responsive, les HUD mobiles, le formulaire d’intensité, la navigation basse et les contrastes ont ensuite été relus statiquement.
+Le contrôle visuel a aussi permis de limiter les notifications répétées d’assistance chirurgicale afin qu’elles ne masquent plus l’interface.
 
-La connexion au navigateur intégré est devenue indisponible lors de la revalidation finale. Aucun succès visuel post-correctif n’est donc revendiqué sans preuve ; ce point reste le seul contrôle manuel à refaire sur un appareil réel. Les tests moteur, plateforme, build, preview Vercel et production HTTP restent tous probants.
+Les 37 maîtres OpenAI ont été inspectés par familles avant optimisation. Les scènes `market`, `gift`, `person` et `release` ont été régénérées après revue pour supprimer toute ambiguïté visuelle.
+
+## Performance, accessibilité et hors-ligne
+
+- JPEG optimisés pour les scènes, PNG pour les icônes et captures ;
+- chargement différé hors scène de titre, décodage asynchrone et solution de repli si une image échoue ;
+- images décoratives ignorées par les lecteurs d’écran ;
+- assombrissement renforcé en mode contraste élevé ;
+- règles responsives spécifiques aux petits écrans et zones sûres ;
+- cinq scènes principales et les icônes essentielles précachées ;
+- autres illustrations mises en cache à la demande dans le périmètre versionné `/assets/art/v1/`.
+
+## Provenance
+
+Toutes les illustrations sont des créations originales produites avec le générateur OpenAI intégré. Aucun asset officiel ou protégé n’a été copié. Les prompts, contraintes, dimensions, dérivés et chemins de livraison sont consignés dans `ART_PROVENANCE.md`.
 
 ## Risques résiduels
 
-- un test humain complet des trois intensités reste nécessaire pour affiner le ressenti, au-delà du smoke test déterministe ;
-- la CSP conserve `style-src 'unsafe-inline'` car l’interface calcule plusieurs largeurs de jauges en ligne ; `script-src 'self'` reste strict ;
-- l’icône installable est un SVG `purpose: any` ; des PNG et une icône maskable dédiée amélioreraient la présentation sur certains lanceurs sans affecter le jeu.
+- une session humaine longue sur appareils physiques reste utile pour ajuster le ressenti artistique et les performances sur matériel ancien ;
+- les visuels génératifs peuvent toujours bénéficier d’une ultime direction artistique humaine, mais aucun défaut bloquant n’a été relevé lors de l’inspection et du parcours automatisé ;
+- la validation publique Vercel et HTTP doit être consignée après publication du commit final.
