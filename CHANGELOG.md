@@ -16,7 +16,8 @@
 - JPEG optimisés et PNG d’icônes pour un budget total inférieur à 6 Mio ;
 - chargement différé des scènes narratives, préchargement du titre et fallback CSS en cas d’échec ;
 - contraste élevé renforcé, images décoratives ignorées par les technologies d’assistance et responsive mobile ;
-- serveur local et service worker étendus aux assets versionnés avec cache hors ligne à la demande.
+- serveur local et service worker étendus aux assets versionnés avec cache hors ligne à la demande ;
+- cache navigateur immuable d’un an pour le répertoire visuel versionné sur Vercel.
 
 ### Qualité
 

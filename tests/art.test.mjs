@@ -85,10 +85,13 @@ test('le budget complet des illustrations reste inférieur à 6 Mio', () => {
 test('le shell public annonce le visuel de titre, Open Graph et les icônes PWA', () => {
   const html = readFileSync('index.html', 'utf8');
   const manifest = JSON.parse(readFileSync('manifest.webmanifest', 'utf8'));
+  const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'));
   assert.match(html, /rel="preload"[^>]+title-subject\.jpg/);
   assert.match(html, /og-cover\.jpg/);
   assert.match(html, /apple-touch-icon\.png/);
   assert.ok(manifest.icons.some(({ purpose, sizes }) => purpose === 'maskable' && sizes === '512x512'));
   assert.ok(manifest.screenshots.some(({ form_factor, sizes }) => form_factor === 'wide' && sizes === '1280x720'));
   assert.ok(manifest.screenshots.some(({ form_factor, sizes }) => form_factor === 'narrow' && sizes === '390x844'));
+  const artHeaders = vercel.headers.find(({ source }) => source === '/assets/art/v1/(.*)')?.headers || [];
+  assert.ok(artHeaders.some(({ key, value }) => key.toLowerCase() === 'cache-control' && /max-age=31536000/.test(value) && /immutable/.test(value)));
 });
