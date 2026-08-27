@@ -108,7 +108,18 @@ Le jeu est une simulation narrative de soin, de clandestinité et de responsabil
 
 ## Validation publique
 
-La publication GitHub et Vercel sera consignée ici après déploiement du commit 1.3.0. Tant que cette section n’est pas remplacée par des preuves HTTP et navigateur, seule la barrière locale ci-dessus est considérée comme validée.
+Le commit fonctionnel `95c4d36` a été poussé sur `main` vers [github.com/darknigthmare/lazarus-assembly](https://github.com/darknigthmare/lazarus-assembly). Le déploiement Vercel `dpl_63FyiKmhjBHeS8DPrA3XxG6GiKQB` a terminé en état **READY** et l’alias canonique a été mis à jour vers [https://lazarus-assembly.vercel.app](https://lazarus-assembly.vercel.app).
+
+Preuves de production du 27 août 2026 :
+
+- build Vercel : `npm run qa` réussi sur la version 1.3.0 ;
+- document principal, `health.json`, service worker et scène v2 : HTTP 200 ;
+- `health.json` annonce `status: ok` et `version: 1.3.0` ;
+- asset v2 servi en `image/jpeg` avec `Cache-Control: public, max-age=31536000, immutable` ;
+- `/.env.local` et asset v2 inconnu : HTTP 404 ;
+- CSP, HSTS, anti-framing, `nosniff`, COOP, CORP, politique de permissions et referrer policy présents ;
+- parcours Chrome public sur les mêmes 14 états bureau/mobile : aucune image cassée, requête échouée, erreur d’exécution ou débordement horizontal ;
+- capture publique du titre inspectée : composition, version 1.3.0 et système d’images modulaires conformes au build local.
 
 ## Risques résiduels hors automatisation
 
