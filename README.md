@@ -4,7 +4,7 @@
 
 Le projet ne se limite pas à un écran de démonstration : il comprend une campagne complète, une économie, un mini-jeu de réanimation, des besoins continus, une personnalité émergente, des missions, des événements, des améliorations, des sauvegardes et plusieurs conclusions.
 
-La version 1.2.0 ajoute une identité illustrée complète : 37 scènes narratives originales générées avec OpenAI ImageGen, une icône d’application originale, des dérivés PWA et Open Graph, tout en conservant les silhouettes SVG dynamiques pour le gameplay.
+La version 1.3.0 livre une interface entièrement fondée sur des images originales OpenAI pour les sujets, scènes, repères de navigation, tutoriels et niveaux de difficulté. Les anciens dessins décoratifs CSS/SVG ont été retirés ; seuls les graphiques représentant des données calculées restent dynamiques.
 
 > Toute la science NEX du jeu est volontairement abstraite, impossible et fictive. Le jeu ne fournit aucune procédure médicale réelle.
 
@@ -29,21 +29,22 @@ La version 1.2.0 ajoute une identité illustrée complète : 37 scènes narrativ
 - 12 types de missions avec rotation quotidienne, prévision de réussite et 4 approches tactiques ;
 - 12 événements narratifs conditionnels et 36 choix, dont une crise finale au jour 13 ;
 - 3 intensités de campagne : Récit, Protocole et Survie ;
+- catalogues initiaux et renouvelés toujours solvables, déterministes et compatibles avec les anciennes sauvegardes ;
 - rendements décroissants quotidiens pour empêcher le répétitif de court-circuiter la progression ;
 - 8 améliorations de laboratoire, sur plusieurs niveaux ;
 - jalons comportementaux et progression de recherche ;
 - 3 fins d’échec et 5 conclusions de campagne ;
-- sauvegarde automatique locale, export et import JSON ;
+- sauvegarde automatique locale avec copie précédente de secours, export et import JSON ;
 - application installable et cache hors ligne ;
 - effets sonores et ambiance entièrement procéduraux ;
-- 5 décors de phase, 12 lieux de mission, 12 événements et 8 conclusions illustrés ;
-- chargement différé, cache hors ligne et fallbacks CSS pour les images narratives ;
+- 64 ressources visuelles versionnées : scènes, missions, événements, fins, portraits, tutoriels, texture et icônes modulaires ;
+- chargement différé, cache hors ligne et repli sûr si une image ne peut pas être décodée ;
 - interface responsive pour ordinateur, tablette et téléphone ;
 - options de texte agrandi, contraste renforcé et réduction des mouvements.
 
 ## Lancer le jeu
 
-Prérequis : **Node.js 20 ou supérieur**.
+Prérequis : **Node.js 20 à 24**.
 
 ```bash
 npm run dev
@@ -95,6 +96,7 @@ Le jeu est également compatible avec tout hébergement de fichiers statiques se
 lazarus-assembly/
 ├── assets/
 │   ├── art/v1/         # 44 images web optimisées et versionnées
+│   ├── art/v2/         # 20 images OpenAI modulaires et scènes de gameplay
 │   └── icon.svg
 ├── src/
 │   ├── app.js          # interface, navigation et événements
@@ -103,7 +105,7 @@ lazarus-assembly/
 │   ├── data.js         # contenu et équilibrage
 │   ├── logic.js        # moteur de simulation
 │   ├── styles.css      # direction artistique responsive
-│   └── visuals.js      # illustrations SVG procédurales
+│   └── visuals.js      # zones interactives et graphiques de données calculées
 ├── tests/
 │   ├── art.test.mjs
 │   ├── logic.test.mjs
@@ -114,6 +116,10 @@ lazarus-assembly/
 │   └── dev-server.mjs
 ├── GAME_DESIGN.md
 ├── ART_PROVENANCE.md
+├── COMMERCIAL_RELEASE.md
+├── CREDITS.md
+├── PRIVACY.md
+├── SUPPORT.md
 ├── CHANGELOG.md
 ├── manifest.webmanifest
 ├── service-worker.js
@@ -122,7 +128,7 @@ lazarus-assembly/
 
 ## Sauvegardes
 
-La sauvegarde principale est écrite dans `localStorage`. L’onglet **Dossier → Sauvegardes** permet :
+La sauvegarde principale est écrite dans `localStorage` et chaque nouvel enregistrement conserve la copie précédente. Si le dossier principal est illisible, le jeu tente automatiquement cette sauvegarde de secours. L’onglet **Dossier → Sauvegardes** permet :
 
 - de sauvegarder immédiatement ;
 - d’exporter le dossier en JSON ;
@@ -143,10 +149,11 @@ La suite actuelle couvre notamment :
 - la difficulté, la rotation et la prévision des missions ;
 - la crise narrative du jour 13 et la garantie d’une fin au jour 14 ;
 - la stabilité de la simulation quel que soit le pas temporel ;
-- l’aller-retour d’une sauvegarde JSON ;
+- l’aller-retour d’une sauvegarde JSON et la récupération depuis une copie locale saine ;
 - le filtrage des imports malformés et les erreurs de stockage ;
-- le serveur local, le cache hors-ligne et leurs frontières de sécurité.
-- la couverture, les dimensions, le budget et la publication des 44 ressources visuelles.
+- le serveur local, le cache hors-ligne et leurs frontières de sécurité ;
+- la couverture, les dimensions, le budget et la publication des 64 ressources visuelles ;
+- la solvabilité déterministe de 240 graines sur les trois difficultés et cinq renouvellements.
 
 ## Licence
 

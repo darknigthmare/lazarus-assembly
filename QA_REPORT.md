@@ -1,14 +1,43 @@
-# Rapport de validation — LAZARUS // ASSEMBLY 1.2.0
+# Rapport de validation — LAZARUS // ASSEMBLY 1.3.0
 
 Date de validation locale : **27 août 2026**
 
 ## Résultat général
 
-La version 1.2.0 est une édition visuelle complète de la campagne. Elle ajoute **37 illustrations narratives originales générées avec OpenAI ImageGen** — 5 scènes principales, 12 missions, 12 événements et 8 conclusions — ainsi qu’une icône d’application originale et ses dérivés PWA, Open Graph et Apple.
+La version 1.3.0 remplace les anciens décors et pictogrammes procéduraux visibles par un système modulaire d’images originales générées avec OpenAI. La livraison réunit **64 ressources enregistrées** : 44 illustrations narratives v1 et 20 scènes, portraits, tutoriels, textures et repères d’interface v2.
 
-Les silhouettes SVG procédurales restent au premier plan pendant l’assemblage et la chirurgie : les nouvelles images enrichissent la mise en scène sans masquer les informations jouables.
+Le CSS conserve uniquement ses responsabilités de mise en page, d’état, de lisibilité, de responsive et de surimpression. Les seuls SVG encore générés sont des graphiques de données calculées — radar d’aptitudes, compatibilité et impulsion — et non des illustrations de remplacement.
 
-## Barrière de publication
+## Priorités appliquées
+
+### P0 — boucle jouable et intégrité
+
+- campagne complète de l’achat des neuf modules jusqu’aux huit conclusions ;
+- confirmation des décisions irréversibles d’assemblage et de conclusion ;
+- marché initial et renouvelé toujours solvable dans le budget disponible ;
+- génération déterministe et migration du compteur de renouvellement ;
+- sauvegarde principale avec copie précédente de secours et restauration après corruption ;
+- import reconstruit depuis le contenu canonique et filtre les données exécutables étrangères ;
+- vrais codes 404 pour les fichiers privés et cache hors-ligne limité au périmètre public.
+
+### P1 — produit commercial
+
+- onboarding illustré, objectif prioritaire permanent, aide en jeu et raccourcis clavier ;
+- journal enrichi : synthèse quotidienne, missions, événements et jalons ;
+- paramètres d’audio, texte agrandi, contraste renforcé et réduction des mouvements ;
+- interface tactile et responsive, cibles interactives de 44 px et zones sûres mobiles ;
+- documents de confidentialité, assistance, crédits, provenance et préparation commerciale ;
+- CI GitHub sur Node.js 20, contrôle de santé, robots, sitemap et contact sécurité.
+
+### P2 — finition et rejouabilité
+
+- trois difficultés réellement distinctes ;
+- 240 graines contrôlées sur les trois difficultés et cinq renouvellements chacune ;
+- 12 missions, 12 événements, 36 choix, 8 améliorations et 8 fins ;
+- profils comportementaux, rendements décroissants, jalons et historique de campagne ;
+- quatre tutoriels visuels et iconographie modulaire sur tous les principaux parcours.
+
+## Barrière de publication locale
 
 Commande canonique :
 
@@ -16,13 +45,14 @@ Commande canonique :
 npm run qa
 ```
 
-Résultat du 27 août 2026 :
+Résultat :
 
 - syntaxe valide sur **12 fichiers JavaScript** ;
-- **31 tests réussis sur 31** ;
+- **34 tests réussis sur 34** ;
 - build statique recréé dans `dist/` ;
-- **44 ressources visuelles** présentes, uniques et aux dimensions attendues ;
-- budget visuel total inférieur à **6 Mio**.
+- **64 ressources visuelles** présentes, uniques et aux dimensions attendues ;
+- budget visuel enregistré : **6 956 118 octets**, sous le plafond de 8 Mio ;
+- source et build synchronisés par la commande de build.
 
 Audit des dépendances :
 
@@ -36,60 +66,52 @@ Résultat : **0 vulnérabilité**.
 
 La suite vérifie notamment :
 
-1. correspondance exacte entre les registres de missions, événements et conclusions et leurs illustrations ;
-2. existence, unicité, dimensions et budget des 44 fichiers publiés ;
-3. métadonnées Open Graph, icônes, capture large et capture mobile du manifeste PWA ;
-4. marché des neuf modules, assemblage, chirurgie, actions et rendements décroissants ;
-5. coûts narratifs, missions, trois difficultés, crise finale et huit conclusions ;
-6. sérialisation, migration, stockage dégradé et reconstruction canonique des imports ;
-7. liste blanche du serveur local, types MIME et cache immuable des images versionnées ;
-8. cache hors-ligne, repli de navigation et nettoyage ciblé du service worker.
+1. la couverture exacte des 12 missions, 12 événements et 8 conclusions ;
+2. l’existence, l’unicité, les dimensions et le budget des 64 fichiers enregistrés ;
+3. les métadonnées Open Graph, les icônes et les captures du manifeste PWA ;
+4. le marché des neuf modules, sa solvabilité multi-graines, l’assemblage et la chirurgie ;
+5. les actions, rendements décroissants, missions, événements et trois difficultés ;
+6. la crise finale, l’ouverture des huit conclusions et la garantie d’une orientation au jour 14 ;
+7. la sérialisation, la migration, la copie de secours, la récupération après corruption et la reconstruction canonique des imports ;
+8. la liste blanche du serveur local, les types MIME, les 404 et le cache immuable ;
+9. le cache hors-ligne, le repli de navigation et le nettoyage ciblé du service worker.
 
-## Contrôles navigateur local et production
+## Contrôle navigateur local
 
-Un parcours automatisé avec Chrome a été exécuté sur le serveur local puis rejoué sur [https://lazarus-assembly.vercel.app](https://lazarus-assembly.vercel.app) :
+Un parcours Chrome automatisé a été exécuté sur un profil neuf :
 
-- **ordinateur 1280 × 720** : titre, configuration, assemblage, chirurgie, éveil, habitat et ville ;
-- **mobile 390 × 844** : titre et configuration ;
-- toutes les images attendues ont été chargées ;
+- **ordinateur 1440 × 900** : titre, configuration, assemblage, chirurgie, éveil, habitat, clinique, éducation, extérieur, atelier, dossier et paramètres ;
+- **mobile 390 × 844** : titre avec sauvegarde et configuration ;
+- **14 captures sur 14** produites ;
+- toutes les images visibles chargées et décodées ;
 - aucune image cassée, requête échouée ou erreur d’exécution ;
 - aucun débordement horizontal ;
-- phase active et marqueur de version `1.2.0` conformes.
+- CTA principal desktop visible, contenu mobile défilable et repère Continuer correctement borné.
 
-Le contrôle visuel a aussi permis de limiter les notifications répétées d’assistance chirurgicale afin qu’elles ne masquent plus l’interface.
-
-Les 37 maîtres OpenAI ont été inspectés par familles avant optimisation. Les scènes `market`, `gift`, `person` et `release` ont été régénérées après revue pour supprimer toute ambiguïté visuelle.
+L’inspection visuelle a confirmé les cadrages, les marges, la hiérarchie, les boutons principaux, les images de difficulté, les états du sujet et la cohérence bureau/mobile. Les captures ont été comparées aux états de référence de l’audit avant validation.
 
 ## Performance, accessibilité et hors-ligne
 
-- JPEG optimisés pour les scènes, PNG pour les icônes et captures ;
-- chargement différé hors scène de titre, décodage asynchrone et solution de repli si une image échoue ;
-- images décoratives ignorées par les lecteurs d’écran ;
-- assombrissement renforcé en mode contraste élevé ;
-- règles responsives spécifiques aux petits écrans et zones sûres ;
-- cinq scènes principales et les icônes essentielles précachées ;
-- autres illustrations mises en cache à la demande dans le périmètre versionné `/assets/art/v1/`.
+- JPEG optimisés, chargement différé hors priorité et décodage asynchrone ;
+- images décoratives ignorées par les lecteurs d’écran et fallback sûr en cas d’échec ;
+- cache immuable réservé aux chemins artistiques versionnés ;
+- scène essentielle, marque, repères et tutoriels v2 précachés ;
+- interface complète sans dépendance client tierce ;
+- annonces de vue, focus restauré, onglets sémantiques, raccourcis et contrôles tactiles ;
+- mode contraste élevé et mouvement réduit appliqués aussi aux nouvelles images.
 
-## Provenance
+## Provenance et périmètre
 
-Toutes les illustrations sont des créations originales produites avec le générateur OpenAI intégré. Aucun asset officiel ou protégé n’a été copié. Les prompts, contraintes, dimensions, dérivés et chemins de livraison sont consignés dans `ART_PROVENANCE.md`.
+Les 20 nouvelles ressources ont été produites avec le générateur d’images OpenAI intégré à Codex, inspectées une à une et consignées dans `ART_PROVENANCE.md`. Deux essais transparents avec damier intégré ont été rejetés puis supprimés. Aucun asset officiel, fichier protégé, logo de franchise ou key art tiers n’est livré.
+
+Le jeu est une simulation narrative de soin, de clandestinité et de responsabilité. Sa tension finale repose sur la crise du jour 13 et les conclusions du jour 14 ; ajouter artificiellement des ennemis ou un boss de combat contredirait cette boucle plutôt que de la compléter.
 
 ## Validation publique
 
-Le commit visuel `eb2913a` a été poussé sur `main`. Le déploiement de validation Vercel `dpl_3Xo58EoijLYetxnv1yGc9tk1G9z4` a atteint l’état **READY** et l’alias canonique a été mis à jour.
+La publication GitHub et Vercel sera consignée ici après déploiement du commit 1.3.0. Tant que cette section n’est pas remplacée par des preuves HTTP et navigateur, seule la barrière locale ci-dessus est considérée comme validée.
 
-Contrôles effectués sur [https://lazarus-assembly.vercel.app](https://lazarus-assembly.vercel.app) :
+## Risques résiduels hors automatisation
 
-- document, registre visuel, données, service worker et manifeste : HTTP 200 ;
-- scènes cœur, mission, événement, conclusion, icône maskable, couverture sociale et capture mobile : HTTP 200 avec les bons types MIME ;
-- `/.env.local`, `/.git/config`, `/package.json`, asset inconnu : HTTP 404 ;
-- `GAME_VERSION` et `CACHE_VERSION` servis en `1.2.0` ;
-- manifeste `fr-FR`, icônes 192/512/maskable et captures wide/narrow conformes ;
-- images versionnées servies avec `Cache-Control: public, max-age=31536000, immutable` ;
-- CSP, HSTS, anti-framing, `nosniff`, COOP, CORP, politique de permissions et referrer policy présents ;
-- parcours Chrome public complet sans image cassée, erreur runtime, requête échouée ni débordement horizontal.
-
-## Risques résiduels
-
-- une session humaine longue sur appareils physiques reste utile pour ajuster le ressenti artistique et les performances sur matériel ancien ;
-- les visuels génératifs peuvent toujours bénéficier d’une ultime direction artistique humaine, mais aucun défaut bloquant n’a été relevé lors de l’inspection et des parcours automatisés.
+- une session humaine longue sur plusieurs appareils physiques reste nécessaire avant une mise en vente sur une boutique ;
+- classification d’âge, marque, fiscalité, obligations consommateurs et contrats de distribution exigent une revue humaine adaptée aux territoires ;
+- les sorties génératives ne sont pas garanties uniques : une revue artistique et de droits tiers reste recommandée avant une campagne marketing payante.

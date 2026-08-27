@@ -24,6 +24,7 @@ import {
   missionForecast,
   performAction,
   recordSurgeryPass,
+  refreshMarket,
   resolveEventChoice,
   resolveMission,
   saveSettings,
@@ -51,6 +52,12 @@ function eventFixture(eventId) {
   return structuredClone(RANDOM_EVENTS.find((event) => event.id === eventId));
 }
 
+function minimumMarketCost(market) {
+  return SLOT_DEFS.reduce((total, slot) => (
+    total + Math.min(...market[slot.id].map((part) => part.price))
+  ), 0);
+}
+
 test('le marché propose des choix pour les neuf modules', () => {
   const market = generatePartMarket('market-test');
   assert.equal(Object.keys(market).length, SLOT_DEFS.length);
@@ -58,6 +65,58 @@ test('le marché propose des choix pour les neuf modules', () => {
     assert.ok(Array.isArray(market[slot.id]));
     assert.ok(market[slot.id].length >= 4, `${slot.id} devrait proposer au moins quatre options`);
     assert.ok(market[slot.id].every((part) => part.slotId === slot.id));
+  }
+});
+
+test('les catalogues initiaux et renouvelés restent solvables sur de nombreuses graines', () => {
+  for (const difficulty of ['story', 'standard', 'survival']) {
+    for (let seedIndex = 0; seedIndex < 80; seedIndex += 1) {
+      const seed = `solvable-${difficulty}-${seedIndex}`;
+      const state = createGameState({ seed, difficulty });
+      assert.ok(
+        minimumMarketCost(state.market) <= state.credits,
+        `${seed} devrait être solvable au catalogue initial`
+      );
+
+      for (let refreshIndex = 0; refreshIndex < 5; refreshIndex += 1) {
+        const refreshed = refreshMarket(state);
+        assert.equal(refreshed.ok, true, `${seed} devrait accepter le renouvellement ${refreshIndex + 1}`);
+        assert.ok(
+          minimumMarketCost(state.market) <= state.credits,
+          `${seed} devrait rester solvable après le renouvellement ${refreshIndex + 1}`
+        );
+      }
+    }
+  }
+});
+
+test('le renouvellement dépend uniquement de la graine et de son compteur', () => {
+  const first = createGameState({ seed: 'deterministic-refresh', difficulty: 'survival' });
+  const second = createGameState({ seed: 'deterministic-refresh', difficulty: 'survival' });
+  first.rngCounter = 17;
+  second.rngCounter = 901;
+  const originalNow = Date.now;
+
+  try {
+    Date.now = () => 1_000;
+    assert.equal(refreshMarket(first).ok, true);
+    Date.now = () => 9_999_999;
+    assert.equal(refreshMarket(second).ok, true);
+    assert.deepEqual(first.market, second.market);
+    assert.equal(first.marketRefreshCount, 1);
+    assert.equal(second.marketRefreshCount, 1);
+
+    const firstRefresh = structuredClone(first.market);
+    Date.now = () => 42;
+    assert.equal(refreshMarket(first).ok, true);
+    Date.now = () => 84;
+    assert.equal(refreshMarket(second).ok, true);
+    assert.deepEqual(first.market, second.market);
+    assert.notDeepEqual(first.market, firstRefresh);
+    assert.equal(first.marketRefreshCount, 2);
+    assert.equal(deserializeState(serializeState(first)).marketRefreshCount, 2);
+  } finally {
+    Date.now = originalNow;
   }
 });
 
@@ -331,6 +390,29 @@ test('l’import reconstruit les données exécutables depuis le contenu canoniq
   const malformed = deserializeState({ phase: 'raising', creature: {}, profile: {}, settings: {} });
   assert.equal(malformed.phase, 'assembly');
   assert.equal(malformed.creature, null);
+});
+
+test('la sauvegarde restaure la dernière copie saine et supprime les deux dossiers', () => {
+  const values = new Map();
+  const storage = {
+    getItem(key) { return values.get(key) ?? null; },
+    setItem(key, value) { values.set(key, value); },
+    removeItem(key) { values.delete(key); }
+  };
+  const first = createGameState({ seed: 'backup-first' });
+  const second = createGameState({ seed: 'backup-second' });
+
+  assert.equal(saveState(first, storage), true);
+  assert.equal(saveState(second, storage), true);
+  values.set('lazarus-assembly-save-v1', '{payload-corrompu');
+
+  const recovered = loadState(storage);
+  assert.equal(recovered.seed, first.seed);
+  assert.equal(hasSave(storage), true);
+  assert.equal(deleteSave(storage), true);
+  assert.equal(values.has('lazarus-assembly-save-v1'), false);
+  assert.equal(values.has('lazarus-assembly-save-backup-v1'), false);
+  assert.equal(hasSave(storage), false);
 });
 
 test('les erreurs de stockage restent récupérables et n’interrompent jamais le jeu', () => {

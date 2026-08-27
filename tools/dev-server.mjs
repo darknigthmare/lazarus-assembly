@@ -12,6 +12,14 @@ const PUBLIC_FILES = Object.freeze({
   '/index.html': 'index.html',
   '/manifest.webmanifest': 'manifest.webmanifest',
   '/service-worker.js': 'service-worker.js',
+  '/health.json': 'public/health.json',
+  '/robots.txt': 'public/robots.txt',
+  '/sitemap.xml': 'public/sitemap.xml',
+  '/.well-known/security.txt': 'public/.well-known/security.txt',
+  '/PRIVACY.md': 'PRIVACY.md',
+  '/SUPPORT.md': 'SUPPORT.md',
+  '/CREDITS.md': 'CREDITS.md',
+  '/COMMERCIAL_RELEASE.md': 'COMMERCIAL_RELEASE.md',
   '/assets/icon.svg': 'assets/icon.svg',
   ...Object.fromEntries(ART_FILE_PATHS.map((file) => [`/${file}`, file])),
   '/src/styles.css': 'src/styles.css',
@@ -28,6 +36,9 @@ const MIME_TYPES = Object.freeze({
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml; charset=utf-8',
   '.jpg': 'image/jpeg',
@@ -87,7 +98,7 @@ export function createDevServer(options = {}) {
       const target = path.join(root, ...publicFile.split('/'));
       const data = await readFile(target);
       const extension = path.extname(publicFile).toLowerCase();
-      const isVersionedArt = publicFile.startsWith('assets/art/v1/');
+      const isVersionedArt = /^assets\/art\/v\d+\//.test(publicFile);
       res.writeHead(200, {
         'Content-Type': MIME_TYPES[extension] || 'application/octet-stream',
         'Content-Length': data.length,

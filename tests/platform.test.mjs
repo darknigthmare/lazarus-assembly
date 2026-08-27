@@ -11,7 +11,7 @@ import {
 } from '../tools/dev-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const APP_CACHE = 'lazarus-assembly-1.2.0';
+const APP_CACHE = 'lazarus-assembly-1.3.0';
 
 async function startServer(t) {
   const server = createDevServer({ root: ROOT });
@@ -105,7 +105,12 @@ test('le serveur local reste sur la boucle locale et résout uniquement les fich
   assert.equal(DEFAULT_HOST, '127.0.0.1');
   assert.equal(publicFileForRequest('/'), 'index.html');
   assert.equal(publicFileForRequest('/src/app.js?cache=1'), 'src/app.js');
+  assert.equal(publicFileForRequest('/health.json'), 'public/health.json');
+  assert.equal(publicFileForRequest('/robots.txt'), 'public/robots.txt');
+  assert.equal(publicFileForRequest('/sitemap.xml'), 'public/sitemap.xml');
+  assert.equal(publicFileForRequest('/.well-known/security.txt'), 'public/.well-known/security.txt');
   assert.equal(publicFileForRequest('/assets/art/v1/missions/pharmacy.jpg'), 'assets/art/v1/missions/pharmacy.jpg');
+  assert.equal(publicFileForRequest('/assets/art/v2/core/assembly-stage.jpg'), 'assets/art/v2/core/assembly-stage.jpg');
   assert.equal(publicFileForRequest('/assets/art/v1/missions/inconnu.jpg'), null);
   assert.equal(publicFileForRequest('/.env.local'), null);
   assert.equal(publicFileForRequest('/.git/config'), null);
@@ -124,6 +129,15 @@ test('le serveur renvoie les ressources publiques et de vrais 404 pour les secre
   assert.equal(artResponse.status, 200);
   assert.equal(artResponse.headers.get('content-type'), 'image/jpeg');
   assert.equal(artResponse.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+
+  const healthResponse = await fetch(`${baseUrl}/health.json`);
+  assert.equal(healthResponse.status, 200);
+  assert.match(healthResponse.headers.get('content-type'), /^application\/json/);
+  assert.equal((await healthResponse.json()).status, 'ok');
+
+  const securityResponse = await fetch(`${baseUrl}/.well-known/security.txt`);
+  assert.equal(securityResponse.status, 200);
+  assert.match(securityResponse.headers.get('content-type'), /^text\/plain/);
 
   for (const pathname of ['/.env.local', '/.git/config', '/.vercel/project.json', '/package.json', '/missing.js']) {
     const response = await fetch(`${baseUrl}${pathname}`);
@@ -170,7 +184,7 @@ test('le service worker accepte et conserve les illustrations versionnées', asy
   const harness = await serviceWorkerHarness();
   const cache = new MemoryCache();
   harness.stores.set(APP_CACHE, cache);
-  const request = { method: 'GET', url: 'https://example.test/assets/art/v1/events/mirror.jpg', mode: 'cors' };
+  const request = { method: 'GET', url: 'https://example.test/assets/art/v2/tutorial/time.jpg', mode: 'cors' };
   harness.setFetch(async () => new Response('illustration', { status: 200 }));
 
   const online = dispatchFetch(harness.listeners.fetch, request);

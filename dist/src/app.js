@@ -58,10 +58,9 @@ import {
 } from './logic.js';
 import { AudioEngine } from './audio.js';
 import {
-  assemblyFigure,
+  assemblyHotspots,
   compatibilityRing,
   escapeHtml,
-  labScene,
   radarChart,
   tinyPulseGraph
 } from './visuals.js';
@@ -84,6 +83,7 @@ let settingsCache = loadSettings();
 let renderedModalKey = '';
 let modalReturnFocus = null;
 let announcedView = '';
+let pendingEndingId = null;
 
 function hasStoredSettings() {
   try {
@@ -98,11 +98,6 @@ if (!hasStoredSettings() && globalThis.matchMedia?.('(prefers-reduced-motion: re
   saveSettings(settingsCache);
 }
 
-const ICONS = {
-  credits: '¤', research: '⌁', power: 'ϟ', suspicion: '◎', ethics: '◇',
-  nutrition: '◒', hydration: '◇', tissue: '✣', infection: '⊘', stress: '≈', fatigue: '☾'
-};
-
 function gameArt(src, className, options = {}) {
   if (!src) return '';
   const width = Number(options.width || 1536);
@@ -112,8 +107,31 @@ function gameArt(src, className, options = {}) {
   return `<img class="game-art ${escapeHtml(className)}" src="${escapeHtml(src)}" alt="" aria-hidden="true" draggable="false" width="${width}" height="${height}" loading="${loading}" decoding="async"${priority} />`;
 }
 
+function uiArt(src, className = '') {
+  if (!src) return '';
+  return `<img class="ui-art ${escapeHtml(className)}" src="${escapeHtml(src)}" alt="" aria-hidden="true" draggable="false" width="256" height="256" loading="lazy" decoding="async" />`;
+}
+
+function brandMark(className = '') {
+  return uiArt(ART.branding.mark, `brand-mark ${className}`.trim());
+}
+
+function subjectPortrait(className = '') {
+  return uiArt(ART.subject.portrait, `subject-portrait ${className}`.trim());
+}
+
+function tabArt(tabId, className = '') {
+  return uiArt(ART.icons.tabs[tabId] || ART.branding.mark, `tab-art ${className}`.trim());
+}
+
+const RESOURCE_CODES = Object.freeze({
+  credits: 'CR', research: 'RX', power: 'PW', suspicion: 'SP', ethics: 'ÉT',
+  nutrients: 'NU', hydrationPacks: 'HY', tissue: 'TI', infection: 'CP', stress: 'ST', fatigue: 'FT',
+  antiseptic: 'AN', stabilizer: 'SB', sedative: 'SD', scrap: 'ME', wiring: 'CB', memoryMedia: 'AR'
+});
+
 document.addEventListener('error', (event) => {
-  if (event.target instanceof HTMLImageElement && event.target.matches('.game-art')) event.target.hidden = true;
+  if (event.target instanceof HTMLImageElement && event.target.matches('.game-art, .ui-art')) event.target.hidden = true;
 }, true);
 
 function applySettings() {
@@ -148,7 +166,7 @@ function toast(message, tone = 'info') {
   node.dataset.message = message;
   node.dataset.tone = tone;
   node.setAttribute('role', tone === 'danger' ? 'alert' : 'status');
-  node.innerHTML = `<span class="toast-mark">${tone === 'danger' ? '!' : tone === 'success' ? '✓' : '◌'}</span><span>${escapeHtml(message)}</span>`;
+  node.innerHTML = `${uiArt(ART.branding.mark, 'toast-art')}<span>${escapeHtml(message)}</span>`;
   toastRoot.append(node);
   requestAnimationFrame(() => node.classList.add('is-visible'));
   window.setTimeout(() => {
@@ -219,7 +237,7 @@ function meter(label, value, key, detail = '') {
   const numeric = clamp(value);
   const tone = statTone(key, numeric);
   return `<div class="meter meter-${tone}" role="progressbar" aria-label="${escapeHtml(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(numeric)}">
-    <div class="meter-head"><span><b>${ICONS[key] || '•'}</b>${escapeHtml(label)}</span><strong>${Math.round(numeric)}%</strong></div>
+    <div class="meter-head"><span><b>${RESOURCE_CODES[key] || '—'}</b>${escapeHtml(label)}</span><strong>${Math.round(numeric)}%</strong></div>
     <div class="meter-track"><span style="width:${numeric}%"></span></div>
     ${detail ? `<small>${escapeHtml(detail)}</small>` : ''}
   </div>`;
@@ -228,7 +246,7 @@ function meter(label, value, key, detail = '') {
 function resourceCost(costs = {}) {
   const entries = Object.entries(costs || {});
   if (!entries.length) return '<span class="cost-free">Sans ressource</span>';
-  return entries.map(([key, value]) => `<span class="cost-token"><b>${ICONS[key] || INVENTORY_DEFS[key]?.icon || '•'}</b>${formatNumber(value)} ${escapeHtml(humanizeStat(key))}</span>`).join('');
+  return entries.map(([key, value]) => `<span class="cost-token"><b>${RESOURCE_CODES[key] || '—'}</b>${formatNumber(value)} ${escapeHtml(humanizeStat(key))}</span>`).join('');
 }
 
 function disabledAttributes(availability, fallback = 'Action indisponible.') {
@@ -271,18 +289,16 @@ function renderTitle() {
     <div class="title-noise" aria-hidden="true"></div>
     <header class="title-topbar">
       <span>SIMULATION NARRATIVE // PROTOCOLE FICTIF</span>
-      <button class="icon-button" data-action="open-settings" aria-label="Paramètres">⚙</button>
+      <button class="icon-button" data-action="open-settings" aria-label="Paramètres">${tabArt('workshop', 'button-art')}</button>
     </header>
     <section class="title-hero">
-      <div class="title-sigil" aria-hidden="true">
-        <span class="sigil-ring"></span><span class="sigil-core">L</span><span class="sigil-pulse"></span>
-      </div>
+      <div class="title-sigil" aria-hidden="true">${gameArt(ART.branding.mark, 'title-sigil-art', { eager: true, width: 512, height: 512 })}</div>
       <p class="eyebrow">UN JEU DE CRÉATION, DE SOIN ET DE RESPONSABILITÉ</p>
       <h1><span>LAZARUS</span><small>// ASSEMBLY</small></h1>
       <p class="title-pitch">Assemblez un revenant à partir de neuf modules, déclenchez son éveil, puis accompagnez quatorze jours de survie clandestine. Chaque choix façonne son corps, son intelligence et ce qu’il pense de vous.</p>
       <div class="title-actions">
-        <button class="button primary large" data-action="show-setup"><span>NOUVEAU PROTOCOLE</span><b>↝</b></button>
-        <button class="button secondary large" data-action="continue-game" ${disabledAttributes(continuationAvailability)}><span>CONTINUER</span><b>${continuation ? '▤' : '—'}</b></button>
+        <button class="button primary large" data-action="show-setup"><span>NOUVEAU PROTOCOLE</span></button>
+        <button class="button secondary large" data-action="continue-game" ${disabledAttributes(continuationAvailability)}><span>CONTINUER</span>${continuation ? tabArt('records', 'inline-art') : '<small class="continue-unavailable">AUCUNE SAUVEGARDE</small>'}</button>
       </div>
       <button class="text-button" data-action="open-help">Comment fonctionne le protocole ?</button>
     </section>
@@ -290,7 +306,7 @@ function renderTitle() {
       <article><b>09</b><span>modules corporels aux effets croisés</span></article>
       <article><b>14</b><span>jours de simulation continue</span></article>
       <article><b>08</b><span>conclusions selon votre conduite</span></article>
-      <article><b>∞</b><span>profils comportementaux émergents</span></article>
+      <article><b>05+</b><span>axes comportementaux émergents</span></article>
     </section>
     <footer class="title-footer"><span>VERSION ${escapeHtml(GAME_VERSION)}</span><span>SAUVEGARDE LOCALE · JOUABLE HORS LIGNE</span><span>SCIENCE ENTIÈREMENT FICTIONNELLE</span></footer>
   </main>`;
@@ -300,12 +316,10 @@ function renderSetup() {
   return `<main class="setup-screen">
     <div class="setup-visual" aria-hidden="true">
       ${gameArt(ART.core.setup, 'setup-art', { eager: true, width: 1000, height: 1250 })}
-      <div class="setup-grid"></div>
-      <div class="setup-capsule"><span></span><i></i><b>NEX</b></div>
       <div class="setup-readout">SIGNAL // ABSENT<br>MODULES // 0/9<br>STATUT // EN ATTENTE</div>
     </div>
     <section class="setup-panel">
-      <button class="back-button" data-action="go-title">← Retour</button>
+      <button class="back-button" data-action="go-title">Retour</button>
       <div class="setup-copy">
         <p class="eyebrow">OUVERTURE D’UN DOSSIER CLANDESTIN</p>
         <h1>Initialiser le protocole</h1>
@@ -316,10 +330,10 @@ function renderSetup() {
         <label><span>Nom du laboratoire</span><input id="lab-name" name="lab" maxlength="50" value="Sous-sol 17" required /></label>
         <label><span>Graine de simulation <small>optionnelle</small></span><input id="game-seed" name="seed" maxlength="60" placeholder="Laisser vide pour une partie unique" /></label>
         <fieldset class="difficulty-selector"><legend>Intensité de la campagne</legend><div>
-          ${DIFFICULTIES.map((difficulty) => `<label><input type="radio" name="difficulty" value="${difficulty.id}" ${difficulty.id === 'standard' ? 'checked' : ''} /><span><b>${difficulty.icon} ${escapeHtml(difficulty.title)}</b><small>${escapeHtml(difficulty.description)}</small></span></label>`).join('')}
+          ${DIFFICULTIES.map((difficulty) => `<label><input type="radio" name="difficulty" value="${difficulty.id}" ${difficulty.id === 'standard' ? 'checked' : ''} />${uiArt(ART.icons.difficulty[difficulty.id], 'difficulty-art')}<span><b>${escapeHtml(difficulty.title)}</b><small>${escapeHtml(difficulty.description)}</small></span></label>`).join('')}
         </div></fieldset>
         <div class="protocol-warning"><b>NOTE NEX</b><p>Les actes biologiques montrés sont abstraits, fictifs et non reproductibles. Le jeu traite surtout de responsabilité, de santé et de relation.</p></div>
-        <button type="submit" class="button primary large" data-action="start-game">Ouvrir le catalogue biologique <b>↝</b></button>
+        <button type="submit" class="button primary large" data-action="start-game">Ouvrir le catalogue biologique</button>
       </form>
     </section>
   </main>`;
@@ -347,9 +361,9 @@ function renderAssembly() {
 
   return `<main class="assembly-screen">
     <header class="protocol-header">
-      <div class="brand-mini"><span class="brand-mark">L</span><div><b>LAZARUS // ASSEMBLY</b><small>${escapeHtml(state.profile.labName)}</small></div></div>
+      <div class="brand-mini">${brandMark()}<div><b>LAZARUS // ASSEMBLY</b><small>${escapeHtml(state.profile.labName)}</small></div></div>
       <div class="phase-steps"><span class="active">01 · SOURCING</span><span>02 · ASSEMBLAGE</span><span>03 · ÉVEIL</span></div>
-      <div class="header-actions"><span class="currency">¤ ${formatNumber(state.credits)}</span><button class="icon-button" data-action="open-settings" aria-label="Paramètres">⚙</button></div>
+      <div class="header-actions"><span class="currency">CR ${formatNumber(state.credits)}</span><button class="icon-button" data-action="open-settings" aria-label="Paramètres">${tabArt('workshop', 'button-art')}</button></div>
     </header>
     <h1 class="sr-only">Assemblage du sujet</h1>
 
@@ -360,26 +374,26 @@ function renderAssembly() {
           ${SLOT_DEFS.map((slot, index) => {
             const part = parts[slot.id];
             return `<button class="slot-button ${slot.id === selectedSlot.id ? 'active' : ''} ${part ? 'filled' : ''}" data-action="select-slot" data-slot="${slot.id}">
-              <span class="slot-index">${String(index + 1).padStart(2, '0')}</span><b>${slot.icon}</b><span><strong>${escapeHtml(slot.short)}</strong><small>${part ? escapeHtml(part.label) : 'Non attribué'}</small></span><i>${part ? '✓' : '＋'}</i>
+              <span class="slot-index">${String(index + 1).padStart(2, '0')}</span><b class="slot-state">${part ? 'OK' : '—'}</b><span><strong>${escapeHtml(slot.short)}</strong><small>${part ? escapeHtml(part.label) : 'Non attribué'}</small></span><i>${uiArt(ART.icons.tabs[part ? 'records' : 'workshop'], 'slot-status-art')}</i>
             </button>`;
           }).join('')}
         </nav>
         <div class="assembly-tools">
           <button class="button secondary" data-action="auto-select">Sélection équilibrée</button>
-          <button class="button ghost" data-action="refresh-market">Nouveau catalogue <small>−45 ¤</small></button>
+          <button class="button ghost" data-action="refresh-market">Nouveau catalogue <small>−45 CR</small></button>
         </div>
       </aside>
 
       <section class="body-workbench panel">
         <div class="workbench-top"><div><p class="eyebrow">PROJECTION MORPHOLOGIQUE</p><h2>${complete ? 'Sujet complet' : 'Assemblage en cours'}</h2></div><div class="workbench-code">DOSSIER ${escapeHtml(String(state.seed).slice(0, 12).toUpperCase())}</div></div>
-        <div class="body-stage">${gameArt(ART.core.assembly, 'assembly-art', { width: 1600, height: 900 })}${assemblyFigure(parts, selectedSlot.id)}<div class="body-callout"><span>${selectedSlot.icon}</span><b>${escapeHtml(selectedSlot.label)}</b><small>Cliquez sur un module du corps ou dans la liste.</small></div></div>
+        <div class="body-stage">${gameArt(ART.core.assembly, 'assembly-art', { width: 1600, height: 900 })}${assemblyHotspots(selectedSlot.id)}<div class="body-callout"><span>${escapeHtml(selectedSlot.short)}</span><b>${escapeHtml(selectedSlot.label)}</b><small>Cliquez sur la zone éclairée du corps ou dans la liste.</small></div></div>
         <div class="assembly-summary">
           ${compatibilityRing(compatibility)}
           <div class="summary-metrics">
-            <div><span>Budget engagé</span><strong>${formatNumber(total)} ¤</strong><small>Disponible : ${formatNumber(state.credits)} ¤</small></div>
+            <div><span>Budget engagé</span><strong>${formatNumber(total)} CR</strong><small>Disponible : ${formatNumber(state.credits)} CR</small></div>
             <div><span>Cohérence globale</span><strong>${compatibility >= 75 ? 'Haute' : compatibility >= 55 ? 'Acceptable' : 'Fragile'}</strong><small>Qualité, intégrité, fraîcheur et symétrie</small></div>
           </div>
-          <button class="button primary commit-button" data-action="commit-assembly" ${disabledAttributes(commit)}><span>Valider l’assemblage</span><b>↝</b><small>${commit.available ? `${formatNumber(total)} crédits` : escapeHtml(commit.reason)}</small></button>
+          <button class="button primary commit-button" data-action="commit-assembly" ${disabledAttributes(commit)}><span>Valider l’assemblage</span><small>${commit.available ? `${formatNumber(total)} crédits` : escapeHtml(commit.reason)}</small></button>
         </div>
       </section>
 
@@ -390,7 +404,7 @@ function renderAssembly() {
             const chosen = state.selectedParts[selectedSlot.id] === part.id;
             const composite = Math.round(part.quality * .42 + part.integrity * .36 + part.freshness * .22);
             return `<button class="part-card ${chosen ? 'selected' : ''}" data-action="select-part" data-slot="${selectedSlot.id}" data-part="${part.id}">
-              <div class="part-card-top"><span class="part-sample" style="--sample:${part.tone}">${selectedSlot.icon}</span><span class="part-batch">${escapeHtml(part.batch)}</span><i>${chosen ? 'SÉLECTIONNÉ' : `${formatNumber(part.price)} ¤`}</i></div>
+              <div class="part-card-top"><span class="part-sample">${brandMark('part-sample-art')}</span><span class="part-batch">${escapeHtml(part.batch)}</span><i>${chosen ? 'SÉLECTIONNÉ' : `${formatNumber(part.price)} CR`}</i></div>
               <h3>${escapeHtml(part.label)}</h3><p>${escapeHtml(part.description)}</p>
               <div class="trait-line"><b>${escapeHtml(part.trait)}</b><span>Profil ${escapeHtml(part.profile)} · Donneur ${escapeHtml(part.donorCode)}</span></div>
               <div class="part-bars">
@@ -398,7 +412,7 @@ function renderAssembly() {
                 <span><small>Intégrité</small><i><b style="width:${part.integrity}%"></b></i><strong>${part.integrity}</strong></span>
                 <span><small>Fraîcheur</small><i><b style="width:${part.freshness}%"></b></i><strong>${part.freshness}</strong></span>
               </div>
-              <footer><span>Indice composite ${composite}</span><strong>${chosen ? 'RETIRER' : 'ATTRIBUER'} ↝</strong></footer>
+              <footer><span>Indice composite ${composite}</span><strong>${chosen ? 'RETIRER' : 'ATTRIBUER'}</strong></footer>
             </button>`;
           }).join('')}
         </div>
@@ -434,9 +448,9 @@ function renderSurgery() {
 
   return `<main class="surgery-screen">
     <header class="protocol-header surgery-header">
-      <div class="brand-mini"><span class="brand-mark pulse">L</span><div><b>PROTOCOLE NEX // RÉANIMATION</b><small>${escapeHtml(state.profile.operatorName)} · ${escapeHtml(state.profile.labName)}</small></div></div>
+      <div class="brand-mini">${brandMark('pulse')}<div><b>PROTOCOLE NEX // RÉANIMATION</b><small>${escapeHtml(state.profile.operatorName)} · ${escapeHtml(state.profile.labName)}</small></div></div>
       <div class="surgery-vitals"><span><i></i> CIRCUIT STABLE</span><span>ÉNERGIE ${Math.round(state.power)}%</span></div>
-      <button class="icon-button" data-action="open-settings" aria-label="Paramètres">⚙</button>
+      <button class="icon-button" data-action="open-settings" aria-label="Paramètres">${tabArt('workshop', 'button-art')}</button>
     </header>
 
     <section class="surgery-layout">
@@ -446,7 +460,7 @@ function renderSurgery() {
         <div class="sequence-list">
           ${SURGERY_STEPS.map((item, index) => {
             const status = index < state.surgery.stepIndex || complete ? 'done' : index === state.surgery.stepIndex ? 'active' : '';
-            return `<div class="sequence-step ${status}"><span>${status === 'done' ? '✓' : String(index + 1).padStart(2, '0')}</span><div><b>${escapeHtml(item.short)}</b><small>${item.passes} verrouillages</small></div><i></i></div>`;
+            return `<div class="sequence-step ${status}"><span>${status === 'done' ? 'OK' : String(index + 1).padStart(2, '0')}</span><div><b>${escapeHtml(item.short)}</b><small>${item.passes} verrouillages</small></div><i></i></div>`;
           }).join('')}
         </div>
         <div class="surgery-score-block">
@@ -459,9 +473,7 @@ function renderSurgery() {
       <section class="surgery-main">
         <div class="surgery-visual panel">
           ${gameArt(ART.core.surgery, 'surgery-art', { width: 1600, height: 900 })}
-          <div class="visual-overlay"><span>CAM 03 // TABLE NEX</span><span>REC ●</span></div>
-          ${assemblyFigure(selectedPartMap(), complete ? '' : ['torso', 'heart', 'brain', 'lungs', 'head'][Math.min(state.surgery.stepIndex, 4)])}
-          <div class="cable cable-a"></div><div class="cable cable-b"></div>
+          <div class="visual-overlay"><span>CAM 03 // TABLE NEX</span><span>ENREGISTREMENT ACTIF</span></div>
           ${complete ? '<div class="awakening-flash"><span>IMPULSION ACCEPTÉE</span></div>' : ''}
         </div>
 
@@ -471,15 +483,15 @@ function renderSurgery() {
           <p>Ce nom sera le premier mot stable du dossier et pourra devenir son premier repère d’identité.</p>
           <label class="name-field"><span>DÉSIGNATION DU SUJET</span><input id="creature-name" maxlength="28" value="Lazarus" autocomplete="off" /></label>
           <div class="awakening-stats"><span><b>${Math.round(compatibility)}%</b> compatibilité</span><span><b>${Math.round(state.surgery.quality)}%</b> qualité</span><span><b>${state.surgery.assistanceUsed ? 'OUI' : 'NON'}</b> assistance</span></div>
-          <button class="button primary danger-pulse large" data-action="finalize-surgery">Déclencher l’éveil <b>ϟ</b></button>
+          <button class="button primary danger-pulse large" data-action="finalize-surgery">Déclencher l’éveil</button>
         </section>` : `<section class="calibration-panel panel">
           <div class="calibration-copy"><div><p class="eyebrow">ÉTAPE ${String(state.surgery.stepIndex + 1).padStart(2, '0')}</p><h1>${escapeHtml(step.title)}</h1></div><span>PASSAGE ${state.surgery.passIndex + 1}/${step.passes}</span></div>
           <p>${escapeHtml(step.description)}</p>
-          <div class="calibration-scope" aria-label="Mini-jeu de calibration">
-            <div class="scope-grid"></div><div class="target-zone" style="left:${target.left}%;width:${target.width}%"><span>ZONE STABLE</span></div><div id="calibration-marker" class="calibration-marker"><i></i></div>
+          <div class="calibration-scope" aria-label="Mini-jeu de calibration" style="--scope-art:url('${escapeHtml(ART.core.surgery)}')">
+            <div class="target-zone" style="left:${target.left}%;width:${target.width}%"><span>ZONE STABLE</span></div><div id="calibration-marker" class="calibration-marker"><i></i></div>
           </div>
           <div class="calibration-actions">
-            <button class="button primary large" data-action="surgery-lock" aria-keyshortcuts="Space">${state.settings.reducedMotion ? 'VALIDER LA MESURE STATIQUE' : 'VERROUILLER AU SIGNAL'} <b>⌁</b></button>
+            <button class="button primary large" data-action="surgery-lock" aria-keyshortcuts="Space">${state.settings.reducedMotion ? 'VALIDER LA MESURE STATIQUE' : 'VERROUILLER AU SIGNAL'}</button>
             <button class="button secondary" data-action="surgery-assist" aria-keyshortcuts="A">Assistance automatique <small>score plafonné à 74</small></button>
           </div>
           <small class="control-hint">Clavier : Espace pour verrouiller · A pour l’assistance${state.settings.reducedMotion ? ' · le mode statique applique le plafond d’assistance' : ''}</small>
@@ -521,15 +533,15 @@ function startCalibrationLoop() {
 
 function currentObjective() {
   const creature = state.creature;
-  if (state.campaignReady) return { icon: '14', title: 'Choisir une conclusion', text: 'Le protocole est arrivé à son terme. Consultez les issues rendues possibles par vos décisions.', tab: 'records', section: 'conclusion' };
-  if (creature.needs.tissue <= 38 || creature.needs.infection >= 52) return { icon: '✚', title: 'Stabiliser les tissus', text: 'L’intégrité biologique devient prioritaire. Un diagnostic ou un soin évitera une cascade de complications.', tab: 'clinic' };
-  if (creature.needs.hydration <= 38) return { icon: '◇', title: 'Rétablir l’hydratation', text: 'La déshydratation accélère les complications et la perte d’intégrité.', tab: 'habitat' };
-  if (creature.needs.nutrition <= 38) return { icon: '◒', title: 'Rétablir la nutrition', text: 'Les réserves sont basses. Nourrir le sujet protège les prochaines heures.', tab: 'habitat' };
-  if (state.suspicion >= 68) return { icon: '◎', title: 'Réduire l’exposition', text: 'La couverture du laboratoire est fragile. Évitez les approches directes et améliorez le camouflage.', tab: 'workshop' };
-  if (!state.missionHistory.some((entry) => entry.day === state.day)) return { icon: '▦', title: 'Préparer une sortie', text: 'Les réserves sont stables : choisissez une mission et une approche adaptées au profil du sujet.', tab: 'city' };
-  if (creature.personality.trust < 42) return { icon: '∞', title: 'Construire la confiance', text: 'La survie est assurée pour l’instant ; la qualité de la relation déterminera les conclusions possibles.', tab: 'habitat' };
-  if (creature.attributes.cognition < 38 || creature.attributes.empathy < 34) return { icon: '⌁', title: 'Développer l’autonomie', text: 'Un apprentissage mesuré ouvre des solutions au-delà du simple contrôle.', tab: 'training' };
-  return { icon: '◌', title: 'Consolider le protocole', text: 'Maintenez les besoins, diversifiez les interactions et préparez plusieurs issues avant le jour 14.', tab: 'records', section: 'overview' };
+  if (state.campaignReady) return { title: 'Choisir une conclusion', text: 'Le protocole est arrivé à son terme. Consultez les issues rendues possibles par vos décisions.', tab: 'records', section: 'conclusion' };
+  if (creature.needs.tissue <= 38 || creature.needs.infection >= 52) return { title: 'Stabiliser les tissus', text: 'L’intégrité biologique devient prioritaire. Un diagnostic ou un soin évitera une cascade de complications.', tab: 'clinic' };
+  if (creature.needs.hydration <= 38) return { title: 'Rétablir l’hydratation', text: 'La déshydratation accélère les complications et la perte d’intégrité.', tab: 'habitat' };
+  if (creature.needs.nutrition <= 38) return { title: 'Rétablir la nutrition', text: 'Les réserves sont basses. Nourrir le sujet protège les prochaines heures.', tab: 'habitat' };
+  if (state.suspicion >= 68) return { title: 'Réduire l’exposition', text: 'La couverture du laboratoire est fragile. Évitez les approches directes et améliorez le camouflage.', tab: 'workshop' };
+  if (!state.missionHistory.some((entry) => entry.day === state.day)) return { title: 'Préparer une sortie', text: 'Les réserves sont stables : choisissez une mission et une approche adaptées au profil du sujet.', tab: 'city' };
+  if (creature.personality.trust < 42) return { title: 'Construire la confiance', text: 'La survie est assurée pour l’instant ; la qualité de la relation déterminera les conclusions possibles.', tab: 'habitat' };
+  if (creature.attributes.cognition < 38 || creature.attributes.empathy < 34) return { title: 'Développer l’autonomie', text: 'Un apprentissage mesuré ouvre des solutions au-delà du simple contrôle.', tab: 'training' };
+  return { title: 'Consolider le protocole', text: 'Maintenez les besoins, diversifiez les interactions et préparez plusieurs issues avant le jour 14.', tab: 'records', section: 'overview' };
 }
 
 function campaignProgress() {
@@ -543,39 +555,42 @@ function renderGame() {
   const difficulty = DIFFICULTIES.find((item) => item.id === state.difficulty) || DIFFICULTIES[1];
   const progress = campaignProgress();
   const objective = currentObjective();
+  const resting = creature.attributes.mobility < 22 || creature.needs.fatigue >= 86;
+  const critical = creature.needs.tissue < 30 || creature.needs.infection > 70;
+  const habitatArt = resting ? ART.core.habitatResting : ART.core.habitatStanding;
+  const compactViewport = state.ui.activeTab === 'habitat' ? '' : 'compact';
   return `<main class="game-shell">
     <header class="game-header">
-      <div class="brand-mini"><span class="brand-mark">L</span><div><b>LAZARUS // ASSEMBLY</b><small>${escapeHtml(state.profile.labName)} · ${escapeHtml(difficulty.title)}</small></div></div>
+      <div class="brand-mini">${brandMark()}<div><b>LAZARUS // ASSEMBLY</b><small>${escapeHtml(state.profile.labName)} · ${escapeHtml(difficulty.title)}</small></div></div>
       <div class="campaign-clock"><div><span>JOUR <b>${String(state.day).padStart(2, '0')}</b> / ${CAMPAIGN_DAYS}</span><strong>${formatGameTime(state)}</strong></div><i><b style="width:${progress}%"></b></i></div>
-      <div class="header-resources"><span title="Crédits"><b>¤</b>${formatNumber(state.credits)}</span><span title="Recherche"><b>⌁</b>${formatNumber(state.research)}</span><span title="Énergie"><b>ϟ</b>${Math.round(state.power)}%</span><span class="${statTone('suspicion', state.suspicion)}" title="Suspicion"><b>◎</b>${Math.round(state.suspicion)}%</span></div>
-      <div class="header-buttons"><button class="icon-button" data-action="quick-save" aria-label="Sauvegarder">▤</button><button class="icon-button" data-action="open-settings" aria-label="Paramètres">⚙</button></div>
+      <div class="header-resources"><span title="Crédits"><b>CR</b>${formatNumber(state.credits)}</span><span title="Recherche"><b>RX</b>${formatNumber(state.research)}</span><span title="Énergie"><b>PW</b>${Math.round(state.power)}%</span><span class="${statTone('suspicion', state.suspicion)}" title="Suspicion"><b>SP</b>${Math.round(state.suspicion)}%</span></div>
+      <div class="header-buttons"><button class="icon-button" data-action="quick-save" aria-label="Sauvegarder">${tabArt('records', 'button-art')}</button><button class="icon-button" data-action="open-settings" aria-label="Paramètres">${tabArt('workshop', 'button-art')}</button></div>
     </header>
     <h1 class="sr-only">Laboratoire de ${escapeHtml(state.profile.labName)}</h1>
 
-    <div class="mobile-resource-hud" aria-label="Ressources essentielles"><span>Crédits<strong>¤ ${formatNumber(state.credits)}</strong></span><span>Recherche<strong>⌁ ${formatNumber(state.research)}</strong></span><span>Énergie<strong>ϟ ${Math.round(state.power)}%</strong></span><span>Suspicion<strong>◎ ${Math.round(state.suspicion)}%</strong></span></div>
+    <div class="mobile-resource-hud" aria-label="Ressources essentielles"><span>Crédits<strong>CR ${formatNumber(state.credits)}</strong></span><span>Recherche<strong>RX ${formatNumber(state.research)}</strong></span><span>Énergie<strong>PW ${Math.round(state.power)}%</strong></span><span>Suspicion<strong>SP ${Math.round(state.suspicion)}%</strong></span></div>
 
     <div class="game-layout">
       <aside class="game-nav">
-        <div class="subject-mini"><span>${escapeHtml(creature.name.slice(0, 1).toUpperCase())}</span><div><strong>${escapeHtml(creature.name)}</strong><small>${escapeHtml(profile.title)}</small></div><i class="${statTone('tissue', creature.needs.tissue)}"></i></div>
-        <nav role="tablist" aria-label="Sections du laboratoire">${TABS.map((tab) => `<button id="lab-tab-${tab.id}" role="tab" aria-selected="${state.ui.activeTab === tab.id}" aria-controls="game-tab-panel" aria-keyshortcuts="${tab.shortcut}" tabindex="${state.ui.activeTab === tab.id ? '0' : '-1'}" class="nav-tab ${state.ui.activeTab === tab.id ? 'active' : ''}" data-action="switch-tab" data-tab="${tab.id}" title="${escapeHtml(tab.label)} (${tab.shortcut})"><b>${tab.icon}</b><span>${escapeHtml(tab.label)}</span><kbd>${tab.shortcut}</kbd></button>`).join('')}</nav>
-        <div class="nav-bottom"><button class="button secondary compact" data-action="sleep-until-morning"><span>Passer à 06:00</span><b>☾</b></button><small>Les besoins continuent d’évoluer.</small></div>
+        <div class="subject-mini">${subjectPortrait('mini-portrait')}<div><strong>${escapeHtml(creature.name)}</strong><small>${escapeHtml(profile.title)}</small></div><i class="${statTone('tissue', creature.needs.tissue)}"></i></div>
+        <nav role="tablist" aria-label="Sections du laboratoire">${TABS.map((tab) => `<button id="lab-tab-${tab.id}" role="tab" aria-selected="${state.ui.activeTab === tab.id}" aria-controls="game-tab-panel" aria-keyshortcuts="${tab.shortcut}" tabindex="${state.ui.activeTab === tab.id ? '0' : '-1'}" class="nav-tab ${state.ui.activeTab === tab.id ? 'active' : ''}" data-action="switch-tab" data-tab="${tab.id}" title="${escapeHtml(tab.label)} (${tab.shortcut})">${tabArt(tab.id, 'nav-tab-art')}<span>${escapeHtml(tab.label)}</span><kbd>${tab.shortcut}</kbd></button>`).join('')}</nav>
+        <div class="nav-bottom"><button class="button secondary compact" data-action="sleep-until-morning"><span>Passer à 06:00</span><b>REPOS</b></button><small>Les besoins continuent d’évoluer.</small></div>
       </aside>
 
       <section class="game-main">
-        <section class="game-objective-banner" aria-labelledby="daily-objective-title"><span>${objective.icon}</span><div><small class="eyebrow">OBJECTIF PRIORITAIRE</small><strong id="daily-objective-title">${escapeHtml(objective.title)}</strong><p>${escapeHtml(objective.text)}</p></div><button class="button secondary compact" data-action="follow-objective" data-tab="${objective.tab}" data-section="${objective.section || ''}" aria-label="Voir l’objectif : ${escapeHtml(objective.title)}">VOIR</button></section>
-        <div class="lab-viewport panel">
-          ${gameArt(ART.core.habitat, 'habitat-art', { width: 1440, height: 960 })}
+        <section class="game-objective-banner" aria-labelledby="daily-objective-title">${tabArt(objective.tab, 'objective-art')}<div><small class="eyebrow">OBJECTIF PRIORITAIRE</small><strong id="daily-objective-title">${escapeHtml(objective.title)}</strong><p>${escapeHtml(objective.text)}</p></div><button class="button secondary compact" data-action="follow-objective" data-tab="${objective.tab}" data-section="${objective.section || ''}" aria-label="Voir l’objectif : ${escapeHtml(objective.title)}">VOIR</button></section>
+        <div class="lab-viewport panel ${compactViewport} ${resting ? 'is-resting' : 'is-standing'} ${critical ? 'is-critical' : ''}">
+          ${gameArt(habitatArt, 'habitat-art', { width: 1600, height: 900 })}
           <div class="lab-viewport-top"><span>CAMÉRA // HABITAT PRINCIPAL</span><div><i class="live-dot"></i>EN DIRECT</div></div>
-          ${labScene(state)}
-          <div class="subject-caption"><div><p class="eyebrow">SUJET ${escapeHtml(creature.id.slice(-6).toUpperCase())}</p><h2>${escapeHtml(creature.name)}</h2></div><span><b>${profile.icon}</b>${escapeHtml(profile.title)}</span></div>
+          <div class="subject-caption"><div><p class="eyebrow">SUJET ${escapeHtml(creature.id.slice(-6).toUpperCase())}</p><h2>${escapeHtml(creature.name)}</h2></div><span>${subjectPortrait('caption-portrait')}<b>${escapeHtml(profile.title)}</b></span></div>
         </div>
         <div id="game-tab-panel" class="tab-view" role="tabpanel" aria-labelledby="lab-tab-${state.ui.activeTab}" tabindex="0">${renderActiveTab()}</div>
       </section>
 
       <aside class="status-rail">
         <section class="status-section"><div class="status-title"><h3>État biologique</h3><span>${escapeHtml(tissueAssessment(state).title)}</span></div>${meter('Nutrition', creature.needs.nutrition, 'nutrition')}${meter('Hydratation', creature.needs.hydration, 'hydration')}${meter('Intégrité', creature.needs.tissue, 'tissue')}${meter('Complications', creature.needs.infection, 'infection')}${meter('Stress', creature.needs.stress, 'stress')}${meter('Fatigue', creature.needs.fatigue, 'fatigue')}</section>
-        <section class="status-section inventory-section"><div class="status-title"><h3>Réserves</h3><span>${Object.values(state.inventory).reduce((a, b) => a + b, 0)} unités</span></div><div class="inventory-grid">${Object.entries(INVENTORY_DEFS).map(([key, def]) => `<div title="${escapeHtml(def.label)}"><b>${def.icon}</b><span>${formatNumber(state.inventory[key])}</span><small>${escapeHtml(def.label)}</small></div>`).join('')}</div></section>
-        <section class="status-section behavior-brief"><div class="status-title"><h3>Lecture comportementale</h3><span>${profile.icon}</span></div><strong>${escapeHtml(profile.title)}</strong><p>${escapeHtml(profile.description)}</p><div class="trait-chips">${getDominantTraits(state, 3).map((trait) => `<span>${escapeHtml(trait.label)} ${Math.round(trait.value)}</span>`).join('')}</div></section>
+        <section class="status-section inventory-section"><div class="status-title"><h3>Réserves</h3><span>${Object.values(state.inventory).reduce((a, b) => a + b, 0)} unités</span></div><div class="inventory-grid">${Object.entries(INVENTORY_DEFS).map(([key, def]) => `<div title="${escapeHtml(def.label)}"><b>${RESOURCE_CODES[key] || '—'}</b><span>${formatNumber(state.inventory[key])}</span><small>${escapeHtml(def.label)}</small></div>`).join('')}</div></section>
+        <section class="status-section behavior-brief"><div class="status-title"><h3>Lecture comportementale</h3>${subjectPortrait('status-portrait')}</div><strong>${escapeHtml(profile.title)}</strong><p>${escapeHtml(profile.description)}</p><div class="trait-chips">${getDominantTraits(state, 3).map((trait) => `<span>${escapeHtml(trait.label)} ${Math.round(trait.value)}</span>`).join('')}</div></section>
       </aside>
     </div>
   </main>`;
@@ -602,7 +617,7 @@ function renderActionCards(section) {
     const availability = actionAvailability(state, action);
     const repetitionNote = availability.repetition?.reduced ? `<small class="repetition-note">Rendement aujourd’hui : ${Math.round(availability.repetition.multiplier * 100)}% · variez les interactions</small>` : '';
     return `<button class="action-card" data-action="perform-action" data-id="${action.id}" ${disabledAttributes(availability)}>
-      <span class="action-icon">${action.icon}</span><div class="action-copy"><h3>${escapeHtml(action.title)}</h3><p>${escapeHtml(action.description)}</p><div class="action-meta"><span>◷ ${formatDuration(action.time)}</span>${resourceCost(action.costs)}</div>${repetitionNote}${availability.available ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</div><i>↝</i>
+      <span class="action-icon">${tabArt(section, 'action-art')}</span><div class="action-copy"><h3>${escapeHtml(action.title)}</h3><p>${escapeHtml(action.description)}</p><div class="action-meta"><span>TEMPS ${formatDuration(action.time)}</span>${resourceCost(action.costs)}</div>${repetitionNote}${availability.available ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</div>
     </button>`;
   }).join('')}</div>`;
 }
@@ -611,7 +626,7 @@ function renderHabitatTab() {
   const profile = behaviorProfile(state);
   const survival = projectedSurvival(state);
   return `${tabHeading('HABITAT // RELATION ET BESOINS', 'Vivre avec ce que vous avez créé', 'Les gestes ordinaires modifient autant le sujet que les interventions techniques.', `<div class="tab-score"><span>Projection</span><b>${escapeHtml(survival.label)}</b><small>${survival.hours} h sans prise en charge</small></div>`)}
-    <div class="insight-strip"><span class="insight-icon">${profile.icon}</span><div><strong>${escapeHtml(profile.title)}</strong><p>${escapeHtml(profile.description)}</p></div><div class="insight-values"><span>Confiance <b>${Math.round(state.creature.personality.trust)}</b></span><span>Attachement <b>${Math.round(state.creature.personality.attachment)}</b></span><span>Agressivité <b>${Math.round(state.creature.personality.aggression)}</b></span></div></div>
+    <div class="insight-strip"><span class="insight-icon">${subjectPortrait('insight-portrait')}</span><div><strong>${escapeHtml(profile.title)}</strong><p>${escapeHtml(profile.description)}</p></div><div class="insight-values"><span>Confiance <b>${Math.round(state.creature.personality.trust)}</b></span><span>Attachement <b>${Math.round(state.creature.personality.attachment)}</b></span><span>Agressivité <b>${Math.round(state.creature.personality.aggression)}</b></span></div></div>
     ${renderActionCards('habitat')}`;
 }
 
@@ -629,7 +644,7 @@ function renderClinicTab() {
 function renderTrainingTab() {
   const creature = state.creature;
   return `${tabHeading('ÉDUCATION // APPRENTISSAGE ÉMERGENT', 'Une créature n’est pas un objet programmable', 'Enseignez des compétences, construisez une relation ou imposez l’obéissance. Les résultats ne racontent pas la même histoire.', `<div class="tab-score"><span>Actions</span><b>${state.stats.compassionateActions} relationnelles</b><small>${state.stats.coerciveActions} coercitives</small></div>`)}
-    <div class="training-dashboard"><section class="radar-panel">${radarChart(creature.attributes)}<div><p class="eyebrow">APTITUDES DOMINANTES</p>${getDominantTraits(state, 5).map((trait) => `<span><b>${escapeHtml(trait.label)}</b><i><u style="width:${trait.value}%"></u></i><strong>${Math.round(trait.value)}</strong></span>`).join('')}</div></section><section class="ethics-panel ${state.ethics >= 0 ? 'positive' : 'negative'}"><span>◇</span><div><small>ORIENTATION ÉTHIQUE</small><strong>${state.ethics >= 15 ? 'Protectrice' : state.ethics <= -15 ? 'Instrumentale' : 'Ambivalente'}</strong><p>Indice interne : ${Math.round(state.ethics)}. Il influence les conclusions possibles.</p></div></section></div>
+    <div class="training-dashboard"><section class="radar-panel">${radarChart(creature.attributes)}<div><p class="eyebrow">APTITUDES DOMINANTES</p>${getDominantTraits(state, 5).map((trait) => `<span><b>${escapeHtml(trait.label)}</b><i><u style="width:${trait.value}%"></u></i><strong>${Math.round(trait.value)}</strong></span>`).join('')}</div></section><section class="ethics-panel ${state.ethics >= 0 ? 'positive' : 'negative'}"><span>${tabArt('records', 'ethics-art')}</span><div><small>ORIENTATION ÉTHIQUE</small><strong>${state.ethics >= 15 ? 'Protectrice' : state.ethics <= -15 ? 'Instrumentale' : 'Ambivalente'}</strong><p>Indice interne : ${Math.round(state.ethics)}. Il influence les conclusions possibles.</p></div></section></div>
     ${renderActionCards('training')}`;
 }
 
@@ -641,7 +656,7 @@ function selectedMission() {
 }
 
 function renderMissionCard(item, selected) {
-  return `<button class="mission-card ${item.uid === selected?.uid ? 'selected' : ''} ${item.completed ? 'completed' : ''}" data-action="select-mission" data-mission="${item.uid}"><span class="mission-icon">${escapeHtml(item.icon)}</span><div><small>${escapeHtml(item.district)}</small><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p><footer><span>◷ ${item.time} h</span><span>Risque ${Math.round(item.risk)}%</span><span>${item.completed ? escapeHtml(humanizeStat(item.result?.tier || 'success')) : 'Disponible'}</span></footer></div><i>${item.completed ? '✓' : '↝'}</i></button>`;
+  return `<button class="mission-card ${item.uid === selected?.uid ? 'selected' : ''} ${item.completed ? 'completed' : ''}" data-action="select-mission" data-mission="${item.uid}"><span class="mission-icon">${tabArt('city', 'mission-card-art')}</span><div><small>${escapeHtml(item.district)}</small><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p><footer><span>TEMPS ${item.time} h</span><span>Risque ${Math.round(item.risk)}%</span><span>${item.completed ? escapeHtml(humanizeStat(item.result?.tier || 'success')) : 'Disponible'}</span></footer></div></button>`;
 }
 
 function renderApproachCard(mission, approach) {
@@ -650,7 +665,7 @@ function renderApproachCard(mission, approach) {
   const detail = availability.available && forecast
     ? `${forecast.label} · issue utile ${forecast.viableChance}% · succès franc ${forecast.successChance}% · risque ${Math.round(forecast.risk)}`
     : availability.reason;
-  return `<button class="approach-card forecast-${availability.available ? forecast?.id || 'uncertain' : 'locked'}" data-action="resolve-mission" data-mission="${mission.uid}" data-approach="${approach.id}" ${disabledAttributes(availability)}><span>${escapeHtml(approach.icon)}</span><div><strong>${escapeHtml(approach.title)}</strong><p>${escapeHtml(approach.description)}</p><small>${escapeHtml(detail)}</small></div><i>↝</i></button>`;
+  return `<button class="approach-card forecast-${availability.available ? forecast?.id || 'uncertain' : 'locked'}" data-action="resolve-mission" data-mission="${mission.uid}" data-approach="${approach.id}" ${disabledAttributes(availability)}><span>${tabArt('city', 'approach-art')}</span><div><strong>${escapeHtml(approach.title)}</strong><p>${escapeHtml(approach.description)}</p><small>${escapeHtml(detail)}</small></div></button>`;
 }
 
 function renderCityTab() {
@@ -659,9 +674,9 @@ function renderCityTab() {
   const missionPlan = mission
     ? `<section class="mission-plan panel">
         <div class="mission-plan-art">${gameArt(artFor('missions', mission.id), 'mission-image', { width: 1200, height: 800 })}<span>${escapeHtml(mission.district)}</span></div>
-        <div class="mission-plan-head"><span>${escapeHtml(mission.icon)}</span><div><p class="eyebrow">PLANIFICATION</p><h2>${escapeHtml(mission.title)}</h2><small>${escapeHtml(mission.district)} · ${mission.time} h</small></div></div>
+        <div class="mission-plan-head"><span>${tabArt('city', 'mission-plan-icon')}</span><div><p class="eyebrow">PLANIFICATION</p><h2>${escapeHtml(mission.title)}</h2><small>${escapeHtml(mission.district)} · ${mission.time} h</small></div></div>
         <p>${escapeHtml(mission.description)}</p>
-        <div class="expected-rewards"><small>RÉCUPÉRATION POSSIBLE</small><div>${Object.entries(mission.rewards).map(([key, range]) => `<span><b>${ICONS[key] || INVENTORY_DEFS[key]?.icon || '•'}</b>${escapeHtml(humanizeStat(key))} ${Array.isArray(range) ? `${range[0]}–${range[1]}` : range}</span>`).join('')}</div></div>
+        <div class="expected-rewards"><small>RÉCUPÉRATION POSSIBLE</small><div>${Object.entries(mission.rewards).map(([key, range]) => `<span><b>${RESOURCE_CODES[key] || '—'}</b>${escapeHtml(humanizeStat(key))} ${Array.isArray(range) ? `${range[0]}–${range[1]}` : range}</span>`).join('')}</div></div>
         <h3>Choisir une approche</h3><div class="approach-list">${APPROACHES.map((approach) => renderApproachCard(mission, approach)).join('')}</div>
       </section>`
     : '<section class="mission-plan empty-state">Aucune mission disponible.</section>';
@@ -674,7 +689,7 @@ function renderWorkshopTab() {
     <div class="upgrade-grid">${UPGRADES.map((upgrade) => {
       const availability = upgradeAvailability(state, upgrade);
       const level = state.upgrades[upgrade.id] || 0;
-      return `<article class="upgrade-card ${level >= upgrade.levelMax ? 'maxed' : ''}"><div class="upgrade-top"><span>${upgrade.icon}</span><div><small>NIVEAU ${level}/${upgrade.levelMax}</small><h3>${escapeHtml(upgrade.title)}</h3></div></div><p>${escapeHtml(upgrade.description)}</p><div class="level-pips">${Array.from({ length: upgrade.levelMax }, (_, index) => `<i class="${index < level ? 'filled' : ''}"></i>`).join('')}</div><footer><div>${availability.cost ? resourceCost(availability.cost) : '<span class="cost-free">Installation complète</span>'}</div><button class="button ${availability.available ? 'primary' : 'secondary'} compact" data-action="buy-upgrade" data-id="${upgrade.id}" ${disabledAttributes(availability)}>${level >= upgrade.levelMax ? 'MAXIMUM' : 'INSTALLER'}${availability.available ? ' ↝' : ''}</button></footer>${!availability.available && level < upgrade.levelMax ? `<small class="unavailable">${escapeHtml(availability.reason)}</small>` : ''}</article>`;
+      return `<article class="upgrade-card ${level >= upgrade.levelMax ? 'maxed' : ''}"><div class="upgrade-top"><span>${tabArt('workshop', 'upgrade-art')}</span><div><small>NIVEAU ${level}/${upgrade.levelMax}</small><h3>${escapeHtml(upgrade.title)}</h3></div></div><p>${escapeHtml(upgrade.description)}</p><div class="level-pips">${Array.from({ length: upgrade.levelMax }, (_, index) => `<i class="${index < level ? 'filled' : ''}"></i>`).join('')}</div><footer><div>${availability.cost ? resourceCost(availability.cost) : '<span class="cost-free">Installation complète</span>'}</div><button class="button ${availability.available ? 'primary' : 'secondary'} compact" data-action="buy-upgrade" data-id="${upgrade.id}" ${disabledAttributes(availability)}>${level >= upgrade.levelMax ? 'MAXIMUM' : 'INSTALLER'}</button></footer>${!availability.available && level < upgrade.levelMax ? `<small class="unavailable">${escapeHtml(availability.reason)}</small>` : ''}</article>`;
     }).join('')}</div>`;
 }
 
@@ -691,18 +706,25 @@ function renderRecordsSection() {
   const creature = state.creature;
   switch (state.ui.recordsSection) {
     case 'anatomy':
-      return `<div class="anatomy-record"><section class="anatomy-figure panel">${assemblyFigure(Object.fromEntries(creature.parts.map((part) => [part.slotId, part])), '')}<div>${compatibilityRing(creature.compatibility, 'Compatibilité')}</div></section><section class="anatomy-table panel"><header><h2>Origine des modules</h2><span>Qualité opératoire ${Math.round(creature.surgeryQuality)}%</span></header>${creature.parts.map((part) => { const slot = SLOT_DEFS.find((item) => item.id === part.slotId); return `<article><span>${slot?.icon || '•'}</span><div><strong>${escapeHtml(slot?.label || part.slotId)}</strong><p>${escapeHtml(part.label)} · ${escapeHtml(part.trait)}</p><small>Donneur ${escapeHtml(part.donorCode)} · Profil ${escapeHtml(part.profile)}</small></div><div class="part-quality"><b>${Math.round(part.quality)}</b><small>qualité</small></div></article>`; }).join('')}</section></div>`;
-    case 'journal':
-      return `<section class="journal panel"><header><div><h2>Journal chronologique</h2><p>${state.log.length} entrées conservées localement.</p></div><span>J${state.day} · ${formatGameTime(state)}</span></header><div class="journal-list">${state.log.map((entry) => `<article class="log-${entry.type}"><time>J${entry.day} · ${formatGameTime(entry.hour)}</time><i></i><p>${escapeHtml(entry.text)}</p></article>`).join('')}</div></section>`;
+      return `<div class="anatomy-record"><section class="anatomy-figure panel">${gameArt(ART.core.assembly, 'anatomy-assembly-art', { width: 1600, height: 900 })}<div>${compatibilityRing(creature.compatibility, 'Compatibilité')}</div></section><section class="anatomy-table panel"><header><h2>Origine des modules</h2><span>Qualité opératoire ${Math.round(creature.surgeryQuality)}%</span></header>${creature.parts.map((part) => { const slot = SLOT_DEFS.find((item) => item.id === part.slotId); return `<article><span class="module-code">${escapeHtml(slot?.short || 'NEX')}</span><div><strong>${escapeHtml(slot?.label || part.slotId)}</strong><p>${escapeHtml(part.label)} · ${escapeHtml(part.trait)}</p><small>Donneur ${escapeHtml(part.donorCode)} · Profil ${escapeHtml(part.profile)}</small></div><div class="part-quality"><b>${Math.round(part.quality)}</b><small>qualité</small></div></article>`; }).join('')}</section></div>`;
+    case 'journal': {
+      const summary = state.dailySummary;
+      const milestoneLabels = { walk: 'Marche autonome', word: 'Communication intentionnelle', empathy: 'Réponse empathique', stable: 'Homéostasie avancée', bond: 'Lien réciproque' };
+      return `<div class="journal-stack">
+        ${summary ? `<section class="protocol-snapshot panel"><header><div><p class="eyebrow">BILAN ACTUEL // JOUR ${summary.day}</p><h2>${escapeHtml(summary.title || 'État du protocole')}</h2></div>${subjectPortrait('snapshot-portrait')}</header><div><span><small>Comportement</small><b>${escapeHtml(summary.behavior.title)}</b></span><span><small>Biologie</small><b>${escapeHtml(summary.tissue.title)}</b></span><span><small>Projection</small><b>${escapeHtml(summary.survival.label)}</b></span><span><small>Suspicion</small><b>${Math.round(summary.suspicion)}%</b></span></div></section>` : ''}
+        <section class="history-cards"><article class="panel"><header>${tabArt('city', 'history-art')}<div><small>SORTIES</small><strong>${state.missionHistory.length}</strong></div></header>${state.missionHistory.slice(0, 3).map((entry) => `<p><b>J${entry.day}</b> ${escapeHtml(entry.title)} <small>${escapeHtml(humanizeStat(entry.tier))} · ${Math.round(entry.score)}</small></p>`).join('') || '<p>Aucune sortie consignée.</p>'}</article><article class="panel"><header>${tabArt('records', 'history-art')}<div><small>DÉCISIONS</small><strong>${state.eventHistory.length}</strong></div></header>${state.eventHistory.slice(0, 3).map((entry) => `<p><b>J${entry.day}</b> ${escapeHtml(entry.title)} <small>${escapeHtml(entry.choiceLabel)}</small></p>`).join('') || '<p>Aucune décision critique consignée.</p>'}</article><article class="panel"><header>${brandMark('history-art')}<div><small>JALONS</small><strong>${state.milestones.length}</strong></div></header>${state.milestones.map((id) => `<p>${escapeHtml(milestoneLabels[id] || id)}</p>`).join('') || '<p>Aucun jalon atteint.</p>'}</article></section>
+        <section class="journal panel"><header><div><h2>Journal chronologique</h2><p>${state.log.length} entrées conservées localement.</p></div><span>J${state.day} · ${formatGameTime(state)}</span></header><div class="journal-list">${state.log.map((entry) => `<article class="log-${entry.type}"><time>J${entry.day} · ${formatGameTime(entry.hour)}</time><i></i><p>${escapeHtml(entry.text)}</p></article>`).join('')}</div></section>
+      </div>`;
+    }
     case 'saves':
-      return `<section class="save-center panel"><div class="save-hero"><span>▤</span><div><p class="eyebrow">DONNÉES LOCALES</p><h2>Votre laboratoire vous appartient</h2><p>La sauvegarde automatique reste dans ce navigateur. L’export JSON permet de la déplacer vers un autre appareil.</p></div></div><div class="save-actions"><button class="button primary" data-action="quick-save">Sauvegarder maintenant</button><button class="button secondary" data-action="export-save">Exporter en JSON</button><button class="button secondary" data-action="import-save">Importer un fichier</button><button class="button danger" data-action="confirm-delete-save">Effacer la sauvegarde</button></div><div class="save-meta"><span>Créée le <b>${new Date(state.createdAt).toLocaleString('fr-FR')}</b></span><span>Dernière modification <b>${new Date(state.updatedAt).toLocaleString('fr-FR')}</b></span><span>Version <b>${escapeHtml(state.version)}</b></span></div></section>`;
+      return `<section class="save-center panel"><div class="save-hero">${tabArt('records', 'save-art')}<div><p class="eyebrow">DONNÉES LOCALES</p><h2>Votre laboratoire vous appartient</h2><p>La sauvegarde automatique reste dans ce navigateur. L’export JSON permet de la déplacer vers un autre appareil.</p></div></div><div class="save-actions"><button class="button primary" data-action="quick-save">Sauvegarder maintenant</button><button class="button secondary" data-action="export-save">Exporter en JSON</button><button class="button secondary" data-action="import-save">Importer un fichier</button><button class="button danger" data-action="confirm-delete-save">Effacer la sauvegarde</button></div><div class="save-meta"><span>Créée le <b>${new Date(state.createdAt).toLocaleString('fr-FR')}</b></span><span>Dernière modification <b>${new Date(state.updatedAt).toLocaleString('fr-FR')}</b></span><span>Version <b>${escapeHtml(state.version)}</b></span></div></section>`;
     case 'conclusion':
       return renderConclusionRecord();
     case 'overview':
     default: {
       const profile = behaviorProfile(state);
       const assessment = tissueAssessment(state);
-      return `<div class="record-overview"><section class="subject-record panel"><div class="record-id"><span>${escapeHtml(creature.name.slice(0, 1).toUpperCase())}</span><div><p class="eyebrow">SUJET ${escapeHtml(creature.id.slice(-6).toUpperCase())}</p><h2>${escapeHtml(creature.name)}</h2><small>Éveillé le ${new Date(creature.bornAt).toLocaleString('fr-FR')}</small></div></div><div class="record-status"><span><small>Comportement</small><b>${profile.icon} ${escapeHtml(profile.title)}</b></span><span><small>Biologie</small><b>${escapeHtml(assessment.title)}</b></span><span><small>Éthique opérateur</small><b>${Math.round(state.ethics)}</b></span></div></section><section class="record-metrics panel"><div><span>${Math.round(creature.compatibility)}%</span><small>Compatibilité</small></div><div><span>${state.stats.daysStable}</span><small>Jours stables</small></div><div><span>${state.stats.successfulMissions}</span><small>Sorties réussies</small></div><div><span>${state.milestones.length}</span><small>Jalons</small></div><div><span>${state.stats.actions}</span><small>Interactions</small></div><div><span>${Math.round(state.stats.maxSuspicion)}%</span><small>Suspicion max.</small></div></section><section class="record-traits panel"><header><h2>Profil actuel</h2><span>${profile.icon}</span></header><p>${escapeHtml(profile.description)}</p>${getDominantTraits(state, 6).map((trait) => `<div><span>${escapeHtml(trait.label)}</span><i><b style="width:${trait.value}%"></b></i><strong>${Math.round(trait.value)}</strong></div>`).join('')}</section><section class="record-radar panel">${radarChart(creature.attributes, 290)}</section></div>`;
+      return `<div class="record-overview"><section class="subject-record panel"><div class="record-id">${subjectPortrait('record-portrait')}<div><p class="eyebrow">SUJET ${escapeHtml(creature.id.slice(-6).toUpperCase())}</p><h2>${escapeHtml(creature.name)}</h2><small>Éveillé le ${new Date(creature.bornAt).toLocaleString('fr-FR')}</small></div></div><div class="record-status"><span><small>Comportement</small><b>${escapeHtml(profile.title)}</b></span><span><small>Biologie</small><b>${escapeHtml(assessment.title)}</b></span><span><small>Éthique opérateur</small><b>${Math.round(state.ethics)}</b></span></div></section><section class="record-metrics panel"><div><span>${Math.round(creature.compatibility)}%</span><small>Compatibilité</small></div><div><span>${state.stats.daysStable}</span><small>Jours stables</small></div><div><span>${state.stats.successfulMissions}</span><small>Sorties réussies</small></div><div><span>${state.milestones.length}</span><small>Jalons</small></div><div><span>${state.stats.actions}</span><small>Interactions</small></div><div><span>${Math.round(state.stats.maxSuspicion)}%</span><small>Suspicion max.</small></div></section><section class="record-traits panel"><header><h2>Profil actuel</h2>${subjectPortrait('trait-portrait')}</header><p>${escapeHtml(profile.description)}</p>${getDominantTraits(state, 6).map((trait) => `<div><span>${escapeHtml(trait.label)}</span><i><b style="width:${trait.value}%"></b></i><strong>${Math.round(trait.value)}</strong></div>`).join('')}</section><section class="record-radar panel">${radarChart(creature.attributes, 290)}</section></div>`;
     }
   }
 }
@@ -713,7 +735,7 @@ function renderConclusionRecord() {
     return `<section class="conclusion-locked panel"><span class="lock-sigil">${CAMPAIGN_DAYS - state.day + 1}</span><div><p class="eyebrow">PROTOCOLE EN COURS</p><h2>La conclusion s’ouvrira au jour ${CAMPAIGN_DAYS}</h2><p>Il reste environ ${Math.max(0, CAMPAIGN_DAYS - state.day)} jours pour stabiliser le corps, développer son autonomie et décider quelle relation vous construisez.</p><i><b style="width:${percent}%"></b></i><small>${Math.round(percent)}% du protocole écoulé</small></div></section>`;
   }
   const options = campaignOptions(state);
-  return `<section class="ending-options"><header><p class="eyebrow">JOUR ${CAMPAIGN_DAYS} // DÉCISION IRRÉVERSIBLE</p><h2>Que devient ${escapeHtml(state.creature.name)} ?</h2><p>Les possibilités reflètent son état réel et vos méthodes. Une conclusion verrouillée peut être comprise, mais pas choisie.</p></header><div class="ending-option-grid">${options.map((option) => `<article class="ending-option ${option.available ? '' : 'locked'}"><span>${option.icon}</span><div><small>SCORE ${Math.round(option.score)}</small><h3>${escapeHtml(option.title.replace(/^Fin — /, ''))}</h3><p>${escapeHtml(option.text)}</p><em>${escapeHtml(option.reason)}</em></div><button class="button ${option.available ? 'primary' : 'secondary'}" data-action="choose-ending" data-ending="${option.id}" ${disabledAttributes(option)}>${option.available ? 'CHOISIR CETTE FIN ↝' : 'CONDITION INSUFFISANTE'}</button></article>`).join('')}</div></section>`;
+  return `<section class="ending-options"><header><p class="eyebrow">JOUR ${CAMPAIGN_DAYS} // DÉCISION IRRÉVERSIBLE</p><h2>Que devient ${escapeHtml(state.creature.name)} ?</h2><p>Les possibilités reflètent son état réel et vos méthodes. Une conclusion verrouillée peut être comprise, mais pas choisie.</p></header><div class="ending-option-grid">${options.map((option) => `<article class="ending-option ${option.available ? '' : 'locked'}">${brandMark('ending-option-art')}<div><small>SCORE ${Math.round(option.score)}</small><h3>${escapeHtml(option.title.replace(/^Fin — /, ''))}</h3><p>${escapeHtml(option.text)}</p><em>${escapeHtml(option.reason)}</em></div><button class="button ${option.available ? 'primary' : 'secondary'}" data-action="choose-ending" data-ending="${option.id}" ${disabledAttributes(option)}>${option.available ? 'CHOISIR CETTE FIN' : 'CONDITION INSUFFISANTE'}</button></article>`).join('')}</div></section>`;
 }
 
 function renderEnding() {
@@ -721,23 +743,23 @@ function renderEnding() {
   const creature = state.creature;
   const profile = creature ? behaviorProfile(state) : null;
   return `<main class="ending-screen ending-${escapeHtml(ending?.tone || 'ambiguous')}">
-    <div class="ending-background">${gameArt(artFor('endings', ending?.id), 'ending-art', { eager: true, width: 1600, height: 900 })}<span></span><i></i></div>
-    <header><div class="brand-mini"><span class="brand-mark">L</span><div><b>LAZARUS // ASSEMBLY</b><small>DOSSIER CLOS</small></div></div><button class="icon-button" data-action="open-settings" aria-label="Paramètres">⚙</button></header>
+    <div class="ending-background">${gameArt(artFor('endings', ending?.id), 'ending-art', { eager: true, width: 1600, height: 900 })}<i></i></div>
+    <header><div class="brand-mini">${brandMark()}<div><b>LAZARUS // ASSEMBLY</b><small>DOSSIER CLOS</small></div></div><button class="icon-button" data-action="open-settings" aria-label="Paramètres">${tabArt('workshop', 'button-art')}</button></header>
     <section class="ending-story">
-      <span class="ending-icon">${ending?.icon || '∅'}</span>
+      <span class="ending-icon">${brandMark('ending-mark')}</span>
       <p class="eyebrow">CONCLUSION // JOUR ${state.day} · ${formatGameTime(state)}</p>
       <h1>${escapeHtml((ending?.title || 'Fin du protocole').replace(/^Fin — /, ''))}</h1>
       <p class="ending-text">${escapeHtml(ending?.text || '')}</p>
-      ${creature ? `<div class="ending-subject"><span>${escapeHtml(creature.name.slice(0, 1).toUpperCase())}</span><div><strong>${escapeHtml(creature.name)}</strong><small>${escapeHtml(profile.title)} · intégrité ${Math.round(creature.needs.tissue)}% · confiance ${Math.round(creature.personality.trust)}%</small></div></div>` : ''}
+      ${creature ? `<div class="ending-subject">${subjectPortrait('ending-portrait')}<div><strong>${escapeHtml(creature.name)}</strong><small>${escapeHtml(profile.title)} · intégrité ${Math.round(creature.needs.tissue)}% · confiance ${Math.round(creature.personality.trust)}%</small></div></div>` : ''}
       <div class="ending-stats"><span><b>${state.stats.actions}</b> interactions</span><span><b>${state.stats.daysStable}</b> jours stables</span><span><b>${state.stats.successfulMissions}</b> sorties réussies</span><span><b>${Math.round(state.ethics)}</b> indice éthique</span><span><b>${Math.round(state.stats.maxSuspicion)}%</b> suspicion max.</span></div>
-      <div class="ending-actions"><button class="button primary large" data-action="new-protocol">Nouveau protocole <b>↝</b></button><button class="button secondary large" data-action="export-save">Exporter ce dossier</button><button class="text-button" data-action="go-title">Retour au titre</button></div>
+      <div class="ending-actions"><button class="button primary large" data-action="new-protocol">Nouveau protocole</button><button class="button secondary large" data-action="export-save">Exporter ce dossier</button><button class="text-button" data-action="go-title">Retour au titre</button></div>
     </section>
   </main>`;
 }
 
 function modalFrame(content, options = {}) {
   const size = options.size || 'medium';
-  return `<div class="modal-backdrop" data-modal-backdrop="true"><section class="modal modal-${size}" role="dialog" aria-modal="true" aria-labelledby="modal-title">${options.closable === false ? '' : '<button class="modal-close" data-action="close-modal" aria-label="Fermer">×</button>'}${content}</section></div>`;
+  return `<div class="modal-backdrop" data-modal-backdrop="true"><section class="modal modal-${size}" role="dialog" aria-modal="true" aria-labelledby="modal-title">${options.closable === false ? '' : `<button class="modal-close" data-action="close-modal" aria-label="Fermer">${brandMark('modal-close-art')}</button>`}${content}</section></div>`;
 }
 
 function renderModalLayer() {
@@ -747,6 +769,8 @@ function renderModalLayer() {
   else if (activeModal === 'help') markup = renderHelpModal();
   else if (activeModal === 'new-game') markup = renderNewGameModal();
   else if (activeModal === 'delete') markup = renderDeleteModal();
+  else if (activeModal === 'assembly-confirm') markup = renderAssemblyConfirmModal();
+  else if (activeModal === 'ending-confirm') markup = renderEndingConfirmModal();
   else if (transientMissionResult) markup = renderMissionResultModal();
   else if (state?.pendingEvent) markup = renderEventModal();
   else if (state?.ui?.tutorialOpen) markup = renderTutorialModal();
@@ -793,12 +817,12 @@ function renderSettingsModal() {
       ['tutorial', 'Tutoriel au réveil', 'Affiche quatre écrans d’aide lors d’une nouvelle partie.']
     ].map(([key, label, text]) => `<label class="setting-row"><span><strong>${escapeHtml(label)}</strong><small>${escapeHtml(text)}</small></span><input type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}/><i></i></label>`).join('')}
     <label class="volume-setting"><span><strong>Volume général</strong><small>Règle les signaux et l’ambiance sans modifier leur équilibre.</small></span><input type="range" min="0" max="1" step="0.05" value="${volume / 100}" data-setting="volume" aria-label="Volume général"/><output data-volume-output>${volume}%</output></label>
-  </div><footer class="modal-footer"><button class="button primary" data-action="close-modal">Terminé</button></footer>`;
+  </div><footer class="modal-footer settings-footer">${state ? '<button class="button secondary" data-action="open-help">Aide et commandes</button><button class="button secondary" data-action="save-go-title">Sauvegarder et revenir au titre</button>' : ''}<a class="text-button" href="./PRIVACY.md" target="_blank" rel="noopener">Confidentialité</a><button class="button primary" data-action="close-modal">Terminé</button></footer>`;
   return modalFrame(content, { size: 'small' });
 }
 
 function renderHelpModal() {
-  const content = `<header class="modal-header"><p class="eyebrow">DOSSIER D’ORIENTATION</p><h2 id="modal-title">Créer, éveiller, élever</h2><p>LAZARUS // ASSEMBLY est une simulation narrative solo. Elle ne cherche pas à enseigner une procédure réelle.</p></header><div class="help-grid"><article><span>01</span><div><h3>Assembler</h3><p>Choisissez un encéphale, une tête, un tronc, deux organes et quatre membres. Prix, qualité, profil et symétrie déterminent la compatibilité.</p></div></article><article><span>02</span><div><h3>Réanimer</h3><p>Verrouillez douze calibrations. Votre précision se combine à la compatibilité pour créer l’état de départ du sujet.</p></div></article><article><span>03</span><div><h3>Élever</h3><p>Nourrissez, soignez, dialoguez et enseignez. Besoins, aptitudes et personnalité évoluent en continu.</p></div></article><article><span>04</span><div><h3>Rester caché</h3><p>Les ressources viennent de sorties en ville. Plus elles sont directes, plus la suspicion et le danger augmentent.</p></div></article><article><span>05</span><div><h3>Assumer</h3><p>Au jour 14, les fins disponibles dépendent de l’autonomie, du lien, des méthodes et de la santé du sujet.</p></div></article><article><span>⌨</span><div><h3>Commandes</h3><p>Souris ou tactile. Dans le laboratoire, les touches 1 à 6 changent d’onglet. Échap ferme les fenêtres non urgentes.</p></div></article></div><div class="fiction-banner"><b>Science-fiction responsable</b><p>Le fluide NEX, les greffes, la réanimation et leurs instruments sont volontairement abstraits et impossibles à reproduire.</p></div><footer class="modal-footer"><button class="button primary" data-action="close-modal">Compris</button></footer>`;
+  const content = `<header class="modal-header"><p class="eyebrow">DOSSIER D’ORIENTATION</p><h2 id="modal-title">Créer, éveiller, élever</h2><p>LAZARUS // ASSEMBLY est une simulation narrative solo. Elle ne cherche pas à enseigner une procédure réelle.</p></header><div class="help-grid"><article><span>01</span><div><h3>Assembler</h3><p>Choisissez un encéphale, une tête, un tronc, deux organes et quatre membres. Prix, qualité, profil et symétrie déterminent la compatibilité.</p></div></article><article><span>02</span><div><h3>Réanimer</h3><p>Verrouillez douze calibrations. Votre précision se combine à la compatibilité pour créer l’état de départ du sujet.</p></div></article><article><span>03</span><div><h3>Élever</h3><p>Nourrissez, soignez, dialoguez et enseignez. Besoins, aptitudes et personnalité évoluent en continu.</p></div></article><article><span>04</span><div><h3>Rester caché</h3><p>Les ressources viennent de sorties en ville. Plus elles sont directes, plus la suspicion et le danger augmentent.</p></div></article><article><span>05</span><div><h3>Assumer</h3><p>Au jour 14, les fins disponibles dépendent de l’autonomie, du lien, des méthodes et de la santé du sujet.</p></div></article><article><span>06</span><div><h3>Commandes</h3><p>Souris ou tactile. Dans le laboratoire, les touches 1 à 6 changent d’onglet. Échap ferme les fenêtres non urgentes.</p></div></article></div><div class="fiction-banner"><b>Science-fiction responsable</b><p>Le fluide NEX, les greffes, la réanimation et leurs instruments sont volontairement abstraits et impossibles à reproduire.</p></div><footer class="modal-footer"><button class="button primary" data-action="close-modal">Compris</button></footer>`;
   return modalFrame(content, { size: 'large' });
 }
 
@@ -812,28 +836,45 @@ function renderDeleteModal() {
   return modalFrame(content, { size: 'small' });
 }
 
+function renderAssemblyConfirmModal() {
+  const selectedParts = getSelectedPartObjects(state);
+  const compatibility = calculateCompatibility(selectedParts);
+  const total = selectedCost(state);
+  const commit = canCommitAssembly(state);
+  const content = `<header class="modal-header has-brand-art">${brandMark('confirm-art')}<p class="eyebrow">POINT DE NON-RETOUR</p><h2 id="modal-title">Engager cet assemblage ?</h2><p>Les neuf modules seront achetés et scellés. Le catalogue ne sera plus accessible pendant ce protocole.</p></header><div class="confirmation-summary"><span><small>Modules</small><b>${selectedParts.length}/9</b></span><span><small>Compatibilité</small><b>${Math.round(compatibility)}%</b></span><span><small>Coût</small><b>${formatNumber(total)} CR</b></span><span><small>Reste</small><b>${formatNumber(state.credits - total)} CR</b></span></div><footer class="modal-footer split"><button class="button secondary" data-action="close-modal">Revoir les modules</button><button class="button primary" data-action="confirm-commit-assembly" ${disabledAttributes(commit)}>Confirmer l’assemblage</button></footer>`;
+  return modalFrame(content, { size: 'small', closable: false });
+}
+
+function renderEndingConfirmModal() {
+  const option = campaignOptions(state).find((item) => item.id === pendingEndingId);
+  if (!option) return modalFrame('<header class="modal-header danger"><h2 id="modal-title">Conclusion indisponible</h2><p>Cette issue ne correspond plus à l’état courant du dossier.</p></header><footer class="modal-footer"><button class="button primary" data-action="close-modal">Retour</button></footer>', { size: 'small' });
+  const content = `<header class="modal-header has-brand-art">${brandMark('confirm-art')}<p class="eyebrow">DÉCISION IRRÉVERSIBLE</p><h2 id="modal-title">${escapeHtml(option.title.replace(/^Fin — /, ''))}</h2><p>${escapeHtml(option.text)}</p></header><div class="ending-confirm-score"><span>Score d’issue</span><strong>${Math.round(option.score)}</strong><p>${escapeHtml(option.reason)}</p></div><footer class="modal-footer split"><button class="button secondary" data-action="close-modal">Comparer les issues</button><button class="button primary" data-action="confirm-ending" data-ending="${option.id}" ${disabledAttributes(option)}>Clore le dossier</button></footer>`;
+  return modalFrame(content, { size: 'small', closable: false });
+}
+
 function renderMissionResultModal() {
   const result = transientMissionResult;
   const titles = { exceptional: 'Récupération exceptionnelle', success: 'Sortie réussie', partial: 'Retour difficile', failure: 'Sortie compromise' };
   const tone = result.tier === 'failure' ? 'danger' : result.tier === 'partial' ? 'warning' : 'success';
-  const content = `<header class="modal-header has-art result-${tone}">${gameArt(artFor('missions', result.mission.id), 'modal-header-art', { width: 1200, height: 800 })}<span class="result-icon">${result.tier === 'failure' ? '!' : result.tier === 'partial' ? '≈' : '✓'}</span><p class="eyebrow">COMPTE RENDU EXTÉRIEUR</p><h2 id="modal-title">${escapeHtml(titles[result.tier])}</h2><p>${escapeHtml(result.mission.title)} · approche ${escapeHtml(result.approach.title.toLowerCase())}</p></header><div class="result-score"><span><small>SCORE D’ISSUE</small><b>${Math.round(result.score)}</b></span><i><b style="width:${clamp(result.score)}%"></b></i></div><div class="result-rewards"><h3>Ressources récupérées</h3>${Object.keys(result.rewards).length ? Object.entries(result.rewards).map(([key, value]) => `<span><b>${ICONS[key] || INVENTORY_DEFS[key]?.icon || '•'}</b><strong>+${formatNumber(value)}</strong><small>${escapeHtml(humanizeStat(key))}</small></span>`).join('') : '<p>Aucune ressource exploitable n’a été ramenée.</p>'}</div><p class="result-consequence">Suspicion : +${Math.round(result.suspicionGain)}. Le temps et l’état du sujet ont continué d’évoluer pendant la sortie.</p><footer class="modal-footer"><button class="button primary" data-action="close-mission-result">Fermer le rapport</button></footer>`;
+  const content = `<header class="modal-header has-art result-${tone}">${gameArt(artFor('missions', result.mission.id), 'modal-header-art', { width: 1200, height: 800 })}${tabArt('city', 'result-icon')}<p class="eyebrow">COMPTE RENDU EXTÉRIEUR</p><h2 id="modal-title">${escapeHtml(titles[result.tier])}</h2><p>${escapeHtml(result.mission.title)} · approche ${escapeHtml(result.approach.title.toLowerCase())}</p></header><div class="result-score"><span><small>SCORE D’ISSUE</small><b>${Math.round(result.score)}</b></span><i><b style="width:${clamp(result.score)}%"></b></i></div><div class="result-rewards"><h3>Ressources récupérées</h3>${Object.keys(result.rewards).length ? Object.entries(result.rewards).map(([key, value]) => `<span><b>${RESOURCE_CODES[key] || '—'}</b><strong>+${formatNumber(value)}</strong><small>${escapeHtml(humanizeStat(key))}</small></span>`).join('') : '<p>Aucune ressource exploitable n’a été ramenée.</p>'}</div><p class="result-consequence">Suspicion : +${Math.round(result.suspicionGain)}. Le temps et l’état du sujet ont continué d’évoluer pendant la sortie.</p><footer class="modal-footer"><button class="button primary" data-action="close-mission-result">Fermer le rapport</button></footer>`;
   return modalFrame(content, { size: 'medium', closable: false });
 }
 
 function renderEventModal() {
   const event = state.pendingEvent;
-  const content = `<header class="modal-header event-header has-art">${gameArt(artFor('events', event.id), 'modal-header-art', { width: 1200, height: 675 })}<span class="event-icon">${escapeHtml(event.icon)}</span><p class="eyebrow">ÉVÉNEMENT // JOUR ${state.day}</p><h2 id="modal-title">${escapeHtml(event.title)}</h2><p>${escapeHtml(event.body)}</p></header><div class="event-choices">${event.choices.map((choice) => { const availability = eventChoiceAvailability(state, event, choice); return `<button data-action="event-choice" data-choice="${escapeHtml(choice.id)}" ${disabledAttributes(availability)}><span>↝</span><div><strong>${escapeHtml(choice.label)}</strong><p>${escapeHtml(choice.text)}</p><footer>${resourceCost(choice.costs)}${choice.effects ? `<small>${escapeHtml(summarizeEffects(choice.effects))}</small>` : ''}</footer>${availability.available ? '' : `<em>${escapeHtml(availability.reason)}</em>`}</div></button>`; }).join('')}</div>`;
+  const content = `<header class="modal-header event-header has-art">${gameArt(artFor('events', event.id), 'modal-header-art', { width: 1200, height: 675 })}${tabArt('records', 'event-icon')}<p class="eyebrow">ÉVÉNEMENT // JOUR ${state.day}</p><h2 id="modal-title">${escapeHtml(event.title)}</h2><p>${escapeHtml(event.body)}</p></header><div class="event-choices">${event.choices.map((choice, index) => { const availability = eventChoiceAvailability(state, event, choice); return `<button data-action="event-choice" data-choice="${escapeHtml(choice.id)}" ${disabledAttributes(availability)}><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(choice.label)}</strong><p>${escapeHtml(choice.text)}</p><footer>${resourceCost(choice.costs)}${choice.effects ? `<small>${escapeHtml(summarizeEffects(choice.effects))}</small>` : ''}</footer>${availability.available ? '' : `<em>${escapeHtml(availability.reason)}</em>`}</div></button>`; }).join('')}</div>`;
   return modalFrame(content, { size: 'medium', closable: false });
 }
 
 function renderTutorialModal() {
   const index = clamp(state.ui.tutorialIndex || 0, 0, TUTORIAL_STEPS.length - 1);
   const step = TUTORIAL_STEPS[index];
-  const content = `<header class="modal-header tutorial-header"><span class="tutorial-count">${index + 1}/${TUTORIAL_STEPS.length}</span><p class="eyebrow">PRISE EN MAIN</p><h2 id="modal-title">${escapeHtml(step.title)}</h2><p>${escapeHtml(step.text)}</p></header><div class="tutorial-visual tutorial-${step.id}"><span>${step.id === 'hud' ? '◷' : step.id === 'relationship' ? '∞' : step.id === 'outside' ? '▦' : '14'}</span><i></i><b></b></div><footer class="modal-footer split"><button class="text-button" data-action="close-tutorial">Ignorer</button><button class="button primary" data-action="next-tutorial">${index >= TUTORIAL_STEPS.length - 1 ? 'Commencer' : 'Suivant'} ↝</button></footer>`;
+  const content = `<header class="modal-header tutorial-header"><span class="tutorial-count">${index + 1}/${TUTORIAL_STEPS.length}</span><p class="eyebrow">PRISE EN MAIN</p><h2 id="modal-title">${escapeHtml(step.title)}</h2><p>${escapeHtml(step.text)}</p></header><div class="tutorial-visual tutorial-${step.id}">${gameArt(ART.tutorial[step.id], 'tutorial-art', { width: 1200, height: 400 })}</div><footer class="modal-footer split"><button class="text-button" data-action="close-tutorial">Ignorer</button><button class="button primary" data-action="next-tutorial">${index >= TUTORIAL_STEPS.length - 1 ? 'Commencer' : 'Suivant'}</button></footer>`;
   return modalFrame(content, { size: 'small', closable: false });
 }
 
 function closeModal() {
+  if (activeModal === 'ending-confirm') pendingEndingId = null;
   activeModal = null;
   renderModalLayer();
 }
@@ -938,8 +979,14 @@ async function handleAction(element, event) {
       break;
     }
     case 'commit-assembly': {
+      activeModal = 'assembly-confirm';
+      renderModalLayer();
+      break;
+    }
+    case 'confirm-commit-assembly': {
       const result = commitAssembly(state);
       if (!result.ok) return toast(result.reason, 'danger');
+      activeModal = null;
       persist();
       render();
       audio.heartbeat();
@@ -1043,6 +1090,14 @@ async function handleAction(element, event) {
         audio.success();
       }
       break;
+    case 'save-go-title':
+      persist();
+      state = null;
+      route = 'title';
+      activeModal = null;
+      render();
+      toast('Dossier sauvegardé. Retour au titre.', 'success');
+      break;
     case 'export-save':
       if (!state) return;
       exportSave();
@@ -1082,8 +1137,16 @@ async function handleAction(element, event) {
       renderModalLayer();
       break;
     case 'choose-ending': {
-      const result = chooseCampaignEnding(state, element.dataset.ending);
+      pendingEndingId = element.dataset.ending;
+      activeModal = 'ending-confirm';
+      renderModalLayer();
+      break;
+    }
+    case 'confirm-ending': {
+      const result = chooseCampaignEnding(state, element.dataset.ending || pendingEndingId);
       if (!result.ok) return toast(result.reason, 'danger');
+      pendingEndingId = null;
+      activeModal = null;
       persist();
       render();
       audio.heartbeat();

@@ -14,6 +14,7 @@ import {
 } from './data.js';
 
 export const SAVE_KEY = 'lazarus-assembly-save-v1';
+export const SAVE_BACKUP_KEY = 'lazarus-assembly-save-backup-v1';
 export const SETTINGS_KEY = 'lazarus-assembly-settings-v1';
 
 const STATE_KEYS = new Set(['credits', 'research', 'suspicion', 'power', 'ethics']);
@@ -88,7 +89,29 @@ function donorCode(slotId, index, seed) {
   return `${a}${b}-${digits}`;
 }
 
-export function generatePartMarket(seed = Date.now()) {
+function fitMarketToBudget(market, budget) {
+  const numericBudget = Number(budget);
+  if (!Number.isFinite(numericBudget)) return market;
+
+  const maximumCost = Math.max(0, Math.floor(numericBudget));
+  const cheapestParts = SLOT_DEFS.map((slot) => (market[slot.id] || []).reduce((cheapest, part) => (
+    !cheapest || part.price < cheapest.price ? part : cheapest
+  ), null));
+  if (cheapestParts.some((part) => !part)) return market;
+
+  const minimumCost = cheapestParts.reduce((total, part) => total + part.price, 0);
+  if (minimumCost <= maximumCost) return market;
+
+  // Apply the same deterministic rebate ratio to the cheapest module of every slot.
+  // Rounding down keeps shop prices readable and guarantees that a full body fits the budget.
+  const rebateRatio = maximumCost / minimumCost;
+  for (const part of cheapestParts) {
+    part.price = Math.max(0, Math.floor((part.price * rebateRatio) / 5) * 5);
+  }
+  return market;
+}
+
+export function generatePartMarket(seed = Date.now(), budget = Infinity) {
   const rootSeed = hashString(seed);
   const market = {};
 
@@ -117,7 +140,7 @@ export function generatePartMarket(seed = Date.now()) {
     });
   });
 
-  return market;
+  return fitMarketToBudget(market, budget);
 }
 
 function defaultSettings() {
@@ -184,13 +207,14 @@ export function createGameState(options = {}) {
     day: 0,
     hour: 20,
     credits: difficulty.startingCredits,
+    marketRefreshCount: 0,
     research: 0,
     suspicion: 6,
     power: 94,
     ethics: 0,
     inventory: startingInventory,
     upgrades,
-    market: generatePartMarket(seed),
+    market: generatePartMarket(seed, difficulty.startingCredits),
     selectedParts,
     assemblyCommitted: false,
     surgery: {
@@ -1132,9 +1156,12 @@ export function refreshMarket(state) {
   const cost = 45;
   if (state.phase !== 'assembly') return { ok: false, reason: 'Le catalogue est fermé.' };
   if (state.credits < cost) return { ok: false, reason: `${cost - state.credits} crédits manquants.` };
-  state.credits -= cost;
-  state.market = generatePartMarket(`${state.seed}:refresh:${state.rngCounter}:${Date.now()}`);
-  state.rngCounter += 1;
+  const refreshCount = finiteInteger(state.marketRefreshCount, 0, 0, 1000000000) + 1;
+  const remainingCredits = state.credits - cost;
+  state.credits = remainingCredits;
+  state.marketRefreshCount = refreshCount;
+  state.market = generatePartMarket(`${state.seed}:refresh:${refreshCount}`, remainingCredits);
+  state.rngCounter = finiteInteger(state.rngCounter, 0, 0, 1000000000) + 1;
   state.selectedParts = Object.fromEntries(SLOT_DEFS.map((slot) => [slot.id, null]));
   addLog(state, 'Nouveau catalogue biologique reçu. Sélection réinitialisée.', 'system');
   return { ok: true, cost };
@@ -1478,6 +1505,12 @@ export function sanitizeState(input) {
   state.createdAt = safeIsoDate(input.createdAt, now);
   state.updatedAt = now;
   state.rngCounter = finiteInteger(input.rngCounter, 0, 0, 1000000000);
+  state.marketRefreshCount = finiteInteger(
+    input.marketRefreshCount,
+    input.phase === 'assembly' ? state.rngCounter : 0,
+    0,
+    1000000000
+  );
   state.settings = settings;
   state.difficulty = difficulty;
   state.day = finiteInteger(input.day, 0, 0, 10000);
@@ -1601,7 +1634,16 @@ export function saveState(state, storage) {
   try {
     const target = resolveStorage(storage);
     if (!target?.setItem) return false;
-    target.setItem(SAVE_KEY, serializeState(state));
+    const serialized = serializeState(state);
+    if (target.getItem) {
+      try {
+        const previous = target.getItem(SAVE_KEY);
+        if (previous) target.setItem(SAVE_BACKUP_KEY, previous);
+      } catch {
+        // A backup is best effort; the current save must still be attempted.
+      }
+    }
+    target.setItem(SAVE_KEY, serialized);
     return true;
   } catch {
     return false;
@@ -1609,34 +1651,40 @@ export function saveState(state, storage) {
 }
 
 export function loadState(storage) {
-  try {
-    const target = resolveStorage(storage);
-    if (!target?.getItem) return null;
-    const raw = target.getItem(SAVE_KEY);
-    if (!raw) return null;
-    return deserializeState(raw);
-  } catch {
-    return null;
+  const target = resolveStorage(storage);
+  if (!target?.getItem) return null;
+  for (const key of [SAVE_KEY, SAVE_BACKUP_KEY]) {
+    try {
+      const raw = target.getItem(key);
+      if (raw) return deserializeState(raw);
+    } catch {
+      // Try the recovery copy when the primary payload is unavailable or corrupt.
+    }
   }
+  return null;
 }
 
 export function hasSave(storage) {
   try {
-    return Boolean(resolveStorage(storage)?.getItem?.(SAVE_KEY));
+    const target = resolveStorage(storage);
+    return Boolean(target?.getItem?.(SAVE_KEY) || target?.getItem?.(SAVE_BACKUP_KEY));
   } catch {
     return false;
   }
 }
 
 export function deleteSave(storage) {
-  try {
-    const target = resolveStorage(storage);
-    if (!target?.removeItem) return false;
-    target.removeItem(SAVE_KEY);
-    return true;
-  } catch {
-    return false;
+  const target = resolveStorage(storage);
+  if (!target?.removeItem) return false;
+  let removed = true;
+  for (const key of [SAVE_KEY, SAVE_BACKUP_KEY]) {
+    try {
+      target.removeItem(key);
+    } catch {
+      removed = false;
+    }
   }
+  return removed;
 }
 
 export function saveSettings(settings, storage) {

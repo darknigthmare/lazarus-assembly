@@ -1,4 +1,4 @@
-# Provenance des illustrations — LAZARUS // ASSEMBLY 1.2.0
+# Provenance des illustrations — LAZARUS // ASSEMBLY 1.3.0
 
 Date de production : **27 août 2026**
 
@@ -101,12 +101,40 @@ Dérivés publiés :
 - assets/art/v1/icons/apple-touch-icon.png
 - assets/art/v1/social/og-cover.jpg recadré depuis le master de titre.
 
+## Lot modulaire OpenAI v2
+
+Mode de production : **générateur d’images OpenAI intégré à Codex** (`imagegen`), une génération séparée par ressource. Les sorties acceptées ont été inspectées visuellement, cadrées puis encodées en JPEG pour leur emplacement réel. Deux essais transparents présentant un damier intégré ont été rejetés et ne font pas partie de la livraison.
+
+Base de prompt commune :
+
+> Asset bitmap original pour LAZARUS // ASSEMBLY, jeu narratif biopunk clinique et non gore. Sous-sol industriel crédible, palette charbon, sauge désaturée, ambre rare et rouge sourd, grain photo discret, lumière cinématographique contenue. Sujet adulte androgyne chauve, peau gris-olive composite, coutures biologiques fermées et vêtement médical anthracite lorsqu’il apparaît. Aucun texte, lettre, chiffre, logo, HUD, watermark, collage, sang, organe exposé, zombie caricatural, franchise reconnaissable, key art officiel ni ressemblance imposée.
+
+Prompts de scène adaptés depuis cette base :
+
+| Fichier | Dimensions | Instruction spécifique |
+|---|---:|---|
+| `core/assembly-stage.jpg` | 1600×900 | Sujet complet allongé sur la table NEX, vue frontale légèrement haute, anatomie entière lisible et zones du corps séparables par hitboxes. |
+| `core/surgery-stage.jpg` | 1600×900 | Sujet complet sur table opératoire clandestine, capteurs et machines au périmètre, composition sûre et non procédurale. |
+| `core/habitat-standing.jpg` | 1600×900 | Sujet éveillé debout dans l’habitat principal, centre lisible et environnement habité. |
+| `core/habitat-resting.jpg` | 1600×900 | Même sujet au repos sur la couchette, posture cohérente avec fatigue ou mobilité faible. |
+| `subject/portrait.jpg` | 512×512 | Portrait neutre du sujet canon, cadrage épaules, fond clinique sombre, lisible en cercle de 36 px. |
+| `branding/nex-mark.jpg` | 512×512 | Marque abstraite sans lettre : couture fermée et impulsion pâle, grande zone sûre circulaire. |
+| `tutorial/time.jpg` | 1200×400 | Horloge de laboratoire et jauges physiques, espace calme pour le texte d’accompagnement hors image. |
+| `tutorial/relationship.jpg` | 1200×400 | Interaction prudente à hauteur des yeux entre sujet et opérateur. |
+| `tutorial/outside.jpg` | 1200×400 | Porte du sous-sol ouverte sur la ville nocturne et sensation d’observation. |
+| `tutorial/day14.jpg` | 1200×400 | Aube filtrant dans le laboratoire et dossier final posé sur une table. |
+| `textures/nex-grain.jpg` | 512×512 | Texture sombre homogène de grain 35 mm, raccordable, sans forme ni symbole. |
+| `icons/tabs/*.jpg` | 256×256 | Six objets distincts : habitat, soin, apprentissage, sortie, atelier et dossier ; aucun pictogramme typographique. |
+| `icons/difficulty/*.jpg` | 256×256 | Trois ambiances graduelles : sécurité narrative, équilibre clinique et survie sévère. |
+
+Chemins livrés : [assets/art/v2/core](assets/art/v2/core), [assets/art/v2/subject](assets/art/v2/subject), [assets/art/v2/branding](assets/art/v2/branding), [assets/art/v2/tutorial](assets/art/v2/tutorial), [assets/art/v2/textures](assets/art/v2/textures) et [assets/art/v2/icons](assets/art/v2/icons). Les 20 fichiers sont originaux et n’emploient aucun asset officiel ou protégé.
+
 ## Intégrité de livraison
 
 La suite tests/art.test.mjs vérifie automatiquement :
 
 - la couverture exacte des 12 missions, 12 événements et 8 fins canoniques ;
-- la présence et l’unicité des 44 fichiers web ;
+- la présence et l’unicité des 64 fichiers web ;
 - les dimensions contractuelles ;
-- un budget cumulé inférieur à 6 Mio ;
+- un budget cumulé inférieur à 8 Mio ;
 - le preload du titre, les métadonnées sociales et l’icône maskable.

@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.3.0 — Interface OpenAI modulaire et barrière commerciale
+
+### Direction artistique
+
+- remplacement des silhouettes d’assemblage, de chirurgie et d’habitat dessinées en code par quatre scènes OpenAI bitmap dédiées ;
+- ajout d’un portrait sujet, d’une marque NEX, de quatre tutoriels illustrés, de six icônes d’onglets, de trois cartes de difficulté et d’une texture de grain originale ;
+- retrait des capsules, grilles, câbles, anneaux et autres ornements CSS/SVG utilisés comme faux assets ;
+- zones corporelles interactives superposées à l’image d’assemblage, utilisables à la souris, au clavier et au tactile ;
+- scènes de laboratoire adaptées à l’état debout, au repos et aux alertes critiques, avec viewport compact hors habitat.
+
+### Jeu et expérience
+
+- garantie mathématique que les neuf modules les moins chers restent achetables au lancement et après chaque renouvellement ;
+- génération de marché reproductible par graine et compteur persistant, sans dépendance à l’horloge système ;
+- sauvegarde locale doublée d’une copie précédente récupérable après corruption du dossier principal ;
+- confirmations explicites avant l’assemblage et le choix final ;
+- journal enrichi par les bilans, sorties, décisions et jalons ;
+- aide accessible pendant la campagne, sauvegarde-retour au titre et meilleure lisibilité des petits textes et cibles tactiles.
+
+### Publication
+
+- passage à 64 ressources visuelles sous un plafond vérifié de 8 Mio et nouveau cache hors-ligne `1.3.0` ;
+- politique de confidentialité, assistance, crédits, checklist commerciale, healthcheck, robots, sitemap et contact sécurité ;
+- workflow GitHub Actions Node 20, verrouillage Node 20–24/npm 11.12.1 et cache immuable séparé pour `assets/art/v2`.
+
 ## 1.2.0 — Édition visuelle OpenAI
 
 ### Direction artistique

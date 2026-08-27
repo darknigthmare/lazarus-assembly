@@ -1,23 +1,39 @@
 const CACHE_PREFIX = 'lazarus-assembly-';
-const CACHE_VERSION = '1.2.0';
+const CACHE_VERSION = '1.3.0';
 const APP_CACHE = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const scopeUrl = new URL(self.registration.scope);
 const appUrl = (relativePath) => new URL(relativePath, scopeUrl).href;
-const ART_ASSET_PREFIX = new URL('./assets/art/v1/', scopeUrl).pathname;
+const ART_ASSET_PREFIX = new URL('./assets/art/', scopeUrl).pathname;
 
 const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './assets/icon.svg',
   './assets/art/v1/core/title-subject.jpg',
   './assets/art/v1/core/setup-capsule.jpg',
-  './assets/art/v1/core/assembly-stage.jpg',
-  './assets/art/v1/core/surgery-stage.jpg',
-  './assets/art/v1/core/lab-habitat.jpg',
   './assets/art/v1/icons/icon-192.png',
   './assets/art/v1/icons/icon-512.png',
   './assets/art/v1/icons/icon-maskable-512.png',
+  './assets/art/v2/core/assembly-stage.jpg',
+  './assets/art/v2/core/surgery-stage.jpg',
+  './assets/art/v2/core/habitat-standing.jpg',
+  './assets/art/v2/core/habitat-resting.jpg',
+  './assets/art/v2/subject/portrait.jpg',
+  './assets/art/v2/branding/nex-mark.jpg',
+  './assets/art/v2/tutorial/time.jpg',
+  './assets/art/v2/tutorial/relationship.jpg',
+  './assets/art/v2/tutorial/outside.jpg',
+  './assets/art/v2/tutorial/day14.jpg',
+  './assets/art/v2/textures/nex-grain.jpg',
+  './assets/art/v2/icons/tabs/habitat.jpg',
+  './assets/art/v2/icons/tabs/clinic.jpg',
+  './assets/art/v2/icons/tabs/training.jpg',
+  './assets/art/v2/icons/tabs/city.jpg',
+  './assets/art/v2/icons/tabs/workshop.jpg',
+  './assets/art/v2/icons/tabs/records.jpg',
+  './assets/art/v2/icons/difficulty/story.jpg',
+  './assets/art/v2/icons/difficulty/standard.jpg',
+  './assets/art/v2/icons/difficulty/survival.jpg',
   './src/styles.css',
   './src/art.js',
   './src/data.js',
