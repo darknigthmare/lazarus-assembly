@@ -108,18 +108,18 @@ Le jeu est une simulation narrative de soin, de clandestinité et de responsabil
 
 ## Validation publique
 
-Le commit fonctionnel `95c4d36` a été poussé sur `main` vers [github.com/darknigthmare/lazarus-assembly](https://github.com/darknigthmare/lazarus-assembly). Le déploiement Vercel `dpl_63FyiKmhjBHeS8DPrA3XxG6GiKQB` a terminé en état **READY** et l’alias canonique a été mis à jour vers [https://lazarus-assembly.vercel.app](https://lazarus-assembly.vercel.app).
+Le commit fonctionnel `682a864` a été poussé sur `main` vers [github.com/darknigthmare/lazarus-assembly](https://github.com/darknigthmare/lazarus-assembly). Le déploiement Vercel `dpl_ArEPheRKhaTyrxbs8tXTzNNagy7v` a terminé en état **READY** et l’alias canonique a été mis à jour vers [https://lazarus-assembly.vercel.app](https://lazarus-assembly.vercel.app).
 
-Preuves de production du 27 août 2026 :
+Preuves de production du 30 août 2026 :
 
-- build Vercel : `npm run qa` réussi sur la version 1.3.0 ;
-- document principal, `health.json`, service worker et scène v2 : HTTP 200 ;
-- `health.json` annonce `status: ok` et `version: 1.3.0` ;
-- asset v2 servi en `image/jpeg` avec `Cache-Control: public, max-age=31536000, immutable` ;
-- `/.env.local` et asset v2 inconnu : HTTP 404 ;
+- build Vercel : `npm run qa` réussi sur la version 1.4.0 ;
+- document principal, `health.json` et scène v3 : HTTP 200 ;
+- `health.json` annonce `status: ok` et `version: 1.4.0` ;
+- asset v3 servi en `image/jpeg` avec `Cache-Control: public, max-age=31536000, immutable` ;
+- `/.env.local` et asset v3 inconnu : HTTP 404 ;
 - CSP, HSTS, anti-framing, `nosniff`, COOP, CORP, politique de permissions et referrer policy présents ;
-- parcours Chrome public sur les mêmes 14 états bureau/mobile : aucune image cassée, requête échouée, erreur d’exécution ou débordement horizontal ;
-- capture publique du titre inspectée : composition, version 1.3.0 et système d’images modulaires conformes au build local.
+- parcours Chrome local sur 13 états bureau/mobile : aucune image cassée, requête échouée, erreur d’exécution ou débordement horizontal ;
+- contrôle public HTTP complet et comparaison des ETag/taille de l’asset v3 avec le build déployé ; la capture headless publique n’a pas pu être écrite par Chrome/Edge sous les ACL Windows de cette session.
 
 ## Risques résiduels hors automatisation
 
