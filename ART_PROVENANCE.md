@@ -1,4 +1,4 @@
-# Provenance des illustrations — LAZARUS // ASSEMBLY 1.3.0
+# Provenance des illustrations — LAZARUS // ASSEMBLY 1.4.0
 
 Date de production : **27 août 2026**
 
@@ -127,7 +127,15 @@ Prompts de scène adaptés depuis cette base :
 | `icons/tabs/*.jpg` | 256×256 | Six objets distincts : habitat, soin, apprentissage, sortie, atelier et dossier ; aucun pictogramme typographique. |
 | `icons/difficulty/*.jpg` | 256×256 | Trois ambiances graduelles : sécurité narrative, équilibre clinique et survie sévère. |
 
-Chemins livrés : [assets/art/v2/core](assets/art/v2/core), [assets/art/v2/subject](assets/art/v2/subject), [assets/art/v2/branding](assets/art/v2/branding), [assets/art/v2/tutorial](assets/art/v2/tutorial), [assets/art/v2/textures](assets/art/v2/textures) et [assets/art/v2/icons](assets/art/v2/icons). Les 20 fichiers sont originaux et n’emploient aucun asset officiel ou protégé.
+Chemins actifs : [assets/art/v3/core](assets/art/v3/core), [assets/art/v3/subject](assets/art/v3/subject), [assets/art/v3/branding](assets/art/v3/branding), [assets/art/v3/tutorial](assets/art/v3/tutorial), [assets/art/v3/textures](assets/art/v3/textures) et [assets/art/v3/icons](assets/art/v3/icons). Les 20 fichiers sont originaux et n’emploient aucun asset officiel ou protégé. La vague v2 reste disponible pour compatibilité ; le runtime et le cache 1.4 utilisent exclusivement les chemins v3.
+
+## Passe de fidélité v3
+
+La passe v3 a régénéré séparément les quatre scènes de gameplay, le portrait, la marque NEX, les quatre tutoriels, la texture, les six icônes d’onglet et les trois cartes de difficulté. Les prompts ont renforcé le contrat suivant :
+
+> Jeu de gestion de survie scientifique sérieux et publiable ; sujet adulte androgyne entièrement vêtu d’une combinaison médicale opaque, reconstruction clinique non sexuelle et non gore ; laboratoire souterrain rétrofuturiste crédible ; palette charbon, olive oxydé, os, cyan froid et ambre rare ; aucune typographie, aucun HUD, aucun logo tiers, aucun watermark et aucune franchise reconnaissable.
+
+Chaque sortie PNG native issue d’OpenAI ImageGen intégré a été inspectée puis normalisée en JPEG aux dimensions contractuelles, sans nouvelle dépendance ni asset tiers.
 
 ## Intégrité de livraison
 

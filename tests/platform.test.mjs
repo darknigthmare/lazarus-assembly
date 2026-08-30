@@ -11,7 +11,7 @@ import {
 } from '../tools/dev-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const APP_CACHE = 'lazarus-assembly-1.3.0';
+const APP_CACHE = 'lazarus-assembly-1.4.0';
 
 async function startServer(t) {
   const server = createDevServer({ root: ROOT });
@@ -110,7 +110,7 @@ test('le serveur local reste sur la boucle locale et résout uniquement les fich
   assert.equal(publicFileForRequest('/sitemap.xml'), 'public/sitemap.xml');
   assert.equal(publicFileForRequest('/.well-known/security.txt'), 'public/.well-known/security.txt');
   assert.equal(publicFileForRequest('/assets/art/v1/missions/pharmacy.jpg'), 'assets/art/v1/missions/pharmacy.jpg');
-  assert.equal(publicFileForRequest('/assets/art/v2/core/assembly-stage.jpg'), 'assets/art/v2/core/assembly-stage.jpg');
+  assert.equal(publicFileForRequest('/assets/art/v3/core/assembly-stage.jpg'), 'assets/art/v3/core/assembly-stage.jpg');
   assert.equal(publicFileForRequest('/assets/art/v1/missions/inconnu.jpg'), null);
   assert.equal(publicFileForRequest('/.env.local'), null);
   assert.equal(publicFileForRequest('/.git/config'), null);
@@ -184,7 +184,7 @@ test('le service worker accepte et conserve les illustrations versionnées', asy
   const harness = await serviceWorkerHarness();
   const cache = new MemoryCache();
   harness.stores.set(APP_CACHE, cache);
-  const request = { method: 'GET', url: 'https://example.test/assets/art/v2/tutorial/time.jpg', mode: 'cors' };
+  const request = { method: 'GET', url: 'https://example.test/assets/art/v3/tutorial/time.jpg', mode: 'cors' };
   harness.setFetch(async () => new Response('illustration', { status: 200 }));
 
   const online = dispatchFetch(harness.listeners.fetch, request);

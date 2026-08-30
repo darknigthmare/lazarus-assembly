@@ -4,7 +4,7 @@
 
 Le projet ne se limite pas à un écran de démonstration : il comprend une campagne complète, une économie, un mini-jeu de réanimation, des besoins continus, une personnalité émergente, des missions, des événements, des améliorations, des sauvegardes et plusieurs conclusions.
 
-La version 1.3.0 livre une interface entièrement fondée sur des images originales OpenAI pour les sujets, scènes, repères de navigation, tutoriels et niveaux de difficulté. Les anciens dessins décoratifs CSS/SVG ont été retirés ; seuls les graphiques représentant des données calculées restent dynamiques.
+La version 1.4.0 livre une seconde passe de direction artistique OpenAI pour les sujets, scènes, repères de navigation, tutoriels et niveaux de difficulté. Les anciens dessins décoratifs CSS/SVG restent retirés ; seuls les graphiques représentant des données calculées demeurent dynamiques.
 
 > Toute la science NEX du jeu est volontairement abstraite, impossible et fictive. Le jeu ne fournit aucune procédure médicale réelle.
 
@@ -96,7 +96,8 @@ Le jeu est également compatible avec tout hébergement de fichiers statiques se
 lazarus-assembly/
 ├── assets/
 │   ├── art/v1/         # 44 images web optimisées et versionnées
-│   ├── art/v2/         # 20 images OpenAI modulaires et scènes de gameplay
+│   ├── art/v2/         # vague OpenAI 1.3 conservée pour compatibilité
+│   ├── art/v3/         # 20 images OpenAI modulaires actives de la version 1.4
 │   └── icon.svg
 ├── src/
 │   ├── app.js          # interface, navigation et événements

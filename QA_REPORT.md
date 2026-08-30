@@ -1,10 +1,10 @@
-# Rapport de validation — LAZARUS // ASSEMBLY 1.3.0
+# Rapport de validation — LAZARUS // ASSEMBLY 1.4.0
 
-Date de validation locale : **27 août 2026**
+Date de validation locale : **30 août 2026**
 
 ## Résultat général
 
-La version 1.3.0 remplace les anciens décors et pictogrammes procéduraux visibles par un système modulaire d’images originales générées avec OpenAI. La livraison réunit **64 ressources enregistrées** : 44 illustrations narratives v1 et 20 scènes, portraits, tutoriels, textures et repères d’interface v2.
+La version 1.4.0 remplace les anciens décors et pictogrammes procéduraux visibles par un système modulaire d’images originales générées avec OpenAI. La livraison active réunit **64 ressources enregistrées** : 44 illustrations narratives v1 et 20 scènes, portraits, tutoriels, textures et repères d’interface v3.
 
 Le CSS conserve uniquement ses responsabilités de mise en page, d’état, de lisibilité, de responsive et de surimpression. Les seuls SVG encore générés sont des graphiques de données calculées — radar d’aptitudes, compatibilité et impulsion — et non des illustrations de remplacement.
 
@@ -80,9 +80,9 @@ La suite vérifie notamment :
 
 Un parcours Chrome automatisé a été exécuté sur un profil neuf :
 
-- **ordinateur 1440 × 900** : titre, configuration, assemblage, chirurgie, éveil, habitat, clinique, éducation, extérieur, atelier, dossier et paramètres ;
-- **mobile 390 × 844** : titre avec sauvegarde et configuration ;
-- **14 captures sur 14** produites ;
+- **ordinateur 1440 × 900** : titre, configuration, assemblage, confirmation irréversible, chirurgie, éveil, habitat, ville, atelier, dossier et paramètres ;
+- **mobile 390 × 844** : titre et configuration ;
+- **13 captures sur 13** produites ;
 - toutes les images visibles chargées et décodées ;
 - aucune image cassée, requête échouée ou erreur d’exécution ;
 - aucun débordement horizontal ;
@@ -95,14 +95,14 @@ L’inspection visuelle a confirmé les cadrages, les marges, la hiérarchie, le
 - JPEG optimisés, chargement différé hors priorité et décodage asynchrone ;
 - images décoratives ignorées par les lecteurs d’écran et fallback sûr en cas d’échec ;
 - cache immuable réservé aux chemins artistiques versionnés ;
-- scène essentielle, marque, repères et tutoriels v2 précachés ;
+- scène essentielle, marque, repères et tutoriels v3 précachés ;
 - interface complète sans dépendance client tierce ;
 - annonces de vue, focus restauré, onglets sémantiques, raccourcis et contrôles tactiles ;
 - mode contraste élevé et mouvement réduit appliqués aussi aux nouvelles images.
 
 ## Provenance et périmètre
 
-Les 20 nouvelles ressources ont été produites avec le générateur d’images OpenAI intégré à Codex, inspectées une à une et consignées dans `ART_PROVENANCE.md`. Deux essais transparents avec damier intégré ont été rejetés puis supprimés. Aucun asset officiel, fichier protégé, logo de franchise ou key art tiers n’est livré.
+Les 20 ressources v3 ont été produites avec le générateur d’images OpenAI intégré à Codex, normalisées aux dimensions du registre, inspectées une à une et consignées dans `ART_PROVENANCE.md`. Deux essais transparents avec damier intégré ont été rejetés et ne sont pas utilisés. Aucun asset officiel, fichier protégé, logo de franchise ou key art tiers n’est livré.
 
 Le jeu est une simulation narrative de soin, de clandestinité et de responsabilité. Sa tension finale repose sur la crise du jour 13 et les conclusions du jour 14 ; ajouter artificiellement des ennemis ou un boss de combat contredirait cette boucle plutôt que de la compléter.
 

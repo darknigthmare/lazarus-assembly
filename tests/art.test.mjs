@@ -67,20 +67,20 @@ test('les formats livrés respectent leurs dimensions contractuelles', () => {
     ['assets/art/v1/icons/apple-touch-icon.png', 180, 180],
     ['assets/art/v1/screenshots/desktop-title.png', 1280, 720],
     ['assets/art/v1/screenshots/mobile-title.png', 390, 844]
-    ,['assets/art/v2/core/assembly-stage.jpg', 1600, 900]
-    ,['assets/art/v2/core/surgery-stage.jpg', 1600, 900]
-    ,['assets/art/v2/core/habitat-standing.jpg', 1600, 900]
-    ,['assets/art/v2/core/habitat-resting.jpg', 1600, 900]
-    ,['assets/art/v2/subject/portrait.jpg', 512, 512]
-    ,['assets/art/v2/branding/nex-mark.jpg', 512, 512]
-    ,['assets/art/v2/tutorial/time.jpg', 1200, 400]
-    ,['assets/art/v2/tutorial/relationship.jpg', 1200, 400]
-    ,['assets/art/v2/tutorial/outside.jpg', 1200, 400]
-    ,['assets/art/v2/tutorial/day14.jpg', 1200, 400]
-    ,['assets/art/v2/textures/nex-grain.jpg', 512, 512]
+    ,['assets/art/v3/core/assembly-stage.jpg', 1600, 900]
+    ,['assets/art/v3/core/surgery-stage.jpg', 1600, 900]
+    ,['assets/art/v3/core/habitat-standing.jpg', 1600, 900]
+    ,['assets/art/v3/core/habitat-resting.jpg', 1600, 900]
+    ,['assets/art/v3/subject/portrait.jpg', 512, 512]
+    ,['assets/art/v3/branding/nex-mark.jpg', 512, 512]
+    ,['assets/art/v3/tutorial/time.jpg', 1200, 400]
+    ,['assets/art/v3/tutorial/relationship.jpg', 1200, 400]
+    ,['assets/art/v3/tutorial/outside.jpg', 1200, 400]
+    ,['assets/art/v3/tutorial/day14.jpg', 1200, 400]
+    ,['assets/art/v3/textures/nex-grain.jpg', 512, 512]
   ];
-  for (const id of ['habitat', 'clinic', 'training', 'city', 'workshop', 'records']) contracts.push([`assets/art/v2/icons/tabs/${id}.jpg`, 256, 256]);
-  for (const id of ['story', 'standard', 'survival']) contracts.push([`assets/art/v2/icons/difficulty/${id}.jpg`, 256, 256]);
+  for (const id of ['habitat', 'clinic', 'training', 'city', 'workshop', 'records']) contracts.push([`assets/art/v3/icons/tabs/${id}.jpg`, 256, 256]);
+  for (const id of ['story', 'standard', 'survival']) contracts.push([`assets/art/v3/icons/difficulty/${id}.jpg`, 256, 256]);
   for (const id of ART_IDS.missions) contracts.push([`assets/art/v1/missions/${id}.jpg`, 1200, 800]);
   for (const id of ART_IDS.events) contracts.push([`assets/art/v1/events/${id}.jpg`, 1200, 675]);
   for (const id of ART_IDS.endings) contracts.push([`assets/art/v1/endings/${id}.jpg`, 1600, 900]);
@@ -109,4 +109,6 @@ test('le shell public annonce le visuel de titre, Open Graph et les icônes PWA'
   assert.ok(artHeaders.some(({ key, value }) => key.toLowerCase() === 'cache-control' && /max-age=31536000/.test(value) && /immutable/.test(value)));
   const artV2Headers = vercel.headers.find(({ source }) => source === '/assets/art/v2/(.*)')?.headers || [];
   assert.ok(artV2Headers.some(({ key, value }) => key.toLowerCase() === 'cache-control' && /max-age=31536000/.test(value) && /immutable/.test(value)));
+  const artV3Headers = vercel.headers.find(({ source }) => source === '/assets/art/v3/(.*)')?.headers || [];
+  assert.ok(artV3Headers.some(({ key, value }) => key.toLowerCase() === 'cache-control' && /max-age=31536000/.test(value) && /immutable/.test(value)));
 });

@@ -60,7 +60,7 @@ body::before {
   pointer-events: none;
   z-index: 9999;
   opacity: .055;
-  background: url("../assets/art/v2/textures/nex-grain.jpg") center / 512px 512px repeat;
+  background: url("../assets/art/v3/textures/nex-grain.jpg") center / 512px 512px repeat;
   mix-blend-mode: soft-light;
 }
 

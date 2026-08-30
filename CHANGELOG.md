@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 — Passe de fidélité OpenAI v3
+
+- régénération et inspection de 20 assets modulaires : assemblage, chirurgie, deux états d’habitat, portrait, marque NEX, quatre tutoriels, texture, six onglets et trois difficultés ;
+- cadrages renforcés pour les vraies zones interactives, le viewport compact et les panneaux d’aide ;
+- maintien des chemins v2 pour compatibilité, nouveaux chemins immuables assets/art/v3 et cache hors-ligne 1.4.0 pour garantir la mise à jour chez tous les joueurs ;
+- réexécution de la barrière commerciale 1.3 : solvabilité déterministe, confirmations irréversibles, historique, sauvegarde de secours, accessibilité, CI et documentation.
+
 ## 1.3.0 — Interface OpenAI modulaire et barrière commerciale
 
 ### Direction artistique
