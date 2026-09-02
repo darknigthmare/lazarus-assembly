@@ -53,13 +53,3 @@ export function compatibilityRing(score, label = 'Compatibilité') {
   const dash = circumference * value / 100;
   return `<svg class="compatibility-ring" viewBox="0 0 120 120" role="img" aria-label="${escapeHtml(label)} ${Math.round(value)} pour cent"><circle class="ring-bg" cx="60" cy="60" r="${radius}"/><circle class="ring-value" cx="60" cy="60" r="${radius}" stroke-dasharray="${dash} ${circumference - dash}" transform="rotate(-90 60 60)"/><text class="ring-score" x="60" y="57" text-anchor="middle">${Math.round(value)}%</text><text class="ring-label" x="60" y="75" text-anchor="middle">${escapeHtml(label)}</text></svg>`;
 }
-
-export function tinyPulseGraph(seed = 1) {
-  const points = [];
-  for (let index = 0; index <= 24; index += 1) {
-    const base = 20 + Math.sin((index + seed) * 0.72) * 4;
-    const spike = index % 6 === 3 ? -12 : index % 6 === 4 ? 10 : 0;
-    points.push(`${index * 5},${clamp(base + spike, 2, 38)}`);
-  }
-  return `<svg class="tiny-pulse" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points.join(' ')}"/></svg>`;
-}

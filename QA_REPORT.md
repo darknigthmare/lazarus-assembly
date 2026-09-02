@@ -1,12 +1,12 @@
-# Rapport de validation — LAZARUS // ASSEMBLY 1.4.0
+# Rapport de validation — LAZARUS // ASSEMBLY 1.5.0
 
 Date de validation locale : **30 août 2026**
 
 ## Résultat général
 
-La version 1.4.0 remplace les anciens décors et pictogrammes procéduraux visibles par un système modulaire d’images originales générées avec OpenAI. La livraison active réunit **64 ressources enregistrées** : 44 illustrations narratives v1 et 20 scènes, portraits, tutoriels, textures et repères d’interface v3.
+La version 1.5.0 remplace les derniers décors procéduraux visibles par un système modulaire d’images originales générées avec OpenAI. La livraison active réunit **73 ressources enregistrées** : 44 illustrations narratives v1, 20 scènes, portraits, tutoriels, textures et repères d’interface v3, puis 9 surfaces, caches, effets et signaux v4.
 
-Le CSS conserve uniquement ses responsabilités de mise en page, d’état, de lisibilité, de responsive et de surimpression. Les seuls SVG encore générés sont des graphiques de données calculées — radar d’aptitudes, compatibilité et impulsion — et non des illustrations de remplacement.
+Le CSS conserve uniquement ses responsabilités de mise en page, d’état, de lisibilité, de responsive et de surimpression. Il ne contient plus aucune fonction de dégradé. Les seuls SVG encore générés sont le radar d’aptitudes et l’anneau de compatibilité, tous deux calculés depuis l’état réel.
 
 ## Priorités appliquées
 
@@ -36,6 +36,7 @@ Le CSS conserve uniquement ses responsabilités de mise en page, d’état, de l
 - 12 missions, 12 événements, 36 choix, 8 améliorations et 8 fins ;
 - profils comportementaux, rendements décroissants, jalons et historique de campagne ;
 - quatre tutoriels visuels et iconographie modulaire sur tous les principaux parcours.
+- surfaces v4 partagées entre écrans, cartes, modales et états actifs sans dupliquer les fichiers.
 
 ## Barrière de publication locale
 
@@ -48,10 +49,12 @@ npm run qa
 Résultat :
 
 - syntaxe valide sur **12 fichiers JavaScript** ;
-- **34 tests réussis sur 34** ;
+- **35 tests réussis sur 35** ;
 - build statique recréé dans `dist/` ;
-- **64 ressources visuelles** présentes, uniques et aux dimensions attendues ;
-- budget visuel enregistré : **6 956 118 octets**, sous le plafond de 8 Mio ;
+- **73 ressources visuelles** présentes, uniques et aux dimensions attendues ;
+- budget visuel enregistré : **7 374 411 octets**, sous le plafond de 8 Mio ;
+- lot v4 : **482 366 octets** ;
+- **0** fonction `linear-gradient`, `radial-gradient` ou `conic-gradient` dans `src/styles.css` ;
 - source et build synchronisés par la commande de build.
 
 Audit des dépendances :
@@ -67,59 +70,49 @@ Résultat : **0 vulnérabilité**.
 La suite vérifie notamment :
 
 1. la couverture exacte des 12 missions, 12 événements et 8 conclusions ;
-2. l’existence, l’unicité, les dimensions et le budget des 64 fichiers enregistrés ;
+2. l’existence, l’unicité, les dimensions et le budget des 73 fichiers enregistrés ;
 3. les métadonnées Open Graph, les icônes et les captures du manifeste PWA ;
 4. le marché des neuf modules, sa solvabilité multi-graines, l’assemblage et la chirurgie ;
 5. les actions, rendements décroissants, missions, événements et trois difficultés ;
 6. la crise finale, l’ouverture des huit conclusions et la garantie d’une orientation au jour 14 ;
 7. la sérialisation, la migration, la copie de secours, la récupération après corruption et la reconstruction canonique des imports ;
 8. la liste blanche du serveur local, les types MIME, les 404 et le cache immuable ;
-9. le cache hors-ligne, le repli de navigation et le nettoyage ciblé du service worker.
+9. le cache hors-ligne, le repli de navigation et le nettoyage ciblé du service worker ;
+10. l’absence de dégradé CSS procédural et le cache immuable des chemins v4.
 
 ## Contrôle navigateur local
 
-Un parcours Chrome automatisé a été exécuté sur un profil neuf :
+Un parcours Chrome automatisé a été exécuté sur un profil neuf après chaque correction :
 
-- **ordinateur 1440 × 900** : titre, configuration, assemblage, confirmation irréversible, chirurgie, éveil, habitat, ville, atelier, dossier et paramètres ;
-- **mobile 390 × 844** : titre et configuration ;
-- **13 captures sur 13** produites ;
-- toutes les images visibles chargées et décodées ;
-- aucune image cassée, requête échouée ou erreur d’exécution ;
-- aucun débordement horizontal ;
-- CTA principal desktop visible, contenu mobile défilable et repère Continuer correctement borné.
+- **ordinateur 1440 × 900** : titre, paramètres, configuration, assemblage vide et sélectionné, confirmation irréversible, calibration, éveil, tutoriel, habitat, clinique, ville, atelier, dossier, événement, choix final et écran de fin ;
+- **mobile 390 × 844** : titre, configuration haute et CTA, habitat et événement ;
+- **22 captures sur 22** produites et inspectées ;
+- les neuf chemins v4 rencontrés et décodés au moins une fois ;
+- aucune image ou surface cassée, requête réellement échouée, erreur console ou exception ;
+- aucun débordement horizontal ou élément visible hors cadre ;
+- une annulation réseau normale observée pendant un rechargement et exclue des échecs.
 
-L’inspection visuelle a confirmé les cadrages, les marges, la hiérarchie, les boutons principaux, les images de difficulté, les états du sujet et la cohérence bureau/mobile. Les captures ont été comparées aux états de référence de l’audit avant validation.
+L’inspection visuelle a confirmé les cadrages, les marges, la hiérarchie, les boutons principaux, les images de difficulté, les états du sujet et la cohérence bureau/mobile. Elle a aussi détecté puis fait corriger le portrait surdimensionné du rail d’état et le cache latéral qui recouvrait l’illustration de titre. La capture finale du titre a été comparée à la référence PWA conservée dans le projet.
 
 ## Performance, accessibilité et hors-ligne
 
 - JPEG optimisés, chargement différé hors priorité et décodage asynchrone ;
 - images décoratives ignorées par les lecteurs d’écran et fallback sûr en cas d’échec ;
 - cache immuable réservé aux chemins artistiques versionnés ;
-- scène essentielle, marque, repères et tutoriels v3 précachés ;
+- scène essentielle, marque, repères, tutoriels v3 et neuf assets v4 précachés ;
 - interface complète sans dépendance client tierce ;
 - annonces de vue, focus restauré, onglets sémantiques, raccourcis et contrôles tactiles ;
 - mode contraste élevé et mouvement réduit appliqués aussi aux nouvelles images.
 
 ## Provenance et périmètre
 
-Les 20 ressources v3 ont été produites avec le générateur d’images OpenAI intégré à Codex, normalisées aux dimensions du registre, inspectées une à une et consignées dans `ART_PROVENANCE.md`. Deux essais transparents avec damier intégré ont été rejetés et ne sont pas utilisés. Aucun asset officiel, fichier protégé, logo de franchise ou key art tiers n’est livré.
+Les 20 ressources v3 et les 9 ressources v4 ont été produites avec le générateur d’images OpenAI intégré à Codex, normalisées aux dimensions du registre, inspectées et consignées dans `ART_PROVENANCE.md`. Aucun asset officiel, fichier protégé, logo de franchise ou key art tiers n’est livré.
 
 Le jeu est une simulation narrative de soin, de clandestinité et de responsabilité. Sa tension finale repose sur la crise du jour 13 et les conclusions du jour 14 ; ajouter artificiellement des ennemis ou un boss de combat contredirait cette boucle plutôt que de la compléter.
 
 ## Validation publique
 
-Le commit fonctionnel `682a864` a été poussé sur `main` vers [github.com/darknigthmare/lazarus-assembly](https://github.com/darknigthmare/lazarus-assembly). Le déploiement Vercel `dpl_ArEPheRKhaTyrxbs8tXTzNNagy7v` a terminé en état **READY** et l’alias canonique a été mis à jour vers [https://lazarus-assembly.vercel.app](https://lazarus-assembly.vercel.app).
-
-Preuves de production du 30 août 2026 :
-
-- build Vercel : `npm run qa` réussi sur la version 1.4.0 ;
-- document principal, `health.json` et scène v3 : HTTP 200 ;
-- `health.json` annonce `status: ok` et `version: 1.4.0` ;
-- asset v3 servi en `image/jpeg` avec `Cache-Control: public, max-age=31536000, immutable` ;
-- `/.env.local` et asset v3 inconnu : HTTP 404 ;
-- CSP, HSTS, anti-framing, `nosniff`, COOP, CORP, politique de permissions et referrer policy présents ;
-- parcours Chrome local sur 13 états bureau/mobile : aucune image cassée, requête échouée, erreur d’exécution ou débordement horizontal ;
-- contrôle public HTTP complet et comparaison des ETag/taille de l’asset v3 avec le build déployé ; la capture headless publique n’a pas pu être écrite par Chrome/Edge sous les ACL Windows de cette session.
+La validation publique v1.5.0 sera renseignée après le commit, le push et le déploiement Vercel. Les preuves v1.4.0 antérieures ne sont pas réutilisées comme preuve de cette release.
 
 ## Risques résiduels hors automatisation
 

@@ -1,6 +1,6 @@
-# Provenance des illustrations — LAZARUS // ASSEMBLY 1.4.0
+# Provenance des illustrations — LAZARUS // ASSEMBLY 1.5.0
 
-Date de production : **27 août 2026**
+Dates de production : **27 au 30 août 2026**
 
 Mode de création : **OpenAI ImageGen intégré à Codex**, une génération distincte par master, avec inspection visuelle. Les illustrations sont originales et ont été créées pour ce projet. Aucun asset officiel, fichier tiers protégé, logo de franchise ou key art existant n’a été utilisé.
 
@@ -137,12 +137,37 @@ La passe v3 a régénéré séparément les quatre scènes de gameplay, le portr
 
 Chaque sortie PNG native issue d’OpenAI ImageGen intégré a été inspectée puis normalisée en JPEG aux dimensions contractuelles, sans nouvelle dépendance ni asset tiers.
 
+## Surfaces modulaires OpenAI v4
+
+Mode de production : **OpenAI ImageGen intégré à Codex**, une génération bitmap distincte par ressource. Les neuf sorties retenues ont été inspectées, recadrées au ratio réel de leur emplacement puis encodées en JPEG. Les PNG de travail ont été supprimés après validation et ne sont pas publiés.
+
+Base commune réellement appliquée :
+
+> Asset bitmap original pour LAZARUS // ASSEMBLY, jeu narratif biopunk clinique, sérieux et non gore. Sous-sol industriel crédible, charbon, graphite, sauge désaturée et rares reflets ivoire ou ambre, lumière contenue, matière photographique subtile. Composition modulaire destinée à recevoir une interface lisible. Aucun texte, lettre, chiffre, logo, pictogramme, HUD, UI, watermark, collage, sang, organe, personnage identifiable, franchise reconnaissable, key art officiel ni asset protégé.
+
+Prompts finaux spécifiques :
+
+| Fichier livré | Dimensions | Instruction finale ajoutée à la base |
+|---|---:|---|
+| `surfaces/screen-atmosphere.jpg` | 1600×900 | Laboratoire souterrain vide en plan large, profondeur centrale calme, murs humides et câbles au périmètre, aucune console lisible. |
+| `surfaces/panel-surface.jpg` | 512×512 | Surface de panneau graphite presque uniforme, grain fin, usure retenue, contraste très faible et raccord visuel discret. |
+| `surfaces/panel-active.jpg` | 512×512 | Panneau clinique segmenté vert-gris, plaques rectangulaires sobres, lumière diffuse, état actif sans symbole ni texte. |
+| `overlays/vignette.jpg` | 1600×900 | Cache photographique aux bords très sombres et centre ouvert, aucune scène reconnaissable, conçu pour fusion multiplicative. |
+| `overlays/side-shade.jpg` | 1600×900 | Cache latéral sombre à gauche et progressivement ouvert vers la droite, texture atmosphérique douce, sans forme figurative. |
+| `overlays/bottom-shade.jpg` | 1200×800 | Cache vertical ouvert en haut et dense en bas, brume et grain discrets, destiné aux légendes de mission et aux modales. |
+| `effects/awakening-flare.jpg` | 1200×675 | Impulsion bioélectrique stérile au centre, lumière ivoire-sauge contenue et membrane craquelée abstraite, aucune anatomie. |
+| `ui/calibration-scan.jpg` | 1200×240 | Fenêtre de moniteur très large, balayage analogique sombre, fines lignes de scan et zone centrale neutre pour le marqueur dynamique. |
+| `ui/biosignal.jpg` | 1200×240 | Tracé biosignal sauge pâle sur écran noir-vert, rythme crédible mais entièrement fictif, sans nombre, axe ni libellé. |
+
+Chemins actifs : [assets/art/v4/surfaces](assets/art/v4/surfaces), [assets/art/v4/overlays](assets/art/v4/overlays), [assets/art/v4/effects](assets/art/v4/effects) et [assets/art/v4/ui](assets/art/v4/ui). Ce lot pèse **482 366 octets**. Il remplace les 22 appels de dégradé CSS et le biosignal SVG décoratif ; le radar d’aptitudes et l’anneau de compatibilité restent calculés depuis l’état de jeu.
+
 ## Intégrité de livraison
 
 La suite tests/art.test.mjs vérifie automatiquement :
 
 - la couverture exacte des 12 missions, 12 événements et 8 fins canoniques ;
-- la présence et l’unicité des 64 fichiers web ;
+- la présence et l’unicité des 73 fichiers web ;
 - les dimensions contractuelles ;
 - un budget cumulé inférieur à 8 Mio ;
+- l’absence de tout dégradé CSS procédural ;
 - le preload du titre, les métadonnées sociales et l’icône maskable.

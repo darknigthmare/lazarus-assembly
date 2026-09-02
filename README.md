@@ -4,7 +4,7 @@
 
 Le projet ne se limite pas à un écran de démonstration : il comprend une campagne complète, une économie, un mini-jeu de réanimation, des besoins continus, une personnalité émergente, des missions, des événements, des améliorations, des sauvegardes et plusieurs conclusions.
 
-La version 1.4.0 livre une seconde passe de direction artistique OpenAI pour les sujets, scènes, repères de navigation, tutoriels et niveaux de difficulté. Les anciens dessins décoratifs CSS/SVG restent retirés ; seuls les graphiques représentant des données calculées demeurent dynamiques.
+La version 1.5.0 remplace les derniers décors procéduraux CSS et le faux biosignal SVG par neuf surfaces, caches et effets bitmap OpenAI modulaires. Le CSS conserve la mise en page, les états, le responsive et l’accessibilité ; seuls les graphiques représentant de vraies données calculées demeurent dynamiques.
 
 > Toute la science NEX du jeu est volontairement abstraite, impossible et fictive. Le jeu ne fournit aucune procédure médicale réelle.
 
@@ -37,7 +37,7 @@ La version 1.4.0 livre une seconde passe de direction artistique OpenAI pour les
 - sauvegarde automatique locale avec copie précédente de secours, export et import JSON ;
 - application installable et cache hors ligne ;
 - effets sonores et ambiance entièrement procéduraux ;
-- 64 ressources visuelles versionnées : scènes, missions, événements, fins, portraits, tutoriels, texture et icônes modulaires ;
+- 73 ressources visuelles versionnées : scènes, missions, événements, fins, portraits, tutoriels, textures, surfaces, effets et icônes modulaires ;
 - chargement différé, cache hors ligne et repli sûr si une image ne peut pas être décodée ;
 - interface responsive pour ordinateur, tablette et téléphone ;
 - options de texte agrandi, contraste renforcé et réduction des mouvements.
@@ -98,6 +98,7 @@ lazarus-assembly/
 │   ├── art/v1/         # 44 images web optimisées et versionnées
 │   ├── art/v2/         # vague OpenAI 1.3 conservée pour compatibilité
 │   ├── art/v3/         # 20 images OpenAI modulaires actives de la version 1.4
+│   ├── art/v4/         # 9 surfaces, caches, effets et signaux OpenAI actifs en 1.5
 │   └── icon.svg
 ├── src/
 │   ├── app.js          # interface, navigation et événements
@@ -153,7 +154,8 @@ La suite actuelle couvre notamment :
 - l’aller-retour d’une sauvegarde JSON et la récupération depuis une copie locale saine ;
 - le filtrage des imports malformés et les erreurs de stockage ;
 - le serveur local, le cache hors-ligne et leurs frontières de sécurité ;
-- la couverture, les dimensions, le budget et la publication des 64 ressources visuelles ;
+- la couverture, les dimensions, le budget et la publication des 73 ressources visuelles ;
+- l’interdiction automatisée des dégradés CSS procéduraux dans la direction artistique ;
 - la solvabilité déterministe de 240 graines sur les trois difficultés et cinq renouvellements.
 
 ## Licence

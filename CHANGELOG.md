@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 — Surfaces OpenAI et zéro décor CSS procédural
+
+- ajout de neuf bitmaps OpenAI modulaires sous `assets/art/v4` : atmosphère d’écran, panneau neutre, panneau actif, vignette, cache latéral, cache inférieur, impulsion d’éveil, calibration et biosignal ;
+- remplacement des 22 fonctions de dégradé restantes par ces surfaces versionnées, avec replis solides dédiés au contraste renforcé ;
+- retrait du faux biosignal SVG et réemploi des illustrations canoniques de mission, événement et conclusion dans leurs cartes et modales ;
+- correction du portrait du rail d’état et du mode de fusion du titre découverts pendant l’inspection visuelle ;
+- registre porté à 73 ressources, cache hors ligne `1.5.0`, en-têtes immuables v4 et test empêchant tout retour de dégradé procédural ;
+- parcours Chrome vérifié sur 22 états desktop/mobile, y compris assemblage, chirurgie, campagne, événement et conclusion.
+
 ## 1.4.0 — Passe de fidélité OpenAI v3
 
 - régénération et inspection de 20 assets modulaires : assemblage, chirurgie, deux états d’habitat, portrait, marque NEX, quatre tutoriels, texture, six onglets et trois difficultés ;

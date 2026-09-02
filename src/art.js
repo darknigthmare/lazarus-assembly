@@ -1,5 +1,6 @@
 const artUrl = (relativePath) => new URL(`../assets/art/v1/${relativePath}.jpg`, import.meta.url).href;
 const artV3Url = (relativePath) => new URL(`../assets/art/v3/${relativePath}.jpg`, import.meta.url).href;
+const artV4Url = (relativePath) => new URL(`../assets/art/v4/${relativePath}.jpg`, import.meta.url).href;
 
 const mapArt = (category, ids) => Object.freeze(Object.fromEntries(
   ids.map((id) => [id, artUrl(`${category}/${id}`)])
@@ -45,6 +46,21 @@ export const ART = Object.freeze({
     })
   }),
   textures: Object.freeze({ grain: artV3Url('textures/nex-grain') }),
+  surfaces: Object.freeze({
+    screenAtmosphere: artV4Url('surfaces/screen-atmosphere'),
+    panel: artV4Url('surfaces/panel-surface'),
+    panelActive: artV4Url('surfaces/panel-active')
+  }),
+  overlays: Object.freeze({
+    vignette: artV4Url('overlays/vignette'),
+    sideShade: artV4Url('overlays/side-shade'),
+    bottomShade: artV4Url('overlays/bottom-shade')
+  }),
+  effects: Object.freeze({ awakening: artV4Url('effects/awakening-flare') }),
+  ui: Object.freeze({
+    calibration: artV4Url('ui/calibration-scan'),
+    biosignal: artV4Url('ui/biosignal')
+  }),
   missions: mapArt('missions', ART_IDS.missions),
   events: mapArt('events', ART_IDS.events),
   endings: mapArt('endings', ART_IDS.endings)
@@ -75,6 +91,15 @@ export const ART_FILE_PATHS = Object.freeze([
   'assets/art/v3/icons/difficulty/story.jpg',
   'assets/art/v3/icons/difficulty/standard.jpg',
   'assets/art/v3/icons/difficulty/survival.jpg',
+  'assets/art/v4/surfaces/screen-atmosphere.jpg',
+  'assets/art/v4/surfaces/panel-surface.jpg',
+  'assets/art/v4/surfaces/panel-active.jpg',
+  'assets/art/v4/overlays/vignette.jpg',
+  'assets/art/v4/overlays/side-shade.jpg',
+  'assets/art/v4/overlays/bottom-shade.jpg',
+  'assets/art/v4/effects/awakening-flare.jpg',
+  'assets/art/v4/ui/calibration-scan.jpg',
+  'assets/art/v4/ui/biosignal.jpg',
   'assets/art/v1/social/og-cover.jpg',
   'assets/art/v1/icons/icon-192.png',
   'assets/art/v1/icons/icon-512.png',

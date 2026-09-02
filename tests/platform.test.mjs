@@ -11,7 +11,7 @@ import {
 } from '../tools/dev-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const APP_CACHE = 'lazarus-assembly-1.4.0';
+const APP_CACHE = 'lazarus-assembly-1.5.0';
 
 async function startServer(t) {
   const server = createDevServer({ root: ROOT });
@@ -111,6 +111,7 @@ test('le serveur local reste sur la boucle locale et résout uniquement les fich
   assert.equal(publicFileForRequest('/.well-known/security.txt'), 'public/.well-known/security.txt');
   assert.equal(publicFileForRequest('/assets/art/v1/missions/pharmacy.jpg'), 'assets/art/v1/missions/pharmacy.jpg');
   assert.equal(publicFileForRequest('/assets/art/v3/core/assembly-stage.jpg'), 'assets/art/v3/core/assembly-stage.jpg');
+  assert.equal(publicFileForRequest('/assets/art/v4/ui/biosignal.jpg'), 'assets/art/v4/ui/biosignal.jpg');
   assert.equal(publicFileForRequest('/assets/art/v1/missions/inconnu.jpg'), null);
   assert.equal(publicFileForRequest('/.env.local'), null);
   assert.equal(publicFileForRequest('/.git/config'), null);
@@ -130,10 +131,17 @@ test('le serveur renvoie les ressources publiques et de vrais 404 pour les secre
   assert.equal(artResponse.headers.get('content-type'), 'image/jpeg');
   assert.equal(artResponse.headers.get('cache-control'), 'public, max-age=31536000, immutable');
 
+  const v4ArtResponse = await fetch(`${baseUrl}/assets/art/v4/surfaces/panel-surface.jpg`);
+  assert.equal(v4ArtResponse.status, 200);
+  assert.equal(v4ArtResponse.headers.get('content-type'), 'image/jpeg');
+  assert.equal(v4ArtResponse.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+
   const healthResponse = await fetch(`${baseUrl}/health.json`);
   assert.equal(healthResponse.status, 200);
   assert.match(healthResponse.headers.get('content-type'), /^application\/json/);
-  assert.equal((await healthResponse.json()).status, 'ok');
+  const health = await healthResponse.json();
+  assert.equal(health.status, 'ok');
+  assert.equal(health.version, '1.5.0');
 
   const securityResponse = await fetch(`${baseUrl}/.well-known/security.txt`);
   assert.equal(securityResponse.status, 200);
@@ -184,7 +192,7 @@ test('le service worker accepte et conserve les illustrations versionnées', asy
   const harness = await serviceWorkerHarness();
   const cache = new MemoryCache();
   harness.stores.set(APP_CACHE, cache);
-  const request = { method: 'GET', url: 'https://example.test/assets/art/v3/tutorial/time.jpg', mode: 'cors' };
+  const request = { method: 'GET', url: 'https://example.test/assets/art/v4/ui/biosignal.jpg', mode: 'cors' };
   harness.setFetch(async () => new Response('illustration', { status: 200 }));
 
   const online = dispatchFetch(harness.listeners.fetch, request);

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lazarus-assembly-';
-const CACHE_VERSION = '1.4.0';
+const CACHE_VERSION = '1.5.0';
 const APP_CACHE = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const scopeUrl = new URL(self.registration.scope);
 const appUrl = (relativePath) => new URL(relativePath, scopeUrl).href;
@@ -34,6 +34,15 @@ const PRECACHE_URLS = [
   './assets/art/v3/icons/difficulty/story.jpg',
   './assets/art/v3/icons/difficulty/standard.jpg',
   './assets/art/v3/icons/difficulty/survival.jpg',
+  './assets/art/v4/surfaces/screen-atmosphere.jpg',
+  './assets/art/v4/surfaces/panel-surface.jpg',
+  './assets/art/v4/surfaces/panel-active.jpg',
+  './assets/art/v4/overlays/vignette.jpg',
+  './assets/art/v4/overlays/side-shade.jpg',
+  './assets/art/v4/overlays/bottom-shade.jpg',
+  './assets/art/v4/effects/awakening-flare.jpg',
+  './assets/art/v4/ui/calibration-scan.jpg',
+  './assets/art/v4/ui/biosignal.jpg',
   './src/styles.css',
   './src/art.js',
   './src/data.js',
