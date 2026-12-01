@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.0 — Audit et finition
+
+- audit complet (AUDIT.md) : 540 campagnes simulées, axe-core WCAG A/AA sur 10 écrans (0 violation), Chrome sur ordinateur et mobile, poids de chargement ;
+- **équilibrage** : la décroissance quotidienne de la suspicion passe de 1,5 à 3. En Protocole, un joueur attentif atteint le jour 14 dans 90 % des cas (20 % avant) ;
+- outil d’équilibrage npm run sim ;
+- prise en charge manette (focus, validation, retour, onglets, paramètres) et plein écran (F) ;
+- aide des commandes mise à jour ; 52 tests.
+
 ## 1.8.0 — Dialogues et cinématiques
 
 - introduction cinématique au premier lancement (6 plans), rejouable depuis l’écran titre ;

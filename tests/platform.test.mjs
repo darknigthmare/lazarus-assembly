@@ -11,7 +11,7 @@ import {
 } from '../tools/dev-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const APP_CACHE = 'lazarus-assembly-1.8.0';
+const APP_CACHE = 'lazarus-assembly-1.9.0';
 
 async function startServer(t) {
   const server = createDevServer({ root: ROOT });
@@ -141,7 +141,7 @@ test('le serveur renvoie les ressources publiques et de vrais 404 pour les secre
   assert.match(healthResponse.headers.get('content-type'), /^application\/json/);
   const health = await healthResponse.json();
   assert.equal(health.status, 'ok');
-  assert.equal(health.version, '1.8.0');
+  assert.equal(health.version, '1.9.0');
 
   const securityResponse = await fetch(`${baseUrl}/.well-known/security.txt`);
   assert.equal(securityResponse.status, 200);

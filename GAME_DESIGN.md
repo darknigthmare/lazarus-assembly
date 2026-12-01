@@ -292,6 +292,12 @@ Panneau « Parler avec le sujet » dans l’Habitat : 10 sujets débloqués par 
 
 Introduction au premier lancement (rejouable depuis le titre), ouverture du protocole, éveil, dernière nuit et épilogue de chaque fin. Toujours passables (Échap), désactivables dans les Paramètres, compatibles avec le mouvement réduit et le Mode Explicite. Elles réutilisent les illustrations existantes : aucun nouvel asset.
 
+## 19. Équilibrage de référence (1.9.0)
+
+- Décroissance quotidienne de la suspicion : 3 (constante SUSPICION_DAILY_DECAY).
+- Cibles mesurées par npm run sim (stratégie « soin ») : Récit au moins 95 %, Protocole au moins 85 %, Survie entre 40 et 60 % de campagnes menées au jour 14. Une stratégie de négligence doit échouer dans au moins 95 % des cas.
+- Toute modification de règle doit être suivie d’un nouveau npm run sim, et de la mise à jour de ces cibles et d’AUDIT.md.
+
 ## 16. Extensions envisagées
 
 ### Mise à jour « Deuxième sujet »

@@ -1,6 +1,6 @@
 {
   "name": "lazarus-assembly",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "private": true,
   "type": "module",
   "description": "Jeu narratif de création et d'élevage d'un revenant dans un univers réaliste.",
@@ -9,6 +9,7 @@
     "build": "node tools/build.mjs",
     "test": "node --test",
     "check": "node tools/check.mjs",
+    "sim": "node tools/simulate.mjs",
     "qa": "npm run check && npm test && npm run build"
   },
   "engines": { "node": ">=20 <25" },

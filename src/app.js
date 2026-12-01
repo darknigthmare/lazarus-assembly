@@ -1,3 +1,4 @@
+import { initGamepad, toggleFullscreen } from './gamepad.js';
 import { CINEMATICS, endingCinematic } from './cinematics.js';
 import { DIALOGUE_TOPICS, DIALOGUE_RULES } from './dialogue.js';
 import { availableDialogueTopics, dialogueAvailability, beginDialogue, dialogueReply, dialogueLine } from './logic.js';
@@ -889,12 +890,12 @@ function renderSettingsModal() {
       ['explicit', 'Mode Explicite (18+)', EXPLICIT_WARNING]
     ].map(([key, label, text]) => `<label class="setting-row"><span><strong>${escapeHtml(label)}</strong><small>${escapeHtml(text)}</small></span><input type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}/><i></i></label>`).join('')}
     <label class="volume-setting"><span><strong>Volume général</strong><small>Règle les signaux et l’ambiance sans modifier leur équilibre.</small></span><input type="range" min="0" max="1" step="0.05" value="${volume / 100}" data-setting="volume" aria-label="Volume général"/><output data-volume-output>${volume}%</output></label>
-  </div><footer class="modal-footer settings-footer">${state ? '<button class="button secondary" data-action="open-help">Aide et commandes</button><button class="button secondary" data-action="save-go-title">Sauvegarder et revenir au titre</button>' : ''}<a class="text-button" href="./PRIVACY.md" target="_blank" rel="noopener">Confidentialité</a><button class="button primary" data-action="close-modal">Terminé</button></footer>`;
+  </div><footer class="modal-footer settings-footer">${state ? '<button class="button secondary" data-action="open-help">Aide et commandes</button><button class="button secondary" data-action="save-go-title">Sauvegarder et revenir au titre</button>' : ''}<button class="button secondary" data-action="toggle-fullscreen">Plein écran (F)</button><a class="text-button" href="./PRIVACY.md" target="_blank" rel="noopener">Confidentialité</a><button class="button primary" data-action="close-modal">Terminé</button></footer>`;
   return modalFrame(content, { size: 'small' });
 }
 
 function renderHelpModal() {
-  const content = `<header class="modal-header"><p class="eyebrow">DOSSIER D’ORIENTATION</p><h2 id="modal-title">Créer, éveiller, élever</h2><p>LAZARUS // ASSEMBLY est une simulation narrative solo. Elle ne cherche pas à enseigner une procédure réelle.</p></header><div class="help-grid"><article><span>01</span><div><h3>Assembler</h3><p>Choisissez un encéphale, une tête, un tronc, deux organes et quatre membres. Prix, qualité, profil et symétrie déterminent la compatibilité.</p></div></article><article><span>02</span><div><h3>Réanimer</h3><p>Verrouillez douze calibrations. Votre précision se combine à la compatibilité pour créer l’état de départ du sujet.</p></div></article><article><span>03</span><div><h3>Élever</h3><p>Nourrissez, soignez, dialoguez et enseignez. Besoins, aptitudes et personnalité évoluent en continu.</p></div></article><article><span>04</span><div><h3>Rester caché</h3><p>Les ressources viennent de sorties en ville. Plus elles sont directes, plus la suspicion et le danger augmentent.</p></div></article><article><span>05</span><div><h3>Assumer</h3><p>Au jour 14, les fins disponibles dépendent de l’autonomie, du lien, des méthodes et de la santé du sujet.</p></div></article><article><span>06</span><div><h3>Commandes</h3><p>Souris ou tactile. Dans le laboratoire, les touches 1 à 6 changent d’onglet. Échap ferme les fenêtres non urgentes.</p></div></article></div><div class="fiction-banner"><b>Science-fiction responsable</b><p>Le fluide NEX, les greffes, la réanimation et leurs instruments sont volontairement abstraits et impossibles à reproduire.</p></div><footer class="modal-footer"><button class="button primary" data-action="close-modal">Compris</button></footer>`;
+  const content = `<header class="modal-header"><p class="eyebrow">DOSSIER D’ORIENTATION</p><h2 id="modal-title">Créer, éveiller, élever</h2><p>LAZARUS // ASSEMBLY est une simulation narrative solo. Elle ne cherche pas à enseigner une procédure réelle.</p></header><div class="help-grid"><article><span>01</span><div><h3>Assembler</h3><p>Choisissez un encéphale, une tête, un tronc, deux organes et quatre membres. Prix, qualité, profil et symétrie déterminent la compatibilité.</p></div></article><article><span>02</span><div><h3>Réanimer</h3><p>Verrouillez douze calibrations. Votre précision se combine à la compatibilité pour créer l’état de départ du sujet.</p></div></article><article><span>03</span><div><h3>Élever</h3><p>Nourrissez, soignez, dialoguez et enseignez. Besoins, aptitudes et personnalité évoluent en continu.</p></div></article><article><span>04</span><div><h3>Rester caché</h3><p>Les ressources viennent de sorties en ville. Plus elles sont directes, plus la suspicion et le danger augmentent.</p></div></article><article><span>05</span><div><h3>Assumer</h3><p>Au jour 14, les fins disponibles dépendent de l’autonomie, du lien, des méthodes et de la santé du sujet.</p></div></article><article><span>06</span><div><h3>Commandes</h3><p>Souris, tactile, clavier ou manette. Touches 1 à 6 ou LB/RB : onglets. Échap ou B : fermer. F ou Select : plein écran. Espace : faire avancer une cinématique.</p></div></article></div><div class="fiction-banner"><b>Science-fiction responsable</b><p>Le fluide NEX, les greffes, la réanimation et leurs instruments sont volontairement abstraits et impossibles à reproduire.</p></div><footer class="modal-footer"><button class="button primary" data-action="close-modal">Compris</button></footer>`;
   return modalFrame(content, { size: 'large' });
 }
 
@@ -1208,6 +1209,9 @@ async function handleAction(element, event) {
       audio.success();
       break;
     }
+    case 'toggle-fullscreen':
+      toggleFullscreen();
+      break;
     case 'cinematic-next':
       advanceCinematic(false);
       break;
@@ -1523,6 +1527,21 @@ if ('serviceWorker' in navigator && ['http:', 'https:'].includes(location.protoc
   window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(() => {}));
 }
 
+initGamepad({
+  onTab(direction) {
+    if (state?.phase !== 'raising' || activeCinematic || activeDialogue || activeModal || state.pendingEvent) return;
+    const index = TABS.findIndex((item) => item.id === state.ui.activeTab);
+    state.ui.activeTab = TABS[(index + direction + TABS.length) % TABS.length].id;
+    persist();
+    render();
+  },
+  onSettings() { if (!activeCinematic) { activeModal = 'settings'; render(); } },
+  onFullscreen: toggleFullscreen
+});
+document.addEventListener('keydown', (event) => {
+  const editing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+  if (!editing && (event.key === 'f' || event.key === 'F') && !event.ctrlKey && !event.metaKey && !event.altKey) toggleFullscreen();
+});
 try {
   if (!state && cinematicsEnabled() && !localStorage.getItem(INTRO_SEEN_KEY)) playCinematic(CINEMATICS.intro);
 } catch { /* stockage indisponible : pas d’introduction automatique */ }

@@ -94,3 +94,12 @@ test('les réglages Cinématiques sont actifs par défaut et les modules publié
   const server = await readFile(new URL('../tools/dev-server.mjs', import.meta.url), 'utf8');
   for (const file of ['dialogue', 'cinematics']) { assert.ok(worker.includes('./src/' + file + '.js')); assert.ok(server.includes('/src/' + file + '.js')); }
 });
+
+test('la manette, le plein écran et la décroissance de suspicion sont publiés', async () => {
+  const worker = await readFile(new URL('../service-worker.js', import.meta.url), 'utf8');
+  assert.ok(worker.includes('./src/gamepad.js'));
+  assert.equal(L.SUSPICION_DAILY_DECAY, 3);
+  const g = await import('../src/gamepad.js');
+  assert.equal(typeof g.initGamepad, 'function');
+  assert.equal(typeof g.initGamepad(), 'function');
+});

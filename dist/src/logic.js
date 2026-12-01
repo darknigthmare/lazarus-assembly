@@ -15,6 +15,8 @@ import {
 import { DIALOGUE_RULES, DIALOGUE_TOPICS, createDialogueState, dialogueStage, sanitizeDialogue } from './dialogue.js';
 import { DONOR_FRAGMENTS, IDENTITY_RULES, IDENTITY_STANCES, createIdentityState, sanitizeIdentity } from './identity.js';
 
+// Équilibrage 1.9.0 (npm run sim) : 1,5 → 3 par jour ; voir AUDIT.md.
+export const SUSPICION_DAILY_DECAY = 3;
 export const SAVE_KEY = 'lazarus-assembly-save-v1';
 export const SAVE_BACKUP_KEY = 'lazarus-assembly-save-backup-v1';
 export const SETTINGS_KEY = 'lazarus-assembly-settings-v1';
@@ -727,7 +729,7 @@ export function processNewDay(state) {
 
   state.dailyActionUsage = { day: state.day, counts: {} };
   state.power = clamp(state.power + 9 + generatorLevel * 12);
-  state.suspicion = clamp(state.suspicion - 1.5 - maskingLevel * 2.2 - isolationLevel * 0.6);
+  state.suspicion = clamp(state.suspicion - SUSPICION_DAILY_DECAY - maskingLevel * 2.2 - isolationLevel * 0.6);
   state.creature.needs.fatigue = clamp(state.creature.needs.fatigue - 13);
   state.creature.needs.stress = clamp(state.creature.needs.stress - (state.upgrades?.audioRig ? 3 : 1));
   state.missions = generateDailyMissions(state);
