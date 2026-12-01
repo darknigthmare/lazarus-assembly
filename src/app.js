@@ -1,3 +1,5 @@
+import { ACTIVE_LOCALE } from './boot-locale.js';
+import { LOCALES, writeLocale } from './i18n.js';
 import { ACTS, PROLOGUE, ENDING_CONSEQUENCES, loadCampaign, saveCampaign, prologueModifiers, prologueTally, recordActResult } from './campaign.js';
 import { initGamepad, toggleFullscreen } from './gamepad.js';
 import { ENDINGS } from './data.js';
@@ -935,6 +937,7 @@ function renderSettingsModal() {
       ['cinematics', 'Cinématiques', 'Séquences d’introduction, d’éveil, de dernière nuit et d’épilogue. Toujours passables avec Échap.'],
       ['explicit', 'Mode Explicite (18+)', EXPLICIT_WARNING]
     ].map(([key, label, text]) => `<label class="setting-row"><span><strong>${escapeHtml(label)}</strong><small>${escapeHtml(text)}</small></span><input type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}/><i></i></label>`).join('')}
+    <label class="volume-setting"><span><strong>Langue / Language</strong><small>Le contenu de jeu est traduit ; l’interface anglaise est en cours (bêta). Rechargement automatique.</small></span><select data-locale aria-label="Langue">${LOCALES.map((l) => `<option value="${l.id}" ${l.id === ACTIVE_LOCALE ? 'selected' : ''}>${escapeHtml(l.label)}</option>`).join('')}</select></label>
     <label class="volume-setting"><span><strong>Volume général</strong><small>Règle les signaux et l’ambiance sans modifier leur équilibre.</small></span><input type="range" min="0" max="1" step="0.05" value="${volume / 100}" data-setting="volume" aria-label="Volume général"/><output data-volume-output>${volume}%</output></label>
   </div><footer class="modal-footer settings-footer">${state ? '<button class="button secondary" data-action="open-help">Aide et commandes</button><button class="button secondary" data-action="save-go-title">Sauvegarder et revenir au titre</button>' : ''}<button class="button secondary" data-action="toggle-fullscreen">Plein écran (F)</button><a class="text-button" href="./PRIVACY.md" target="_blank" rel="noopener">Confidentialité</a><button class="button primary" data-action="close-modal">Terminé</button></footer>`;
   return modalFrame(content, { size: 'small' });
@@ -1467,6 +1470,14 @@ modalRoot.addEventListener('click', (event) => {
     console.error(error);
     toast('Impossible d’appliquer ce choix.', 'danger');
   });
+});
+
+modalRoot.addEventListener('change', (event) => {
+  const select = event.target.closest('[data-locale]');
+  if (!select) return;
+  writeLocale(select.value);
+  if (state) persist();
+  location.reload();
 });
 
 modalRoot.addEventListener('input', (event) => {

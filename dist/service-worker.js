@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lazarus-assembly-';
-const CACHE_VERSION = '1.10.0';
+const CACHE_VERSION = '1.11.0';
 const APP_CACHE = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const scopeUrl = new URL(self.registration.scope);
 const appUrl = (relativePath) => new URL(relativePath, scopeUrl).href;
@@ -56,6 +56,9 @@ const PRECACHE_URLS = [
   './src/gamepad.js',
   './src/campaign.js',
   './src/barks.js',
+  './src/i18n.js',
+  './src/boot-locale.js',
+  './src/locales/en.js',
   './src/app.js'
 ].map(appUrl);
 

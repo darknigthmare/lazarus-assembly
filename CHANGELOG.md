@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.0 — Voie coercitive et anglais (bêta)
+
+- **voie coercitive viable** : un sujet conditionné réussit ses sorties grâce à son obéissance ; nouvelles améliorations Cage de contention et Collier GPS, avec un coût moral. Fins « Conditionné » en Protocole : 8 % → 22 % ;
+- **anglais (bêta)** : tout le contenu de data.js est traduit (modules, actions, missions, événements, fins, tutoriel…), avec un sélecteur de langue dans les Paramètres et une reconstruction des sauvegardes dans la langue active ;
+- docs/LOCALIZATION.md : état et étapes suivantes ; 62 tests.
+
 ## 1.10.0 — Campagne, prologue, visites et barks
 
 - écran **Campagne « Les Cinq Corps »** : prologue, acte I jouable, actes II à V annoncés ; dernière fin, nombre de parties et conséquence narrative de chaque acte ;
