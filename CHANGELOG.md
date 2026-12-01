@@ -1,5 +1,9 @@
 # Changelog
 
+## Non publié — Bible étendue
+
+- ajout de docs/bible/ (9 documents) : lore du NEX, campagne « Les Cinq Corps » en 5 actes, 10 PNJ, systèmes de méta-progression, Deuxième sujet, Surface, Générations, catalogue de contenu (40 modules, 68 événements, 28 missions, 22 améliorations, 60 succès), prompts artistiques standard et explicites, audio, jalons M1 à M10.
+
 ## 1.7.0 — Identités résiduelles
 
 - nouvelle section Dossier → Identités : enquête quotidienne sur les neuf donneurs, ordre déterministe par graine, coûts et durée réels ;

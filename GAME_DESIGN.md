@@ -1,5 +1,7 @@
 # Game Design Document — LAZARUS // ASSEMBLY
 
+> **Bible étendue** : lore, histoire en 5 actes, personnages, systèmes, catalogue de contenu, prompts artistiques, audio et plan de production dans docs/bible/README.md. Ce document reste la référence des règles implémentées.
+
 ## 1. Vision
 
 Le fantasme central n’est pas seulement de « fabriquer un zombie », mais de devoir **vivre avec les conséquences d’une création composite**. Le joueur agit à la fois comme assembleur, gardien, éducateur, logisticien et auteur moral.
