@@ -66,13 +66,11 @@ Chaque fin est consignée et influence les actes suivants (retour de Lazarus, re
 - Sprites et vraie vue 2.5D de l’acte III : un plan de données les remplace.
 - Animation du sujet : il n’y a que des images fixes, aucune animation de personnage.
 - Audio : synthèse procédurale minimale, sans musique composée ni voix.
-- Interactions par toucher du corps et séquences d’actions rapides : spécifiées dans la bible, non développées.
+- Prompts de production prêts (docs/bible/10 et 11), mais aucune image ni musique générée. La musique enregistrée demande d’abord un amendement de 07_AUDIO.
 
 **Systèmes**
-- Greffe secondaire en cours de partie (remplacer un module) : non développée, hors des prothèses de Générations.
-- Donneurs générés procéduralement (prénom, métier, provenance légale, grise ou criminelle) : non développés.
-- Arbre de savoir persistant, 60 succès, 40 archives LAZARE à collectionner, codex : non développés.
-- Nouvelle partie+ et difficulté « Autopsie » : non développées.
+- Faits en 1.17.0 : toucher, crises, greffe secondaire, donneurs procéduraux, arbre de savoir, archives, succès, codex, difficulté Autopsie et 6 sorties hors du labo. Le contenu reste partiel : 30 succès sur les 60 prévus, 20 archives sur 40.
+- Sorties hors du labo : ce sont des séquences textuelles illustrées. Il n’y a pas encore de vue 2.5D explorable.
 - Générations : l’équilibrage à long terme est fragile. En simulation, la suspicion fait souvent échouer avant la saison 3 en Protocole.
 
 **Équilibrage et validation**

@@ -383,6 +383,20 @@ Acte interne 6, débloqué après une fin de l’acte V. Les règles détaillée
 - **Morts** : le défunt entre à l’ossuaire et la partie continue. La partie s’arrête sur un effondrement si tout le monde meurt, ou sur un raid. Si la sortie dérobée est construite, le raid devient la fin « La sortie dérobée ».
 - **Fin volontaire** : « Clore la lignée », possible après la première saison.
 
+## 28. Systèmes transverses et sorties (1.17.0)
+
+Règles dans src/meta.js et src/excursions.js.
+- **Donneurs procéduraux** : chaque module du marché a un donneur (prénom, âge, métier, cause du décès, trait) et une provenance. Légale : prix ×1,15. Grise : prix ×1, éthique -0,5, suspicion +0,5. Criminelle : prix ×0,8, éthique -2, suspicion +1,5. Les effets s’appliquent à l’assemblage.
+- **Toucher** : examiner, rassurer ou soigner localement (1 antiseptique) une zone du corps, une fois par zone et par jour, 15 min. Chaque zone a sa réaction et rappelle le souvenir du donneur s’il est révélé.
+- **Crises** : possibles quand le stress atteint 75 ou l’agressivité 70. Séquence de 5 gestes (touches 1 à 4, 1,6 s chacun ; sans minuteur en mouvement réduit). L’issue est graduée selon la part de gestes justes ; il n’y a pas d’échec punitif.
+- **Greffe secondaire** : remplacer un module du sujet éveillé, une fois par emplacement. Elle coûte le prix du module et 6 h, -8 de confiance et +15 de stress. Le risque de rejet vaut 18 % + (100 - qualité) × 0,2. Le souvenir du module remplacé est perdu.
+- **Arbre de savoir** : 12 nœuds en 3 branches (Chirurgie, Soin, Clandestinité), achetés avec des points de savoir gagnés à chaque fin d’acte (5 + 10 % de la recherche).
+- **Archives LAZARE** (20), **succès** (30) et **codex des donneurs** : ils persistent dans la campagne. Une archive peut tomber en mission (10 %), en sortie ou à l’écoute des bandes.
+- **Difficulté Autopsie** (Nouvelle partie+) : débloquée après une fin de campagne. Réanimation sans assistance, dégradation ×1,3.
+- **Sorties scénarisées** : 6 séquences hors du laboratoire, en plusieurs étapes, avec tests d’aptitude du sujet. Chacune se joue une fois par partie, selon l’acte et le jour : la chambre de Lucas, le marché des quais, la veillée au cimetière, les archives de l’hôpital, sous le pont de la Lys (si les revenants libres existent), la maison d’Ilse Halden.
+- Écarts avec la bible étendue : 05_CONTENT_CATALOG prévoit 60 succès et 40 archives. Cette version en livre 30 et 20 ; la suite reste à écrire.
+- Prompts de production : docs/bible/10_SPRITE_PROMPTS_CODEX.md (images, Codex) et 11_MUSIC_PROMPTS_FLOW.md (musique, Google Flow Music, non intégrée : voir l’avertissement sur 07_AUDIO).
+
 ## 16. Extensions envisagées
 
 ### Mise à jour « Deuxième sujet »

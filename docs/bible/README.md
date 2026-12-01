@@ -25,6 +25,8 @@ Aucun ennemi ni boss de combat n'est ajouté : la tension reste celle du soin, d
 | [06_ART_PROMPTS.md](06_ART_PROMPTS.md) | Prompts de génération (scènes, portraits, sprites, icônes) en version standard et explicite |
 | [07_AUDIO.md](07_AUDIO.md) | Direction sonore, thèmes, liste des cues |
 | [09_DIALOGUES_CINEMATICS.md](09_DIALOGUES_CINEMATICS.md) | Dialogues, cinématiques, barks, interactions et séquences à QTE |
+| [10_SPRITE_PROMPTS_CODEX.md](10_SPRITE_PROMPTS_CODEX.md) | Prompts détaillés de sprites, props, illustrations et icônes pour génération via Codex |
+| [11_MUSIC_PROMPTS_FLOW.md](11_MUSIC_PROMPTS_FLOW.md) | Prompts musicaux (thèmes, cues, fins, stems) pour Google Flow Music — intégration soumise à amendement de 07_AUDIO |
 | [08_PRODUCTION.md](08_PRODUCTION.md) | Durée de jeu cible, découpage, jalons de production, critères de finition |
 
 ## Ton et classification

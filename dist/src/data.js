@@ -4,7 +4,7 @@ import { FARM_EVENTS, FARM_ENDINGS } from './farm.js';
 import { CAISSON_EVENTS, CAMPAIGN_ENDINGS } from './caisson.js';
 import { GEN_EVENTS, GEN_ENDINGS } from './generations.js';
 import { AUTOPSY_DIFFICULTY } from './meta.js';
-export const GAME_VERSION = '1.16.0';
+export const GAME_VERSION = '1.17.0';
 export const CAMPAIGN_DAYS = 14;
 
 export const DIFFICULTIES = [

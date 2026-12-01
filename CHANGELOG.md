@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.17.0 — Systèmes transverses et sorties hors du labo
+
+- **donneurs procéduraux** (prénom, âge, métier, cause, trait) et **provenance** légale, grise ou criminelle, avec effets sur le prix, l’éthique et la suspicion ;
+- **toucher** (examiner, rassurer, soigner localement) zone par zone ; **crises** sous forme de séquences de gestes non punitives (touches 1 à 4, sans minuteur en mouvement réduit) ;
+- **greffe secondaire** au cabinet : un remplacement par emplacement, avec risque de rejet ;
+- **méta-progression** : arbre de savoir (12 nœuds), 20 archives LAZARE, 30 succès, codex des donneurs, écran Campagne enrichi ; difficulté **Autopsie** (Nouvelle partie+) ;
+- **6 sorties scénarisées** jouables hors du laboratoire (chambre de Lucas, marché des quais, cimetière, archives de l’hôpital, pont de la Lys, maison Halden) ;
+- variantes explicites et anglaises ; 113 tests ;
+- docs/bible/10 (prompts de sprites et d’illustrations pour Codex) et 11 (prompts musicaux pour Google Flow Music).
+
 ## 1.16.0 — Mode Générations
 
 - **bac à sable sans fin**, débloqué après une fin de campagne : saisons de 28 jours avec 3 objectifs (parmi 8) et récompenses ; événements renouvelés et suspicion allégée à chaque saison ;
