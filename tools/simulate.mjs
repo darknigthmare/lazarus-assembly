@@ -12,17 +12,19 @@ const out = {}; const trace = process.env.TRACE; const causes = {};
 for (const diff of (process.env.TRACE?['standard']:['story','standard','survival'])) for (const [name, plan] of Object.entries(strategies).filter(([n])=>!process.env.TRACE||n===process.env.TRACE)) {
   const endings = {}; let days = 0, n = Number(process.env.SIM_RUNS || 60), dialogues = 0;
   for (let i = 0; i < n; i++) {
-    const s = L.createGameState({ seed: name+diff+i, difficulty: diff, settings: { tutorial:false } });
+    const s = L.createGameState({ seed: name+diff+i, difficulty: diff, settings: { tutorial:false }, act: Number(process.env.ACT || 1) });
     L.autoSelectBalanced(s); L.commitAssembly(s);
     for (let k=0;k<40&&!s.surgery.complete;k++) L.recordSurgeryPass(s, 60 + (i%40), false);
-    L.finalizeSurgery(s,'X');
+    L.finalizeSurgery(s,'X','Y');
     let guard = 0;
     while (s.phase === 'raising' && !s.campaignReady && guard++ < 3000) {
       if (s.pendingEvent) { const b=s.suspicion; const ev=s.pendingEvent.id; queueMicrotask(()=>{});  const c = s.pendingEvent.choices.find(ch => L.eventChoiceAvailability(s, s.pendingEvent, ch).available) || s.pendingEvent.choices[0]; L.resolveEventChoice(s, c.id); causes['ev:'+ev]=(causes['ev:'+ev]||0)+(s.suspicion-b); continue; }
       const topic = L.availableDialogueTopics(s)[0];
       if (name !== 'negligent' && topic && L.dialogueAvailability(s).available) { L.beginDialogue(s, topic.id); let node='start'; for(let d=0;d<3;d++){ const t=topic.nodes[node]; const r=L.dialogueReply(s, topic.id, node, t.replies[name==='controle'?t.replies.length-1:0].id); if(r.nextNode) node=r.nextNode; else break;} dialogues++; continue; }
       if (name !== 'negligent' && L.investigationAvailability(s).available) { L.investigateDonor(s); continue; }
-      if (name!=='negligent') { let bought=false; for (const u of (name==='controle' ? ['gpsCollar','cameraBlind','restraintCage','soundproofing','coldUnit'] : ['cameraBlind','soundproofing','coldUnit','filterPump'])) { if (L.upgradeAvailability(s,u).available) { L.buyUpgrade(s,u); bought=true; break; } } if (bought) continue; }
+      if (name!=='negligent' && (!s.twin || s.credits > 260)) { let bought=false; for (const u of (name==='controle' ? ['gpsCollar','cameraBlind','restraintCage','soundproofing','coldUnit'] : ['cameraBlind','soundproofing','coldUnit','filterPump'])) { if (L.upgradeAvailability(s,u).available) { L.buyUpgrade(s,u); bought=true; break; } } if (bought) continue; }
+      if (name !== 'negligent' && s.twin && (s.inventory.nutrients < 4 || s.inventory.hydrationPacks < 4) && L.twinActionAvailability(s,'supply_order').available) { L.performTwinAction(s,'supply_order'); continue; }
+      if (L.twinAlive(s)) { const o = s.twin.other.needs, a = s.creature.needs; const need = (n) => Math.min(n.nutrition, n.hydration, n.tissue) - n.infection; if (need(o) < need(a) - 8) { L.switchTwin(s); continue; } if (name !== 'negligent') { const duo = name==='controle' ? ['duo_compete','duo_care'] : ['duo_song','duo_care','duo_teach']; const d = duo.find(id => L.twinActionAvailability(s, id).available); if (d && s.hour < 21) { L.performTwinAction(s, d); continue; } } }
       const c = s.creature, nd = c.needs;
       const want = [];
       if (nd.nutrition < 40) want.push('feed');

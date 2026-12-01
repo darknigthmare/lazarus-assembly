@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 import { ENDINGS, MISSION_TEMPLATES, RANDOM_EVENTS } from '../src/data.js';
 import { ART, ART_FILE_PATHS, ART_IDS } from '../src/art.js';
+import { artFor } from '../src/art.js';
 
 function jpegSize(buffer) {
   assert.equal(buffer[0], 0xff);
@@ -37,8 +38,10 @@ function imageSize(file) {
 
 test('le registre couvre chaque mission, événement et conclusion', () => {
   assert.deepEqual(ART_IDS.missions, MISSION_TEMPLATES.map(({ id }) => id));
-  assert.deepEqual(ART_IDS.events, RANDOM_EVENTS.map(({ id }) => id));
-  assert.deepEqual(ART_IDS.endings, Object.keys(ENDINGS));
+  assert.deepEqual(ART_IDS.events, RANDOM_EVENTS.filter((e) => !e.act).map(({ id }) => id));
+  assert.deepEqual(ART_IDS.endings, Object.keys(ENDINGS).filter((id) => !ENDINGS[id].act));
+  for (const e of RANDOM_EVENTS.filter((ev) => ev.act)) assert.ok(artFor('events', e.id), 'alias ' + e.id);
+  for (const id of Object.keys(ENDINGS).filter((k) => ENDINGS[k].act)) assert.ok(artFor('endings', id), 'alias ' + id);
   assert.equal(Object.keys(ART.missions).length, 12);
   assert.equal(Object.keys(ART.events).length, 12);
   assert.equal(Object.keys(ART.endings).length, 8);

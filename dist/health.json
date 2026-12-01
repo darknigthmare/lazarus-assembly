@@ -1,6 +1,6 @@
 {
   "status": "ok",
   "service": "lazarus-assembly",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "type": "static-web-game"
 }

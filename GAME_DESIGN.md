@@ -314,6 +314,17 @@ Un sujet est **conditionné** quand son obéissance dépasse sa confiance d’au
 
 Cibles npm run sim (stratégie « contrôle ») : Récit au moins 90 %, Protocole au moins 20 %, Survie au moins 5 %. C’est la voie la plus difficile, mais elle reste viable.
 
+## 23. Acte II — Les Jumeaux (1.12.0)
+
+- **Déblocage** : au moins une fin de l’acte I enregistrée dans la campagne.
+- **Assemblage** : le joueur compose le premier sujet ; le second reçoit, pour chaque emplacement, le module voisin du même lot. La qualité chirurgicale est commune aux deux.
+- **Simulation** : les besoins des deux corps évoluent en parallèle. Les actions s’appliquent au sujet actif, et 30 % de leurs gains d’aptitude passent à l’autre par imitation (violence comprise). Si l’attention de la veille dépasse 40 % d’écart, le délaissé gagne du stress, de l’agressivité et de la rivalité.
+- **Jauges** : Lien et Rivalité (0 à 100). Les effets « other: » visent le second sujet.
+- **Économie** : avance d’ORPHÉE de 320 crédits à l’éveil, kit de départ renforcé, récompenses de sortie ×1,5 avec le sujet, et commande quotidienne à Vasquez.
+- **Mort** : la mort d’un seul jumeau ne termine pas la partie. Elle ouvre la fin du Survivant et ferme les fins à deux.
+- **Fins** : Inséparables, Chœur, Fugue à deux, Duo conditionné, Rapport, Survivant, ainsi que les échecs Effondrement et Raid.
+- **Cibles npm run sim (ACT=2)** : Récit, stratégie « soin », au moins 90 % ; Protocole « soin », au moins 45 % ; Protocole « contrôle », au moins 60 % ; une stratégie de négligence doit échouer.
+
 ## 16. Extensions envisagées
 
 ### Mise à jour « Deuxième sujet »

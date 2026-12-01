@@ -109,6 +109,12 @@ export const ART_FILE_PATHS = Object.freeze([
   'assets/art/v1/screenshots/mobile-title.png'
 ]);
 
+// Contenu de l’acte II illustré par des images existantes (aucun nouvel asset) : alias explicites.
+export const ART_ALIASES = Object.freeze({
+  events: Object.freeze({ twin_song: 'old_song', twin_bed: 'night_noise', twin_mirror: 'mirror', twin_violence: 'door_test', twin_quarrel: 'gift', one_stabilizer: 'fever' }),
+  endings: Object.freeze({ twins_inseparable: 'companion', twins_choir: 'person', twins_flight: 'escape', twins_conditioned: 'weapon', twins_report: 'research', twins_survivor: 'collapse' })
+});
+
 export function artFor(group, id, fallback = '') {
-  return ART[group]?.[id] || fallback;
+  return ART[group]?.[id] || ART[group]?.[ART_ALIASES[group]?.[id]] || fallback;
 }

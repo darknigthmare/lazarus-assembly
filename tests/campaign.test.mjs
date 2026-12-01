@@ -9,7 +9,7 @@ function memoryStorage() { const m = new Map(); return { getItem: (k) => (m.has(
 
 test('la campagne déclare cinq actes, dont l’acte I jouable, et une conséquence par fin', () => {
   assert.equal(ACTS.length, 5);
-  assert.equal(ACTS.filter((a) => a.playable).map((a) => a.id).join(), '1');
+  assert.equal(ACTS.filter((a) => a.playable).map((a) => a.id).join(), '1,2');
   assert.deepEqual(Object.keys(ENDING_CONSEQUENCES).sort(), Object.keys(ENDINGS).sort());
   for (const shot of PROLOGUE.cinematic.shots) assert.ok(ART[shot.art[0]]?.[shot.art[1]], shot.art.join('.'));
   for (const step of PROLOGUE.steps) assert.equal(step.choices.length, 3);

@@ -1,5 +1,10 @@
 import { ACTIVE_LOCALE } from './boot-locale.js';
 import { LOCALES, writeLocale } from './i18n.js';
+import { translateTree } from './l10n-dom.js';
+import { EN_UI } from './locales/en-ui.js';
+import { TWIN_ACTIONS, ACT2_CINEMATIC } from './twins.js';
+import { switchTwin, twinActionAvailability, performTwinAction, twinAlive } from './logic.js';
+import { actUnlocked } from './campaign.js';
 import { ACTS, PROLOGUE, ENDING_CONSEQUENCES, loadCampaign, saveCampaign, prologueModifiers, prologueTally, recordActResult } from './campaign.js';
 import { initGamepad, toggleFullscreen } from './gamepad.js';
 import { ENDINGS } from './data.js';
@@ -83,6 +88,7 @@ const app = document.querySelector('#app');
 const modalRoot = document.querySelector('#modal-root');
 const INTRO_SEEN_KEY = 'lazarus-assembly-intro-seen-v1';
 let activeCinematic = null;
+let pendingAct = 1;
 let activePrologue = null;
 let campaignCache = loadCampaign();
 let activeDialogue = null;
@@ -225,6 +231,7 @@ function toast(message, tone = 'info') {
   node.setAttribute('role', tone === 'danger' ? 'alert' : 'status');
   node.innerHTML = `${uiArt(ART.branding.mark, 'toast-art')}<span>${escapeHtml(message)}</span>`;
   toastRoot.append(node);
+  localizeDom(node);
   requestAnimationFrame(() => node.classList.add('is-visible'));
   window.setTimeout(() => {
     node.classList.remove('is-visible');
@@ -312,6 +319,14 @@ function disabledAttributes(availability, fallback = 'Action indisponible.') {
   return `aria-disabled="true" data-disabled-reason="${reason}" title="${reason}"`;
 }
 
+const l10nMissing = (() => { try { return localStorage.getItem('lazarus-l10n-debug') ? new Set() : null; } catch { return null; } })();
+if (l10nMissing) window.__l10nMissing = l10nMissing;
+function localizeDom(...roots) {
+  if (ACTIVE_LOCALE !== 'en') return;
+  const names = { name: state?.creature?.name, name2: state?.twin?.other?.name, dead: state?.twin?.deadName, operator: state?.profile?.operatorName, lab: state?.profile?.labName };
+  for (const root of roots) if (root) translateTree(root, EN_UI, names, l10nMissing);
+}
+
 function render() {
   if (!activeCinematic && !finalNightShown && state?.pendingEvent?.id === 'final_audit') { finalNightShown = true; playCinematic(CINEMATICS.final_night); }
   const previousFocus = focusToken();
@@ -335,6 +350,7 @@ function render() {
   }
 
   renderModalLayer();
+  localizeDom(app);
   announceCurrentView();
   requestAnimationFrame(() => restoreFocus(previousFocus));
   if (state?.phase === 'surgery' && !state.surgery.complete) startCalibrationLoop();
@@ -386,7 +402,7 @@ function renderCampaign() {
       <h1>Le dossier ORPHÉE</h1>
       <p>Chaque acte se joue en quatorze jours. Vos fins et votre héritage se transmettent d’un corps à l’autre.</p>
       <article class="campaign-card prologue panel"><div><small>PROLOGUE</small><h2>La Main</h2><p>${outcome ? escapeHtml('Choix : ' + outcome.label + '. Héritage : ' + summarizeEffects(mods) + '.') : 'Trois nuits avec une main réanimée. Votre décision fixe l’héritage de départ de la campagne.'}</p></div><button class="button ${outcome ? 'secondary' : 'primary'}" data-action="start-prologue">${outcome ? 'REJOUER' : 'JOUER LE PROLOGUE'}</button></article>
-      ${ACTS.map((act) => { const results = actResults(act.id); const last = results.at(-1); return `<article class="campaign-card panel ${act.playable ? '' : 'locked'}"><div><small>${escapeHtml(act.place.toUpperCase())}</small><h2>${escapeHtml(act.title)}</h2><p>${escapeHtml(act.pitch)}</p>${last ? `<p class="campaign-result">Dernière fin : <b>${escapeHtml((ENDING_TITLE[last.ending] || last.ending))}</b> (${escapeHtml(last.name)}, jour ${last.day}) · ${results.length} partie(s)<br><em>${escapeHtml(ENDING_CONSEQUENCES[last.ending])}</em></p>` : ''}</div>${act.playable ? '<button class="button primary" data-action="show-setup">JOUER</button>' : '<span class="campaign-lock">EN PRODUCTION</span>'}</article>`; }).join('')}
+      ${ACTS.map((act) => { const results = actResults(act.id); const last = results.at(-1); return `<article class="campaign-card panel ${act.playable ? '' : 'locked'}"><div><small>${escapeHtml(act.place.toUpperCase())}</small><h2>${escapeHtml(act.title)}</h2><p>${escapeHtml(act.pitch)}</p>${last ? `<p class="campaign-result">Dernière fin : <b>${escapeHtml((ENDING_TITLE[last.ending] || last.ending))}</b> (${escapeHtml(last.name)}, jour ${last.day}) · ${results.length} partie(s)<br><em>${escapeHtml(ENDING_CONSEQUENCES[last.ending])}</em></p>` : ''}</div>${act.playable ? (actUnlocked(c, act) ? `<button class="button primary" data-action="start-act" data-act="${act.id}">JOUER</button>` : '<span class="campaign-lock">TERMINEZ L’ACTE I</span>') : '<span class="campaign-lock">EN PRODUCTION</span>'}</article>`; }).join('')}
     </section>
   </main>`;
 }
@@ -418,7 +434,7 @@ function renderSetup() {
       <button class="back-button" data-action="go-title">Retour</button>
       <div class="setup-copy">
         <p class="eyebrow">OUVERTURE D’UN DOSSIER CLANDESTIN</p>
-        <h1>Initialiser le protocole</h1>
+        <h1>${pendingAct === 2 ? 'Acte II — Les Jumeaux' : 'Initialiser le protocole'}</h1>
         <p>Votre identité n’a qu’une fonction narrative. Le laboratoire et le sujet seront sauvegardés sur cet appareil.</p>
       </div>
       <form id="setup-form" class="setup-form" autocomplete="off">
@@ -465,7 +481,7 @@ function renderAssembly() {
 
     <section class="assembly-layout">
       <aside class="module-sidebar">
-        <div class="panel-heading"><p class="eyebrow">ANATOMIE MODULAIRE</p><h2>Neuf décisions</h2><span>${selectedParts.length}/9 acquis</span></div>
+        ${state.act === 2 ? '<p class="twin-banner">LOT JUMELÉ — vous assemblez le premier sujet ; le second sera composé automatiquement à partir des modules voisins du même accident.</p>' : ''}<div class="panel-heading"><p class="eyebrow">ANATOMIE MODULAIRE</p><h2>Neuf décisions</h2><span>${selectedParts.length}/9 acquis</span></div>
         <nav class="slot-list" aria-label="Modules corporels">
           ${SLOT_DEFS.map((slot, index) => {
             const part = parts[slot.id];
@@ -577,7 +593,7 @@ function renderSurgery() {
           <p class="eyebrow">DERNIÈRE DÉCISION AVANT L’ÉVEIL</p>
           <h1>Donnez-lui un nom.</h1>
           <p>Ce nom sera le premier mot stable du dossier et pourra devenir son premier repère d’identité.</p>
-          <label class="name-field"><span>DÉSIGNATION DU SUJET</span><input id="creature-name" maxlength="28" value="Lazarus" autocomplete="off" /></label>
+          <label class="name-field"><span>DÉSIGNATION DU SUJET</span><input id="creature-name" maxlength="28" value="${state.act === 2 ? 'Castor' : 'Lazarus'}" autocomplete="off" /></label>${state.act === 2 ? '<label class="name-field"><span>SECOND SUJET</span><input id="twin-name" maxlength="28" value="Pollux" autocomplete="off" /></label>' : ''}
           <div class="awakening-stats"><span><b>${Math.round(compatibility)}%</b> compatibilité</span><span><b>${Math.round(state.surgery.quality)}%</b> qualité</span><span><b>${state.surgery.assistanceUsed ? 'OUI' : 'NON'}</b> assistance</span></div>
           <button class="button primary danger-pulse large" data-action="finalize-surgery">Déclencher l’éveil</button>
         </section>` : `<section class="calibration-panel panel">
@@ -684,6 +700,7 @@ function renderGame() {
       </section>
 
       <aside class="status-rail">
+        ${state.twin ? renderTwinCard() : ''}
         <section class="status-section"><div class="status-title"><h3>État biologique</h3><span>${escapeHtml(tissueAssessment(state).title)}</span></div>${meter('Nutrition', creature.needs.nutrition, 'nutrition')}${meter('Hydratation', creature.needs.hydration, 'hydration')}${meter('Intégrité', creature.needs.tissue, 'tissue')}${meter('Complications', creature.needs.infection, 'infection')}${meter('Stress', creature.needs.stress, 'stress')}${meter('Fatigue', creature.needs.fatigue, 'fatigue')}</section>
         <section class="status-section inventory-section"><div class="status-title"><h3>Réserves</h3><span>${Object.values(state.inventory).reduce((a, b) => a + b, 0)} unités</span></div><div class="inventory-grid">${Object.entries(INVENTORY_DEFS).map(([key, def]) => `<div title="${escapeHtml(def.label)}"><b>${RESOURCE_CODES[key] || '—'}</b><span>${formatNumber(state.inventory[key])}</span><small>${escapeHtml(def.label)}</small></div>`).join('')}</div></section>
         <section class="status-section behavior-brief"><div class="status-title"><h3>Lecture comportementale</h3>${subjectPortrait('status-portrait')}</div><strong>${escapeHtml(profile.title)}</strong><p>${escapeHtml(profile.description)}</p><div class="trait-chips">${getDominantTraits(state, 3).map((trait) => `<span>${escapeHtml(trait.label)} ${Math.round(trait.value)}</span>`).join('')}</div></section>
@@ -724,6 +741,7 @@ function renderHabitatTab() {
   return `${tabHeading('HABITAT // RELATION ET BESOINS', 'Vivre avec ce que vous avez créé', 'Les gestes ordinaires modifient autant le sujet que les interventions techniques.', `<div class="tab-score"><span>Projection</span><b>${escapeHtml(survival.label)}</b><small>${survival.hours} h sans prise en charge</small></div>`)}
     <div class="insight-strip"><span class="insight-icon">${subjectPortrait('insight-portrait')}</span><div><strong>${escapeHtml(profile.title)}</strong><p>${escapeHtml(profile.description)}</p></div><div class="insight-values"><span>Confiance <b>${Math.round(state.creature.personality.trust)}</b></span><span>Attachement <b>${Math.round(state.creature.personality.attachment)}</b></span><span>Agressivité <b>${Math.round(state.creature.personality.aggression)}</b></span></div></div>
     ${renderConversationPanel()}
+    ${renderTwinActions()}
     ${renderActionCards('habitat')}`;
 }
 
@@ -903,6 +921,7 @@ function renderModalLayer() {
   const opening = Boolean(modalKey && modalKey !== renderedModalKey);
   if (opening && !wasOpen) modalReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   modalRoot.innerHTML = markup;
+  localizeDom(modalRoot);
 
   if (markup) {
     if (opening) {
@@ -1014,6 +1033,21 @@ function renderDialogueModal() {
   return modalFrame(content, { size: 'medium', closable: false });
 }
 
+function renderTwinCard() {
+  const t = state.twin;
+  if (!twinAlive(state)) return `<section class="status-section twin-card"><div class="status-title"><h3>Jumeaux</h3><span>Seul</span></div><p>${escapeHtml(t.deadName || 'Son jumeau')} est mort. ${escapeHtml(state.creature.name)} reste seul.</p></section>`;
+  const o = t.other;
+  return `<section class="status-section twin-card" aria-label="Jumeaux"><div class="status-title"><h3>Jumeaux</h3><span>Actif : ${escapeHtml(state.creature.name)}</span></div>
+    ${meter('Lien', t.bond, 'bond')}${meter('Rivalité', t.rivalry, 'rivalry')}
+    <p class="twin-other"><b>${escapeHtml(o.name)}</b> · intégrité ${Math.round(o.needs.tissue)} % · nutrition ${Math.round(o.needs.nutrition)} % · stress ${Math.round(o.needs.stress)} %</p>
+    <button class="button secondary compact" data-action="switch-twin">S’occuper de ${escapeHtml(o.name)}</button></section>`;
+}
+
+function renderTwinActions() {
+  if (!state.twin) return '';
+  return `<section class="duo-actions" aria-labelledby="duo-title"><h3 id="duo-title">À deux</h3><div class="action-grid">${TWIN_ACTIONS.map((action) => { const availability = twinActionAvailability(state, action); return `<button class="action-card" data-action="twin-action" data-id="${action.id}" ${disabledAttributes(availability)}><span class="action-icon">${tabArt("habitat", "action-art")}</span><div class="action-copy"><h3>${escapeHtml(action.title)}</h3><p>${escapeHtml(action.description)}</p><div class="action-meta"><span>TEMPS ${formatDuration(action.time)}</span>${resourceCost(action.costs)}</div>${availability.available ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</div></button>`; }).join('')}</div></section>`;
+}
+
 function renderConversationPanel() {
   const availability = dialogueAvailability(state);
   const topics = availableDialogueTopics(state);
@@ -1053,6 +1087,7 @@ async function handleAction(element, event) {
 
   switch (action) {
     case 'show-setup':
+      pendingAct = 1;
     case 'new-protocol':
       if (hasSave()) {
         activeModal = 'new-game';
@@ -1095,9 +1130,10 @@ async function handleAction(element, event) {
       const seed = document.querySelector('#game-seed')?.value.trim();
       const difficulty = form.querySelector('[name="difficulty"]:checked')?.value || 'standard';
       if (!operator || !lab) return toast('Renseignez l’opérateur et le laboratoire.', 'danger');
-      state = createGameState({ operatorName: operator, labName: lab, seed: seed || undefined, difficulty, settings: settingsCache, legacy: prologueModifiers(loadCampaign()) });
+      state = createGameState({ operatorName: operator, labName: lab, seed: seed || undefined, difficulty, settings: settingsCache, legacy: prologueModifiers(loadCampaign()), act: pendingAct });
+      pendingAct = 1;
       persist();
-      playCinematic(CINEMATICS.assembly);
+      playCinematic(state.act === 2 ? ACT2_CINEMATIC : CINEMATICS.assembly);
       render();
       audio.success();
       break;
@@ -1180,7 +1216,8 @@ async function handleAction(element, event) {
     }
     case 'finalize-surgery': {
       const name = document.querySelector('#creature-name')?.value.trim();
-      const result = finalizeSurgery(state, name || 'Lazarus');
+      const twinName = document.querySelector('#twin-name')?.value.trim();
+      const result = finalizeSurgery(state, name || (state.act === 2 ? 'Castor' : 'Lazarus'), twinName);
       if (!result.ok) return toast(result.reason, 'danger');
       persist();
       playCinematic(CINEMATICS.awakening);
@@ -1261,6 +1298,11 @@ async function handleAction(element, event) {
       audio.success();
       break;
     }
+    case 'start-act':
+      pendingAct = Number(element.dataset.act) === 2 ? 2 : 1;
+      route = 'setup';
+      render();
+      break;
     case 'show-campaign':
       campaignCache = loadCampaign();
       route = 'campaign';
@@ -1293,6 +1335,22 @@ async function handleAction(element, event) {
       const explicit = explicitEnabled(state || settingsCache);
       playCinematic({ id: 'prologue-end', title: 'Prologue — Fin', shots: [{ art: ['core', 'setup'], kicker: 'PROLOGUE // FIN', lines: [explicit && outcome.explicit ? outcome.explicit : outcome.text, 'Héritage de campagne : ' + summarizeEffects(outcome.modifiers) + '.'], sfx: 'success' }] }, { force: true });
       render();
+      break;
+    }
+    case 'switch-twin': {
+      const result = switchTwin(state);
+      if (!result.ok) return toast(result.reason, 'danger');
+      persist();
+      render();
+      toast('Vous vous occupez maintenant de ' + result.creature.name + '.', 'info');
+      break;
+    }
+    case 'twin-action': {
+      const result = performTwinAction(state, element.dataset.id);
+      if (!result.ok) { audio.error(); return toast(result.reason, 'danger'); }
+      persist();
+      render();
+      toast(result.action.title + ' terminé.', 'success');
       break;
     }
     case 'toggle-fullscreen':

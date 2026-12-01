@@ -55,6 +55,33 @@ export const EXPLICIT_EVENTS = {
     prepare: 'Vous lui apprenez à bander lui-même ses coutures et à masquer les jonctions du cou sous un col roulé.' } }
 };
 
+Object.assign(EXPLICIT_EVENTS, {
+  twin_song: { body: 'À trois heures du matin, ils chantent ensemble. Leurs voix sifflent à travers des trachées recousues, et un filet rosé coule de la commissure de l’un à chaque note haute.', choices: {
+    join: 'Le chant les apaise. Pendant une minute, ce sont deux lycéens dans un car, avant le verre et la tôle.',
+    record: 'La synchronie est parfaite. L’un tousse une glaire sombre sur le micro, puis se tait.',
+    stop: 'Ils se taisent. L’un gratte sa couture du cou jusqu’au sang, dos à l’autre.' } },
+  twin_bed: { body: 'La seconde couchette s’est effondrée sous le poids d’un corps lourd de NEX. Il n’en reste qu’une, tachée de leurs deux suintements.', choices: {
+    share: 'Ils dorment serrés, front contre front ; au matin, leurs sutures ont collé à la peau de l’autre et se déchirent quand ils se séparent.',
+    turns: 'Une règle froide. Celui qui dort par terre se réveille avec la hanche marbrée de violet.',
+    reward: 'Celui qui dort par terre arrache ses agrafes une à une, toute la nuit, en vous fixant.' } },
+  twin_mirror: { body: 'Côte à côte devant l’acier, ils comparent leurs coutures : les mêmes éclats de verre sous la peau, aux mêmes endroits, venus du même pare-brise.', choices: {
+    explain: 'Ils comprennent qu’ils se sont connus. L’un retire un éclat de verre de sa joue et le pose dans la main de l’autre.',
+    separate: 'Chacun dans son coin, chacun à palper ses cicatrices dans le noir.',
+    study: 'Vous mesurez chaque éclat. Ils se sentent disséqués, et ils n’ont pas tort.' } },
+  twin_violence: { body: 'L’un frappe la porte jusqu’à fendre la peau des phalanges. L’autre regarde le sang, puis frappe à son tour, au même endroit, de la même façon.', choices: {
+    calm_both: 'Vous bandez les deux mains ensanglantées, l’une après l’autre. Les poings se desserrent.',
+    punish: 'Le premier saigne encore quand vous le sanglez. Le second apprend la leçon.',
+    sedate_both: 'Deux aiguilles, deux corps qui s’affaissent dans leurs propres fluides.' } },
+  twin_quarrel: { body: 'Une rondelle polie, un seul objet, et deux mains qui serrent jusqu’à ce qu’un ongle se retourne.', choices: {
+    second: 'Une seconde rondelle. L’ongle arraché reste sur le sol jusqu’au soir.',
+    judge: 'L’objet change de main. L’autre se mord l’intérieur de la joue jusqu’au sang.',
+    confiscate: 'Ils se liguent contre vous. L’un crache une salive rose à vos pieds.' } },
+  one_stabilizer: { body: 'Les jonctions des deux sujets suintent ; la chair du flanc de l’un a commencé à noircir et l’odeur emplit le sous-sol. Il reste une dose.', choices: {
+    active: 'Il se rétablit. L’autre gratte la nécrose de son flanc en vous regardant injecter.',
+    split: 'Une demi-dose chacun. La pourriture ralentit, sans s’arrêter.',
+    harvest: 'Vous prélevez sur l’autre, encore conscient, assez de tissu pour réparer le premier. Il ne crie pas. Il fixe son jumeau.' } }
+});
+
 export const EXPLICIT_ENDINGS = {
   collapse: 'Les coutures cèdent l’une après l’autre. La peau se détache par plaques, le NEX noircit dans les veines greffées, et ce qui reste sur la table n’est plus qu’un assemblage de morts qui se défait.',
   raid: 'Les autorités enfoncent la porte. Ils trouvent les bacs, les sacs, les membres refusés étiquetés. Le sujet est sanglé, les mains encore rouges, et devient la pièce à conviction principale.',
@@ -63,6 +90,12 @@ export const EXPLICIT_ENDINGS = {
   companion: 'Il ne marchera jamais au soleil sans col roulé ni gants. Il refait lui-même ses points, chaque soir, à côté de vous. Le sous-sol sent toujours le désinfectant et la chair, mais c’est chez lui.',
   weapon: 'Il brise une nuque sur un geste de votre main et attend l’ordre suivant, du sang jusqu’aux coudes, sans rien dans le regard. Vous avez fabriqué exactement ce que vous vouliez.',
   release: 'Vous brûlez les dossiers, maquillez les coutures du visage et lui donnez des papiers. Sous le fond de teint, la chair est grise ; mais son premier pas dehors n’appartient qu’à lui.',
+  twins_inseparable: 'Ils se recousent mutuellement chaque soir, chacun avec le fil de l’autre. Leurs cicatrices finissent par se ressembler.',
+  twins_choir: 'Ils chantent avec des gorges qui suintent, et vous changez leurs pansements entre deux couplets.',
+  twins_flight: 'Ils partent par le soupirail. Une traînée de deux mains sanglantes sur le rebord : l’une a forcé le grillage pour l’autre.',
+  twins_conditioned: 'Ils brisent les doigts d’un intrus en miroir, chacun une main, à la même seconde, puis attendent l’ordre suivant.',
+  twins_report: 'La séparation se fait à la scie, sur la table où ils sont nés. Le rapport précise : « réaction de détresse bilatérale ».',
+  twins_survivor: 'Il garde près de sa couchette une main de son jumeau, que vous n’avez pas eu le courage de lui retirer.',
   research: 'Le protocole est vendu avec les échantillons. Le dernier prélèvement se fait à vif. Il comprend, au moment où la scie entame le crâne, qu’il n’était qu’une étape.'
 };
 

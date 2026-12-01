@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.12.0 — Acte II « Les Jumeaux » et anglais complet
+
+### Acte II jouable
+- débloqué dans l’écran Campagne après une fin de l’acte I ; cinématique d’ouverture en 4 plans ;
+- **lot jumelé** : vous assemblez le premier sujet, le second est composé à partir des modules voisins du même accident ; deux noms à l’éveil ;
+- deux corps qui se dégradent en parallèle ; **changement de sujet actif** ; **imitation** (30 % des gains d’aptitude se transmettent, violence comprise) ; **jalousie** quand l’attention est trop inégale ; jauges **Lien** et **Rivalité** ;
+- 5 actions dédiées (enseignement mutuel, soin mutuel, chant à deux, mise en compétition, commande à Vasquez) ;
+- 6 événements propres (le même chant, une seule couchette, le miroir partagé, l’imitation de la violence, la querelle, **un seul stabilisant**, forcé au jour 10) avec leurs variantes explicites ;
+- mort d’un jumeau sans fin de partie ; 6 fins propres (Inséparables, Chœur, Fugue à deux, Duo conditionné, Rapport, Survivant), avec épilogues et conséquences de campagne ;
+- équilibrage par simulation : avance d’ORPHÉE, kit de départ, sorties à deux (récompenses ×1,5) ; aucun nouvel asset (alias d’illustrations).
+
+### Anglais
+- traduction de toute l’interface et de tous les textes narratifs (dialogues, visites, barks, cinématiques, prologue, identités, Mode Explicite, journal) par une table de 1 260 chaînes appliquée au DOM ; nombres et noms normalisés, repli par segments ;
+- outils de maintenance tools/l10n/ (collecte par navigation automatisée et extraction statique).
+
+### Qualité
+- 74 tests ; contrôle Chrome sur ordinateur et mobile (FR et EN) ; axe WCAG A/AA sans violation.
+
 ## 1.11.0 — Voie coercitive et anglais (bêta)
 
 - **voie coercitive viable** : un sujet conditionné réussit ses sorties grâce à son obéissance ; nouvelles améliorations Cage de contention et Collier GPS, avec un coût moral. Fins « Conditionné » en Protocole : 8 % → 22 % ;

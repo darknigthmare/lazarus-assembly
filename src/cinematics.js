@@ -1,3 +1,4 @@
+import { ART_ALIASES } from './art.js';
 // Séquences cinématiques jouables (GAME_DESIGN.md §18) : plans illustrés,
 // texte révélé ligne à ligne, avance au clic / Espace / Entrée, Échap pour passer.
 // Chaque plan référence une illustration existante via [groupe, clé].
@@ -38,6 +39,15 @@ export const ENDING_EPILOGUES = {
   research: ['Le virement arrive à 9 h 02.', 'Dans le caisson de transport, il frappe encore contre la paroi.']
 };
 
+Object.assign(ENDING_EPILOGUES, {
+  twins_inseparable: ['Ils dorment dos à dos, chacun réglant sa respiration sur l’autre.', 'Vous n’avez jamais su lequel des deux avait parlé en premier.'],
+  twins_choir: ['Le chant traverse le plafond. La voisine du dessus ne se plaint plus : elle écoute.', 'Un soir, elle laisse un bouquet devant la porte.'],
+  twins_flight: ['Le soupirail est ouvert, le grillage plié vers l’extérieur.', 'Sur la table, un dessin : deux silhouettes et une porte.'],
+  twins_conditioned: ['Ils attendent, debout, parfaitement symétriques.', 'Vous n’arrivez plus à savoir lequel vous regarde.'],
+  twins_report: ['Deux caissons, deux bordereaux, deux destinations.', 'Les deux frappent contre la paroi au même rythme.'],
+  twins_survivor: ['Il garde la seconde couchette intacte.', 'Chaque nuit, il chante, en laissant un silence à la place de l’autre voix.']
+});
+
 export const ENDING_EPILOGUES_EXPLICIT = {
   collapse: ['Au matin, la peau a glissé des os par plaques et l’odeur a traversé le plafond.', 'Vous découpez ce qui reste pour l’incinérateur, sans pouvoir arrêter vos mains de trembler.'],
   raid: ['Les agents vomissent dans la cage d’escalier en découvrant les bacs.', 'Dans le fourgon, il saigne des poignets là où les menottes ont ouvert les sutures.'],
@@ -46,8 +56,9 @@ export const ENDING_EPILOGUES_EXPLICIT = {
 };
 
 export function endingCinematic(endingId, title, text) {
+  const artId = ART_ALIASES.endings[endingId] || endingId;
   return { id: 'ending:' + endingId, title, shots: [
-    { art: ['endings', endingId], kicker: 'CONCLUSION', lines: [title.replace(/^Fin — /, ''), text], sfx: 'warning' },
-    { art: ['endings', endingId], kicker: 'ÉPILOGUE', lines: ENDING_EPILOGUES[endingId] || [], explicit: ENDING_EPILOGUES_EXPLICIT[endingId] || null, sfx: 'ambient' }
+    { art: ['endings', artId], kicker: 'CONCLUSION', lines: [title.replace(/^Fin — /, ''), text], sfx: 'warning' },
+    { art: ['endings', artId], kicker: 'ÉPILOGUE', lines: ENDING_EPILOGUES[endingId] || [], explicit: ENDING_EPILOGUES_EXPLICIT[endingId] || null, sfx: 'ambient' }
   ]};
 }

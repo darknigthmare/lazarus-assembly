@@ -12,6 +12,7 @@ import {
   SLOT_DEFS,
   UPGRADES
 } from './data.js';
+import { TWIN_ACTIONS, TWIN_KEYS, TWIN_RULES } from './twins.js';
 import { NPC_TOPICS, DIALOGUE_RULES, DIALOGUE_TOPICS, createDialogueState, dialogueStage, sanitizeDialogue } from './dialogue.js';
 import { DONOR_FRAGMENTS, IDENTITY_RULES, IDENTITY_STANCES, createIdentityState, sanitizeIdentity } from './identity.js';
 
@@ -218,7 +219,7 @@ export function createGameState(options = {}) {
     suspicion: 6,
     power: 94,
     ethics: 0,
-    inventory: startingInventory,
+    inventory: Number(options.act) === 2 ? Object.fromEntries(Object.entries(startingInventory).map(([k, v]) => [k, v + (TWIN_RULES.startingBonus[k] || 0)])) : startingInventory,
     upgrades,
     market: generatePartMarket(seed, difficulty.startingCredits),
     selectedParts,
@@ -246,6 +247,8 @@ export function createGameState(options = {}) {
     identity: createIdentityState(),
     dialogue: createDialogueState(),
     legacy: sanitizeLegacy(options.legacy),
+    act: Number(options.act) === 2 ? 2 : 1,
+    twin: null,
     settings,
     ui: {
       activeTab: 'habitat',
@@ -483,13 +486,18 @@ export function createCreature(parts, compatibility, surgeryQuality, name = 'Laz
   };
 }
 
-export function finalizeSurgery(state, creatureName) {
+export function finalizeSurgery(state, creatureName, twinName) {
   if (state.phase !== 'surgery') return { ok: false, reason: 'Aucune réanimation en cours.' };
   if (!state.surgery.complete) return { ok: false, reason: 'Toutes les calibrations doivent être terminées.' };
   const parts = getSelectedPartObjects(state);
   const compatibility = calculateCompatibility(parts);
   const quality = state.surgery.quality || compatibility;
   state.creature = createCreature(parts, compatibility, quality, creatureName);
+  if (state.act === 2) {
+    state.twin = createTwin(state, quality, twinName);
+    state.credits = round(state.credits + TWIN_RULES.awakeningGrant, 1);
+    addLog(state, 'ORPHÉE verse une avance de ' + TWIN_RULES.awakeningGrant + ' crédits pour l’entretien du second sujet.', 'system');
+  }
   state.phase = 'raising';
   state.day = 1;
   state.hour = 6;
@@ -507,6 +515,8 @@ export function finalizeSurgery(state, creatureName) {
 }
 
 export function getStatValue(state, key) {
+  if (typeof key === 'string' && key.startsWith('other:')) return withOther(state, () => getStatValue(state, key.slice(6)), 0);
+  if (TWIN_KEYS.has(key)) return Number(state.twin?.[key] || 0);
   if (STATE_KEYS.has(key)) return Number(state[key] || 0);
   if (INVENTORY_KEYS.has(key)) return Number(state.inventory?.[key] || 0);
   if (NEED_KEYS.has(key)) return Number(state.creature?.needs?.[key] || 0);
@@ -516,6 +526,8 @@ export function getStatValue(state, key) {
 }
 
 function setStatValue(state, key, value) {
+  if (typeof key === 'string' && key.startsWith('other:')) { withOther(state, () => setStatValue(state, key.slice(6), value)); return; }
+  if (TWIN_KEYS.has(key)) { if (state.twin) state.twin[key] = round(clamp(value), 1); return; }
   if (STATE_KEYS.has(key)) {
     if (key === 'suspicion' || key === 'power') state[key] = clamp(value);
     else state[key] = round(Math.max(key === 'ethics' ? -100 : 0, value), 1);
@@ -675,12 +687,13 @@ export function performAction(state, actionId) {
   if ((action.tags || []).includes('relation') || (action.effects?.ethics || 0) > 0) state.stats.compassionateActions += 1;
   if ((action.tags || []).includes('contrôle') || (action.effects?.ethics || 0) < 0) state.stats.coerciveActions += 1;
   addLog(state, `${action.title} — ${summarizeEffects(effects) || 'aucun changement notable'}.`, 'action');
+  if (twinAlive(state)) applyTwinImitation(state, effects);
   const timeResult = advanceTime(state, Number(action.time || 0));
   checkMilestones(state);
   return { ok: true, action, effects, effectMultiplier, repetition, ...timeResult };
 }
 
-function decayCreature(state, hours) {
+function decayCreature(state, hours, options = {}) {
   if (!state.creature || hours <= 0) return;
   const creature = state.creature;
   const decayScale = difficultyProfile(state).decayMultiplier;
@@ -702,7 +715,7 @@ function decayCreature(state, hours) {
     + (creature.needs.fatigue > 80 ? 0.4 : 0);
   const audioCalm = state.upgrades?.audioRig ? 0.08 : 0;
   creature.needs.stress = clamp(creature.needs.stress + scaledHours * (ambientStress - audioCalm));
-  state.power = clamp(state.power - scaledHours * (0.34 + (state.upgrades?.coldUnit || 0) * 0.07));
+  if (!options.skipLab) state.power = clamp(state.power - scaledHours * (0.34 + (state.upgrades?.coldUnit || 0) * 0.07));
 }
 
 export function advanceTime(state, hours = 0) {
@@ -712,6 +725,7 @@ export function advanceTime(state, hours = 0) {
     const untilMidnight = Math.max(0.001, 24 - state.hour);
     const chunk = Math.min(remaining, untilMidnight, SIMULATION_SUBSTEP_HOURS);
     decayCreature(state, chunk);
+    if (twinAlive(state)) withOther(state, () => decayCreature(state, chunk, { skipLab: true }));
     state.hour = round(state.hour + chunk, 2);
     remaining = round(remaining - chunk, 3);
 
@@ -740,6 +754,7 @@ export function processNewDay(state) {
   state.creature.needs.fatigue = clamp(state.creature.needs.fatigue - 13);
   state.creature.needs.stress = clamp(state.creature.needs.stress - (state.upgrades?.audioRig ? 3 : 1));
   state.missions = generateDailyMissions(state);
+  if (twinAlive(state)) processTwinDay(state);
   state.dailySummary = buildDailySummary(state, `Début du jour ${state.day}`);
 
   const stable = state.creature.needs.tissue >= 45 && state.creature.needs.infection <= 45 && state.creature.needs.stress <= 70;
@@ -875,7 +890,8 @@ export function resolveMission(state, missionId, approachId = 'careful') {
   else if (score >= 39) tier = 'partial';
 
   const tierMultiplier = { exceptional: 1.28, success: 1, partial: 0.55, failure: 0.12 }[tier];
-  const rewardMultiplier = tierMultiplier * Number(approach.rewardMod || 1);
+  // Acte II : deux paires de bras en sortie, deux corps à nourrir (TWIN_RULES.rewardMultiplier).
+  const rewardMultiplier = tierMultiplier * Number(approach.rewardMod || 1) * (twinAlive(state) && !approach.operatorOnly ? TWIN_RULES.rewardMultiplier : 1);
   const rewards = {};
   for (const [key, range] of Object.entries(mission.rewards || {})) {
     const rolled = rollReward(state, range, `reward:${mission.uid}:${key}`);
@@ -947,6 +963,8 @@ export function buyUpgrade(state, upgradeId) {
 
 export function eventIsEligible(state, event) {
   if (!event || state.eventsSeen.includes(event.id)) return false;
+  if (event.act && (state.act || 1) !== event.act) return false;
+  if (event.act === 2 && !twinAlive(state)) return false;
   if (state.day < Number(event.minDay || 1)) return false;
   if (event.minSuspicion != null && state.suspicion < Number(event.minSuspicion)) return false;
   if (event.minInfection != null && getStatValue(state, 'infection') < Number(event.minInfection)) return false;
@@ -975,6 +993,8 @@ export function chooseDailyEvent(state) {
   if (state.phase !== 'raising' || state.pendingEvent || state.day >= CAMPAIGN_DAYS) return null;
   const eligible = RANDOM_EVENTS.filter((event) => eventIsEligible(state, event));
   if (!eligible.length) return null;
+  const forcedDilemma = eligible.find((event) => event.id === 'one_stabilizer');
+  if (forcedDilemma && state.day >= TWIN_RULES.forcedDilemmaDay) return clone(forcedDilemma);
   const finalAudit = eligible.find((event) => event.id === 'final_audit');
   if (state.day === CAMPAIGN_DAYS - 1 && finalAudit) return clone(finalAudit);
   const baseChance = state.day <= 2 ? 0.5 : 0.72;
@@ -1034,6 +1054,7 @@ export function checkMilestones(state) {
 export function evaluateFailure(state) {
   if (state.phase !== 'raising' || !state.creature || state.ending) return state.ending;
   let endingId = null;
+  if (state.twin) resolveTwinDeaths(state);
   const reinforcedDoorLevel = Math.floor(clamp(state.upgrades?.reinforcedDoor || 0, 0, 2));
   const cageLevel = Math.floor(clamp(state.upgrades?.restraintCage || 0, 0, 2));
   const escapeThreshold = 82 + reinforcedDoorLevel * 7 + cageLevel * 6;
@@ -1057,6 +1078,7 @@ export function evaluateFailure(state) {
 
 export function campaignOptions(state) {
   if (!state.creature || state.day < CAMPAIGN_DAYS) return [];
+  if (state.act === 2) return twinCampaignOptions(state);
   const c = state.creature;
   const effectiveActions = Number(state.stats.effectiveActions ?? state.stats.actions ?? 0);
   const personScore = c.attributes.cognition * 0.27 + c.attributes.empathy * 0.25 + c.personality.trust * 0.22 + c.attributes.mobility * 0.12 + state.ethics * 0.14;
@@ -1219,8 +1241,10 @@ export function humanizeStat(key) {
     nutrition: 'Nutrition', hydration: 'Hydratation', tissue: 'Intégrité', infection: 'Complications', stress: 'Stress', fatigue: 'Fatigue',
     strength: 'Force', mobility: 'Mobilité', cognition: 'Cognition', perception: 'Perception', obedience: 'Obéissance', empathy: 'Empathie',
     aggression: 'Agressivité', curiosity: 'Curiosité', attachment: 'Attachement', fear: 'Peur', trust: 'Confiance',
+    bond: 'Lien des jumeaux', rivalry: 'Rivalité', imitation: 'Imitation',
     exceptional: 'réussite exceptionnelle', success: 'réussite', partial: 'résultat partiel', failure: 'échec'
   };
+  if (String(key).startsWith('other:')) return (labels[key.slice(6)] || key.slice(6)) + ' (jumeau)';
   return labels[key] || String(key).replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase());
 }
 
@@ -1648,6 +1672,8 @@ export function sanitizeState(input) {
   };
   state.dialogue = sanitizeDialogue(input.dialogue);
   state.legacy = sanitizeLegacy(input.legacy);
+  state.act = Number(input.act) === 2 ? 2 : 1;
+  state.twin = state.act === 2 && state.creature ? sanitizeTwin(input.twin, state) : null;
   state.identity = sanitizeIdentity(input.identity, SLOT_DEFS.map((slot) => slot.id));
   state.log = sanitizeLog(input.log, base.log);
   state.dailySummary = state.creature && input.dailySummary
@@ -1899,4 +1925,181 @@ export function sanitizeLegacy(input) {
     if (Number.isFinite(value) && value !== 0) out[key] = clamp(value, min, max);
   }
   return out;
+}
+
+// --- Acte II : les Jumeaux --------------------------------------------------
+
+export function twinAlive(state) {
+  return Boolean(state?.twin?.other && !state.twin.dead);
+}
+
+function withOther(state, fn, fallback) {
+  if (!state?.twin?.other) return fallback;
+  const active = state.creature;
+  state.creature = state.twin.other;
+  try { return fn(); } finally { state.creature = active; }
+}
+
+function twinPartSelection(state) {
+  return Object.fromEntries(SLOT_DEFS.map((slot) => {
+    const list = state.market?.[slot.id] || [];
+    const chosen = list.findIndex((part) => part.id === state.selectedParts?.[slot.id]);
+    const pick = list[(chosen + 1 + list.length) % list.length] || list[0];
+    return [slot.id, pick?.id || null];
+  }));
+}
+
+function createTwin(state, quality, name) {
+  const partIds = twinPartSelection(state);
+  const parts = SLOT_DEFS.map((slot) => (state.market[slot.id] || []).find((part) => part.id === partIds[slot.id])).filter(Boolean);
+  const compatibility = calculateCompatibility(parts);
+  const other = createCreature(parts, compatibility, quality, String(name || '').trim() || TWIN_RULES.defaultNames[1]);
+  other.id = other.id + '-b';
+  addLog(state, other.name + ' s’éveille sur la seconde table. Les deux sujets se regardent avant de vous regarder.', 'major');
+  return { other, partIds, bond: 30, rivalry: 10, imitation: 0, attention: {}, dead: null, deadName: '' };
+}
+
+export function switchTwin(state) {
+  if (!twinAlive(state)) return { ok: false, reason: 'Aucun second sujet disponible.' };
+  if (state.pendingEvent) return { ok: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  const active = state.creature;
+  state.creature = state.twin.other;
+  state.twin.other = active;
+  return { ok: true, creature: state.creature };
+}
+
+function noteAttention(state, amount = 1) {
+  if (!twinAlive(state)) return;
+  const id = state.creature.id;
+  state.twin.attention[id] = (state.twin.attention[id] || 0) + amount;
+}
+
+const IMITABLE = ['strength', 'mobility', 'cognition', 'perception', 'obedience', 'empathy', 'aggression'];
+function applyTwinImitation(state, effects) {
+  noteAttention(state, 1);
+  const share = TWIN_RULES.imitationShare * (1 + (state.twin.imitation || 0) / 200);
+  const copied = {};
+  for (const key of IMITABLE) if ((effects?.[key] || 0) > 0) copied['other:' + key] = effects[key] * share;
+  if (Object.keys(copied).length) {
+    applyEffects(state, copied);
+    state.twin.imitation = clamp((state.twin.imitation || 0) + 1);
+  }
+}
+
+function processTwinDay(state) {
+  const a = state.twin.attention[state.creature.id] || 0;
+  const b = state.twin.attention[state.twin.other.id] || 0;
+  const total = a + b;
+  if (total >= 3) {
+    const gap = Math.abs(a - b) / total;
+    if (gap > TWIN_RULES.jealousyGap) {
+      const neglectedIsOther = a > b;
+      const prefix = neglectedIsOther ? 'other:' : '';
+      applyEffects(state, { [prefix + 'stress']: 8, [prefix + 'aggression']: 3, [prefix + 'trust']: -3, rivalry: 6 });
+      const name = neglectedIsOther ? state.twin.other.name : state.creature.name;
+      addLog(state, name + ' a été délaissé hier. La jalousie monte entre les jumeaux.', 'danger');
+    } else {
+      applyEffects(state, { bond: 3, rivalry: -2 });
+    }
+  }
+  state.twin.attention = {};
+}
+
+function creatureDead(creature) {
+  return creature.needs.tissue <= 0 || creature.needs.infection >= 100;
+}
+
+function resolveTwinDeaths(state) {
+  if (!twinAlive(state)) return;
+  const otherDead = creatureDead(state.twin.other);
+  const activeDead = creatureDead(state.creature);
+  if (otherDead && activeDead) return;
+  if (activeDead) switchTwin(state);
+  if (activeDead || otherDead) {
+    state.twin.dead = state.twin.other.id;
+    state.twin.deadName = state.twin.other.name;
+    addLog(state, state.twin.other.name + ' est mort. ' + state.creature.name + ' reste seul, et ne quitte plus la table vide.', 'danger');
+    applyEffects(state, { stress: 25, trust: -8, attachment: 6 });
+  }
+}
+
+export function twinActionAvailability(state, actionOrId) {
+  const action = typeof actionOrId === 'string' ? TWIN_ACTIONS.find((item) => item.id === actionOrId) : actionOrId;
+  if (!action) return { available: false, reason: 'Action inconnue.' };
+  if (!state.twin || (!action.solo && !twinAlive(state))) return { available: false, reason: 'Il faut deux sujets vivants.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (action.minDay && state.day < action.minDay) return { available: false, reason: 'Disponible à partir du jour ' + action.minDay + '.' };
+  const usage = ensureDailyActionUsage(state);
+  if ((usage.counts[action.id] || 0) >= 1) return { available: false, reason: 'Une fois par jour.' };
+  if (!canAfford(state, action.costs)) return { available: false, reason: costReason(state, action.costs) };
+  return { available: true, reason: '' };
+}
+
+export function performTwinAction(state, actionId) {
+  const action = TWIN_ACTIONS.find((item) => item.id === actionId);
+  const availability = twinActionAvailability(state, action);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  payCosts(state, action.costs);
+  const both = {};
+  for (const [key, value] of Object.entries(action.effects)) { both[key] = value; if (!action.solo && twinAlive(state)) both['other:' + key] = value; }
+  const applied = applyEffects(state, { ...both, ...(action.twin || {}), ...(action.ethics ? { ethics: action.ethics } : {}) });
+  ensureDailyActionUsage(state).counts[action.id] = 1;
+  state.stats.actions += 1;
+  if ((action.ethics || 0) < 0) state.stats.coerciveActions += 1; else state.stats.compassionateActions += 1;
+  addLog(state, action.solo ? action.title + '.' : action.title + ' — ' + state.creature.name + ' et ' + state.twin.other.name + '.', 'action');
+  const timeResult = advanceTime(state, action.time);
+  checkMilestones(state);
+  return { ok: true, action, applied, ...timeResult };
+}
+
+function avg(state, group, key) {
+  const a = Number(state.creature?.[group]?.[key] || 0);
+  if (!twinAlive(state)) return a;
+  return (a + Number(state.twin.other[group][key] || 0)) / 2;
+}
+
+function twinCampaignOptions(state) {
+  const alive = twinAlive(state);
+  const t = state.twin || {};
+  const ethicsPos = Math.max(0, state.ethics); const ethicsNeg = Math.max(0, -state.ethics);
+  const defs = [
+    { id: 'twins_inseparable', score: (t.bond || 0) * 0.4 + avg(state, 'personality', 'trust') * 0.3 + avg(state, 'needs', 'tissue') * 0.15 + ethicsPos * 0.15, threshold: 46, needsBoth: true, reason: 'Lien fort entre les jumeaux, confiance et santé.' },
+    { id: 'twins_choir', score: avg(state, 'attributes', 'empathy') * 0.3 + (t.bond || 0) * 0.3 + avg(state, 'attributes', 'cognition') * 0.25 + (100 - avg(state, 'needs', 'stress')) * 0.15, threshold: 44, needsBoth: true, reason: 'Empathie, cognition et lien : ils chantent ensemble.' },
+    { id: 'twins_flight', score: avg(state, 'attributes', 'mobility') * 0.3 + avg(state, 'attributes', 'cognition') * 0.2 + (t.bond || 0) * 0.2 + (100 - state.suspicion) * 0.3, threshold: 46, needsBoth: true, reason: 'Autonomie à deux et faible exposition.' },
+    { id: 'twins_conditioned', score: avg(state, 'attributes', 'obedience') * 0.4 + avg(state, 'attributes', 'strength') * 0.25 + ethicsNeg * 0.2 + (t.rivalry || 0) * 0.15, threshold: 42, reason: 'Obéissance et force obtenues par le conditionnement.' },
+    { id: 'twins_report', score: state.research * 0.4 + (state.creature?.surgeryQuality || 0) * 0.2 + Number(state.stats.effectiveActions || 0) * 0.15 + ethicsNeg * 0.25, threshold: 38, reason: 'Étude comparative complète, valeur pour Asclépios.' },
+    { id: 'twins_survivor', score: state.creature.personality.trust * 0.4 + state.creature.personality.attachment * 0.3 + state.creature.needs.tissue * 0.3, threshold: 0, needsDeath: true, reason: 'L’un des jumeaux est mort ; l’autre reste.' }
+  ];
+  const usable = defs.filter((d) => (!d.needsBoth || alive) && (!d.needsDeath || !alive));
+  const qualified = usable.some((d) => d.score >= d.threshold);
+  const fallbackId = qualified ? null : usable.reduce((best, d) => (d.score / (d.threshold || 1) > best.score / (best.threshold || 1) ? d : best), usable[0]).id;
+  return defs.map((d) => {
+    const allowed = usable.includes(d);
+    const available = allowed && (d.score >= d.threshold || d.id === fallbackId);
+    return {
+      ...clone(ENDINGS[d.id]), id: d.id, score: round(d.score, 1), available, fallback: d.id === fallbackId,
+      reason: !allowed ? (d.needsBoth ? 'Exige deux sujets vivants.' : 'Exige la mort de l’un des jumeaux.') : d.score >= d.threshold ? d.reason : d.id === fallbackId ? d.reason + ' Aucun arc n’a franchi son seuil ; cette orientation reste la plus aboutie.' : d.reason + ' Score requis ' + d.threshold + ', actuel ' + round(d.score) + '.'
+    };
+  });
+}
+
+function sanitizeTwin(input, state) {
+  if (!isRecord(input)) return null;
+  const partIds = isRecord(input.partIds) ? Object.fromEntries(SLOT_DEFS.map((slot) => [slot.id, safeIdentifier(input.partIds[slot.id])])) : twinPartSelection(state);
+  const other = sanitizeCreature(input.other, partIds, state.market);
+  if (!other) return null;
+  other.id = safeIdentifier(input.other?.id) || other.id + '-b';
+  const attention = {};
+  for (const [id, value] of Object.entries(isRecord(input.attention) ? input.attention : {})) {
+    if ([state.creature.id, other.id].includes(id)) attention[id] = finiteInteger(value, 0, 0, 1000);
+  }
+  return {
+    other, partIds,
+    bond: round(finiteNumber(input.bond, 30, 0, 100), 1),
+    rivalry: round(finiteNumber(input.rivalry, 10, 0, 100), 1),
+    imitation: round(finiteNumber(input.imitation, 0, 0, 100), 1),
+    attention,
+    dead: input.dead ? other.id : null,
+    deadName: safeText(input.deadName, '', 28)
+  };
 }

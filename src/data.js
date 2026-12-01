@@ -1,4 +1,5 @@
-export const GAME_VERSION = '1.11.0';
+import { TWIN_EVENTS, TWIN_ENDINGS } from './twins.js';
+export const GAME_VERSION = '1.12.0';
 export const CAMPAIGN_DAYS = 14;
 
 export const DIFFICULTIES = [
@@ -239,3 +240,7 @@ export const TUTORIAL_STEPS = [
   { id: 'outside', title: 'Le monde observe', text: 'Les sorties rapportent des ressources mais augmentent la suspicion. Le laboratoire doit rester crédible.' },
   { id: 'goal', title: 'Quatorze jours', text: 'Stabilisez le sujet jusqu’au jour 14. La conclusion dépendra de sa santé, de son autonomie et de vos choix.' }
 ];
+
+// Acte II : événements et fins des Jumeaux (src/twins.js), filtrés par state.act.
+RANDOM_EVENTS.push(...TWIN_EVENTS);
+Object.assign(ENDINGS, TWIN_ENDINGS);
