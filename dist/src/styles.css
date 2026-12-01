@@ -1208,3 +1208,59 @@ html.high-contrast .surface-room rect { stroke:#fff; }
 .achievement-list, .archive-list { font-size:.62rem; display:grid; gap:4px; padding-left:16px; }
 .achievement-list li { color:var(--faint); } .achievement-list li.met { color:#9bbd9c; }
 .archive-list .missing { color:var(--faint); }
+
+/* Sorties jouables : plan d’infiltration (vue tactique légèrement inclinée, 2.5D) */
+.modal-backdrop:has(.xlayout) { animation: none; }
+.modal:has(.xlayout) { width: min(100%, 1180px); max-width: 1180px; animation: none; background-color: #0d1213; background-image: none; }
+@media (max-width: 640px) { .xlayout, .xpanel, .xlog { margin-inline: 12px; } }
+.xlayout, .xpanel, .xlog { margin-inline: 24px; }
+.xheader .xobjective { margin: .35rem 0 0; color: #c7d9c5; }
+.xlayout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 1rem; align-items: start; margin-top: .75rem; }
+.xmap-wrap { perspective: 900px; overflow: auto; }
+.xmap { --xt: clamp(22px, 3.2vw, 38px); display: grid; gap: 1px; background: #060809; padding: 6px; border: 1px solid #1b2425; transform: rotateX(16deg); transform-origin: 50% 100%; width: max-content; margin: 0 auto; }
+.xt { width: var(--xt); height: var(--xt); display: grid; place-items: center; font-size: calc(var(--xt) * .55); line-height: 1; background: #0d1213; color: #c7d9c5; position: relative; }
+.xt.wall { background: #34423f; box-shadow: inset 0 -6px 0 #1b2425, inset 0 2px 0 #4b5b57; }
+.xt.creak { background: #2a2418; }
+.xt.creak::after { content: '≈'; position: absolute; opacity: .35; font-size: .8em; }
+.xt.hide { background: #101617; outline: 2px dashed #8fa390; outline-offset: -4px; }
+.xt.water { background: #0e2229; color: #c7d9c5; }
+.xt.water::after { content: '∿'; position: absolute; opacity: .3; }
+.xt.tomb { background: #1b2425; box-shadow: inset 0 -3px 0 #060809; border-radius: 4px 4px 0 0; }
+.xt.door { background: #3a2a22; }
+.xt.door.open { background: #c4aa72; }
+.xt.decor { background: #18211a; }
+.xt.revenant { background: #101617; }
+.xt.revenant::after { content: '☗'; color: #8fa390; }
+.xt.unknown { background: #000; }
+.xt.dim { filter: brightness(.45); }
+.xt.seen { background: #3a1f1d; }
+.xt.seen.creak { background: #4a2620; }
+.xt.search { color: #c4aa72; font-weight: 700; }
+.xt.special { color: #c4aa72; }
+.xt.target { color: #c4aa72; box-shadow: inset 0 0 0 2px #c4aa72; }
+.xt.guard { color: #ba6f68; font-weight: 700; background: #3a1f1d; }
+.xt.subject { color: #8fa390; font-weight: 700; }
+.xt.player { color: #060809; background: #c7d9c5; border-radius: 50%; font-weight: 700; }
+.xlegend { font-size: .78rem; color: #8fa390; margin: .5rem 0 0; text-align: center; }
+.xside { display: grid; gap: .55rem; }
+.xmeter { display: grid; grid-template-columns: 4.5rem 1fr 2.2rem; gap: .4rem; align-items: center; font-size: .85rem; }
+.xbar { height: 8px; background: #1b2425; border: 1px solid #060809; }
+.xbar i { display: block; height: 100%; background: #8fa390; }
+.xmeter.alert .xbar i { background: #c4aa72; }
+.xmeter.danger .xbar i { background: #ba6f68; }
+.xmeter.battery .xbar i { background: #c7d9c5; }
+.xpad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-areas: ". up ." "left wait right" ". down ."; gap: .3rem; }
+.xpad .xup { grid-area: up; } .xpad .xleft { grid-area: left; } .xpad .xwait { grid-area: wait; } .xpad .xright { grid-area: right; } .xpad .xdown { grid-area: down; }
+.xactions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.xkeys { font-size: .78rem; }
+.xthreats { margin: 0; padding-left: 1.1rem; color: #ba6f68; font-size: .85rem; }
+.xpanel { border: 1px solid #c4aa72; padding: .75rem 1rem; margin-top: .9rem; background: #101617; }
+.xpanel h3 { margin: 0 0 .4rem; }
+.xgestures { display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; padding-left: 1.2rem; }
+.xkeypad { display: grid; grid-template-columns: repeat(5, minmax(2.6rem, 1fr)); gap: .3rem; max-width: 320px; }
+.xcode { letter-spacing: .4em; font-family: monospace; color: #c4aa72; }
+.xclues { margin: .3rem 0 .6rem; padding-left: 1.1rem; font-size: .9rem; }
+.xlog { min-height: 2.2rem; margin-top: .6rem; font-size: .9rem; color: #c7d9c5; }
+.xlog p { margin: .15rem 0; }
+@media (max-width: 860px) { .xlayout { grid-template-columns: 1fr; } .xmap { --xt: clamp(13px, 4.1vw, 30px); transform: none; } }
+@media (prefers-reduced-motion: reduce) { .xmap { transform: none; } }

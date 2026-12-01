@@ -70,7 +70,7 @@ Chaque fin est consignée et influence les actes suivants (retour de Lazarus, re
 
 **Systèmes**
 - Faits en 1.17.0 : toucher, crises, greffe secondaire, donneurs procéduraux, arbre de savoir, archives, succès, codex, difficulté Autopsie et 6 sorties hors du labo. Le contenu reste partiel : 30 succès sur les 60 prévus, 20 archives sur 40.
-- Sorties hors du labo : ce sont des séquences textuelles illustrées. Il n’y a pas encore de vue 2.5D explorable.
+- Sorties hors du labo : jouables en infiltration au tour par tour depuis 1.18.0. Le plan est dessiné en tuiles CSS, sans sprites : voir docs/bible/10 §7.
 - Générations : l’équilibrage à long terme est fragile. En simulation, la suspicion fait souvent échouer avant la saison 3 en Protocole.
 
 **Équilibrage et validation**

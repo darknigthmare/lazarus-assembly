@@ -153,6 +153,26 @@ Variantes explicites : uniquement pour les nœuds qui ont un champ explicit dans
 - Provenances (3) : légale → registre fermé ; grise → dossier sans étiquette ; criminelle → glacière cadenassée.
 - Gestes de toucher (3) et crise : examiner → doigt sur une couture ; rassurer → paume ; soigner → compresse ; crise → main levée devant un visage.
 
+## 7. Tuiles des sorties jouables (plan tactique, 64×64 PNG)
+
+Les plans des sorties (src/excursions.js) sont aujourd’hui dessinés en CSS. Un jeu de tuiles permettrait de les illustrer sans changer les règles. La vue est de dessus, légèrement inclinée, avec une lumière zénithale faible et la palette du §0. Les tuiles doivent se raccorder sans couture.
+
+> Tuile de jeu 64×64 pour LAZARUS // ASSEMBLY, vue de dessus légèrement inclinée, [BASE STANDARD], raccord parfait sur les 4 bords, aucun texte. Matière : <matière>.
+
+| Tuile | Matière |
+|---|---|
+| tiles/floor_parquet, tiles/floor_creak | Vieux parquet ciré d’immeuble ; variante aux lames disjointes et plus sombres (plancher qui grince). |
+| tiles/floor_dock, tiles/water | Béton de quai mouillé ; eau noire de la Lys avec un reflet sodium. |
+| tiles/floor_grass, tiles/tomb | Herbe rase de cimetière la nuit ; pierre tombale vue de dessus, mousse. |
+| tiles/floor_lino, tiles/shelf | Lino d’hôpital usé ; étagère d’archives vue de dessus avec cartons. |
+| tiles/floor_villa, tiles/plant | Carrelage de villa ancienne ; pot de plante morte. |
+| tiles/wall_*, tiles/door_closed, tiles/door_open | Murs assortis à chaque lieu (enduit, tôle, pierre, béton) ; porte de voisin fermée, et entrouverte avec un rai de lumière ambrée. |
+| tiles/hide | Recoin d’ombre (renfoncement, caveau, pile de palettes), lisible comme cachette. |
+| tokens/player, tokens/subject, tokens/guard_*, tokens/dog, tokens/boat | Jetons de 64×64 vus de dessus. Variante de garde avec une lampe torche dont le cône est sur un calque séparé. |
+| fx/vision_cone | Halo rouge sourd #ba6f68 semi-transparent, superposable. |
+
+Variante explicite : glacière ouverte (night_market), tombe retournée (cemetery_vigil), compresses tachées (river_bridge).
+
 ## 6. Checklist de recette (par lot)
 - [ ] Fichier au bon chemin et à la bonne taille ; poids sous le plafond.
 - [ ] Version explicite au cadrage identique (superposition à 50 %).

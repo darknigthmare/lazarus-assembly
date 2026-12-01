@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.0 — Sorties jouables
+
+- les 6 sorties deviennent des **missions d’infiltration au tour par tour** sur un plan : rondes, cônes de vision, jauge d’alerte, bruit, planchers qui grincent, portes de voisins, cachettes, fouilles, et sujet qui vous suit ;
+- une **mécanique propre à chaque sortie** : marchandage avec un revendeur, filature dans le noir, relève de garde, salut des revenants à reproduire, lampe qui s’épuise et coffre à combinaison ;
+- scènes narratives réécrites pour s’emboîter avec le plan (choix qui changent la discrétion, le bruit, les gardes) ; bilan de discrétion ;
+- clavier, manette et lecteur d’écran ; anglais ; axe sans violation ; 118 tests, dont un joueur automatique qui termine chaque sortie.
+
 ## 1.17.0 — Systèmes transverses et sorties hors du labo
 
 - **donneurs procéduraux** (prénom, âge, métier, cause, trait) et **provenance** légale, grise ou criminelle, avec effets sur le prix, l’éthique et la suspicion ;

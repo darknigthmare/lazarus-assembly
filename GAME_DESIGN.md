@@ -393,9 +393,27 @@ Règles dans src/meta.js et src/excursions.js.
 - **Arbre de savoir** : 12 nœuds en 3 branches (Chirurgie, Soin, Clandestinité), achetés avec des points de savoir gagnés à chaque fin d’acte (5 + 10 % de la recherche).
 - **Archives LAZARE** (20), **succès** (30) et **codex des donneurs** : ils persistent dans la campagne. Une archive peut tomber en mission (10 %), en sortie ou à l’écoute des bandes.
 - **Difficulté Autopsie** (Nouvelle partie+) : débloquée après une fin de campagne. Réanimation sans assistance, dégradation ×1,3.
-- **Sorties scénarisées** : 6 séquences hors du laboratoire, en plusieurs étapes, avec tests d’aptitude du sujet. Chacune se joue une fois par partie, selon l’acte et le jour : la chambre de Lucas, le marché des quais, la veillée au cimetière, les archives de l’hôpital, sous le pont de la Lys (si les revenants libres existent), la maison d’Ilse Halden.
+- **Sorties scénarisées** : 6 séquences hors du laboratoire (devenues jouables en 1.18.0, voir §29). Chacune se joue une fois par partie, selon l’acte et le jour : la chambre de Lucas, le marché des quais, la veillée au cimetière, les archives de l’hôpital, sous le pont de la Lys (si les revenants libres existent), la maison d’Ilse Halden.
 - Écarts avec la bible étendue : 05_CONTENT_CATALOG prévoit 60 succès et 40 archives. Cette version en livre 30 et 20 ; la suite reste à écrire.
 - Prompts de production : docs/bible/10_SPRITE_PROMPTS_CODEX.md (images, Codex) et 11_MUSIC_PROMPTS_FLOW.md (musique, Google Flow Music, non intégrée : voir l’avertissement sur 07_AUDIO).
+
+## 29. Sorties jouables (1.18.0)
+
+Moteur dans src/excursion-play.js, plans et scènes dans src/excursions.js. C’est l’application de la « Surface » (bible 04 §4) : de l’infiltration sociale, sans combat.
+- **Plan au tour par tour** : une grille de 19 colonnes sur 8 à 10 lignes, vue tactique légèrement inclinée. Chaque déplacement est un tour. En mode « se faufiler », une case coûte 2 tours et ne fait presque aucun bruit. Il n’y a aucun minuteur réel.
+- **Gardes et vision** : chaque garde suit une ronde. Son cône de vision a une portée de 2 à 4 cases et s’élargit avec la distance ; les murs le bloquent. Quand on est vu, l’alerte monte (+34 en marchant, +20 en se faufilant), puis elle redescend de 8 par tour. À 100, on est repéré : la sortie s’arrête, avec +8 de suspicion et +10 de stress, plus des effets propres à la sortie.
+- **Bruit** : un pas fait 6 de bruit, un plancher qui grince 35 (8 en se faufilant), un chargement +10. Au-delà de 40, les portes des voisins s’ouvrent (+30 d’alerte) ; au-delà de 50, les gardes proches se retournent. Les chiens entendent dès 25.
+- **Cachettes** (▣) : on y est invisible, et le sujet aussi s’il est collé à vous. **Fouilles** : objets, archives et bonus aux tests des scènes. Un indice « ? » s’affiche si la perception du sujet suffit.
+- **Scènes** : des points ✦ sur le plan déclenchent les scènes narratives. Leurs choix modifient le plan : discrétion, bruit, chargement, gardes neutralisés. Après la dernière scène, il faut regagner la sortie ⇱.
+- **Mécanique propre à chaque sortie** :
+  - chambre de Lucas : planchers qui grincent et voisins aux aguets ;
+  - marché des quais : marchandage (prix, plancher, patience) et glacières ;
+  - cimetière : filature du sujet dans le noir (lanterne), aube au tour 60 ;
+  - archives de l’hôpital : fouilles longues et relève qui ajoute un garde au tour 45 ;
+  - pont de la Lys : projecteur de la vedette et salut des revenants à reproduire de mémoire ;
+  - maison Halden : obscurité, pile de lampe, indices et coffre à combinaison.
+- **Bilan de discrétion** : Fantôme, Discret, Remarqué ou Bruyant. Une sortie « Fantôme » retire 2 de suspicion.
+- **Accessibilité** : clavier (flèches, ZQSD/WASD, Espace, C, E), boutons à l’écran, manette par focus, description textuelle du plan et des menaces, inclinaison supprimée en mouvement réduit.
 
 ## 16. Extensions envisagées
 

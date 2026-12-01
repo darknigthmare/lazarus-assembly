@@ -9,7 +9,8 @@ import { FACTIONS, TAPES, ACT5_CINEMATIC } from './caisson.js';
 import { GEN_RULES, ROLES, ROOMS_GEN, GEN_CINEMATIC } from './generations.js';
 import { PROVENANCES, TOUCH_MODES, KNOWLEDGE_NODES, ARCHIVES, ACHIEVEMENTS, CRISIS_RULES } from './meta.js';
 import { EXCURSIONS } from './excursions.js';
-import { touchAvailability, touchBody, crisisAvailability, crisisSequence, resolveCrisis, graftOffers, graftAvailability, graftModule, availableExcursions, excursionAvailability, startExcursion, chooseExcursion, excursionChoiceAvailability, abandonExcursion } from './logic.js';
+import { touchAvailability, touchBody, crisisAvailability, crisisSequence, resolveCrisis, graftOffers, graftAvailability, graftModule, availableExcursions, excursionAvailability, startExcursion, chooseExcursion, excursionChoiceAvailability, abandonExcursion, excursionAction, getStatValue } from './logic.js';
+import { GESTURES, tileAt, visionTiles, expandPath, isVisibleTile, isKnownTile, searchAt, specialAt, searchHint, haggleFloor, stealthRating } from './excursion-play.js';
 import { knowledgeAvailability, buyKnowledge } from './campaign.js';
 import { communityMembers, communityCapacity, setActiveMember, setRole, roomAvailability, buildRoom, newMemberAvailability, addMember, repairAvailability, repairMember, seasonStatus, seasonIndex, endLineage } from './logic.js';
 import { tapeAvailability, listenTape, negotiationAvailability, negotiate, flagActive } from './logic.js';
@@ -110,6 +111,7 @@ let lastTouch = '';
 let graftSlot = 'leftArm';
 let activeCrisis = null;
 let excursionText = '';
+let excursionLines = [];
 let activePrologue = null;
 let campaignCache = loadCampaign();
 let activeDialogue = null;
@@ -1090,19 +1092,147 @@ function renderGraftPanel() {
 function renderExcursionsPanel() {
   const list = availableExcursions(state);
   if (!list.length) return '';
-  return `<section class="excursions-panel" aria-labelledby="excursions-title"><h3 id="excursions-title">Sorties scénarisées</h3><p class="member-stats">Des séquences jouables hors du laboratoire, une fois par partie chacune.</p><div class="source-grid">${list.map((ex) => { const a = excursionAvailability(state, ex.id); const done = state.excursions.done.includes(ex.id); return `<article class="source-card panel ${done ? 'locked' : ''}"><header><h3>${escapeHtml(ex.title)}</h3><span>${formatDuration(ex.time)}</span></header><p class="faction-leader">${escapeHtml(ex.place)}</p><p>${escapeHtml(ex.summary)}</p><small>${ex.withSubject ? 'Avec le sujet' : 'Seul'}</small><button class="button primary compact" data-action="excursion-start" data-id="${ex.id}" ${disabledAttributes(a)}>${done ? 'TERMINÉE' : 'PARTIR'}</button>${a.available || done ? '' : `<small class="unavailable">${escapeHtml(a.reason)}</small>`}</article>`; }).join('')}</div></section>`;
+  return `<section class="excursions-panel" aria-labelledby="excursions-title"><h3 id="excursions-title">Sorties jouables</h3><p class="member-stats">Des missions d’infiltration au tour par tour hors du laboratoire, une fois par partie chacune. Être repéré n’est jamais mortel : la sortie s’arrête et la suspicion monte.</p><div class="source-grid">${list.map((ex) => { const a = excursionAvailability(state, ex.id); const done = state.excursions.done.includes(ex.id); return `<article class="source-card panel ${done ? 'locked' : ''}"><header><h3>${escapeHtml(ex.title)}</h3><span>${formatDuration(ex.time)}</span></header><p class="faction-leader">${escapeHtml(ex.place)}</p><p>${escapeHtml(ex.summary)}</p><p class="member-stats">${escapeHtml(ex.gameplay)}</p><small>${ex.withSubject ? 'Avec le sujet' : 'Seul'}</small><button class="button primary compact" data-action="excursion-start" data-id="${ex.id}" ${disabledAttributes(a)}>${done ? 'TERMINÉE' : 'PARTIR'}</button>${a.available || done ? '' : `<small class="unavailable">${escapeHtml(a.reason)}</small>`}</article>`; }).join('')}</div></section>`;
 }
 
 function renderExcursionModal() {
   const active = state.excursions.active;
   const ex = EXCURSIONS.find((e) => e.id === active.id);
+  if (!active.node) return renderExcursionMap(ex, active.run);
   const node = ex.nodes[active.node];
   const explicit = explicitEnabled(state) && node.explicit;
   const src = ART[node.art[0]]?.[node.art[1]] || artFor(node.art[0], node.art[1]);
-  const content = `<header class="modal-header event-header has-art">${gameArt(src, 'modal-header-art', { width: 1200, height: 675 })}<p class="eyebrow">SORTIE // ${escapeHtml(ex.place.toUpperCase())}</p><h2 id="modal-title">${escapeHtml(ex.title)}</h2>${excursionText ? `<p class="dialogue-close">${escapeHtml(excursionText)}</p>` : ''}<p>${escapeHtml(node.text)}</p>${explicit ? `<p class="explicit-note">${escapeHtml(node.explicit)}</p>` : ''}</header>
-    <div class="event-choices">${node.choices.map((choice, index) => { const a = excursionChoiceAvailability(state, choice); return `<button data-action="excursion-choice" data-choice="${choice.id}" ${disabledAttributes(a)}><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(choice.label)}</strong>${choice.check ? `<small>Test : ${escapeHtml(humanizeStat(choice.check.stat))} ${choice.check.min}</small>` : ''}${choice.costs ? resourceCost(choice.costs) : ''}</div></button>`; }).join('')}</div>
+  const content = `<header class="modal-header event-header has-art">${gameArt(src, 'modal-header-art', { width: 1200, height: 675 })}<p class="eyebrow">SORTIE // ${escapeHtml(ex.place.toUpperCase())}</p><h2 id="modal-title">${escapeHtml(ex.title)}</h2>${excursionLines.length ? `<p class="dialogue-close">${escapeHtml(excursionLines.join(' '))}</p>` : ''}${excursionText ? `<p class="dialogue-close">${escapeHtml(excursionText)}</p>` : ''}<p>${escapeHtml(node.text)}</p>${explicit ? `<p class="explicit-note">${escapeHtml(node.explicit)}</p>` : ''}</header>
+    <div class="event-choices">${node.choices.map((choice, index) => { const a = excursionChoiceAvailability(state, choice); return `<button data-action="excursion-choice" data-choice="${choice.id}" ${disabledAttributes(a)}><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(choice.label)}</strong>${choice.check ? `<small>Test : ${escapeHtml(humanizeStat(choice.check.stat))} ${choice.check.min}${active.run.bonus[choice.check.stat] ? `, bonus du terrain +${active.run.bonus[choice.check.stat]}` : ''}</small>` : ''}${choice.costs ? resourceCost(choice.costs) : ''}</div></button>`; }).join('')}</div>
     <footer class="modal-footer"><button class="text-button" data-action="excursion-abandon">Abandonner la sortie</button></footer>`;
   return modalFrame(content, { size: 'medium', closable: false });
+}
+
+const TILE_CLASS = { '#': 'wall', '.': 'floor', '~': 'creak', H: 'hide', w: 'water', T: 'tomb', D: 'door', '*': 'decor', r: 'revenant' };
+const TILE_LABEL = { wall: 'mur', floor: 'sol', creak: 'plancher qui grince', hide: 'cachette', water: 'eau', tomb: 'tombe', door: 'porte de voisin', decor: 'plantes mortes', revenant: 'revenant' };
+const OBJECTIVE_HINTS = { lazare: 'Fouillez les étagères pour trouver le carton LAZARE.', greeted: 'Rendez le salut des revenants, près du feu.', safeOpen: 'Trouvez la combinaison du coffre dans les pièces.' };
+const GUARD_ARROWS = { '0,-1': '▲', '0,1': '▼', '-1,0': '◀', '1,0': '▶' };
+
+function excursionObjective(ex, run) {
+  if (run.phase === 'exit') return 'Regagnez la sortie (⇱) sans vous faire repérer.';
+  const sc = ex.map.scenes[run.target];
+  if (!sc) return '';
+  if (sc.requires && !run.flags.includes(sc.requires)) return OBJECTIVE_HINTS[sc.requires] || 'Explorez les lieux.';
+  if (sc.subjectAt) return 'Suivez le sujet (◎) sans le perdre de vue.';
+  return 'Rejoignez le point marqué ✦.';
+}
+
+function guardFacingOf(ex, run, i) {
+  const vis = visionTiles(ex.map, ex.map.guards[i], run.guards[i]);
+  if (!vis.length) return '';
+  const pos = expandPath(ex.map.guards[i].path)[run.guards[i].i];
+  const [x, y] = vis[0].split(',').map(Number);
+  return GUARD_ARROWS[Math.sign(x - pos[0]) + ',' + Math.sign(y - pos[1])] || '●';
+}
+
+function renderExcursionMap(ex, run) {
+  const map = ex.map;
+  const vision = new Set();
+  const guardAt = new Map();
+  run.guards.forEach((gs, i) => {
+    if (!gs.active) return;
+    for (const k of visionTiles(map, map.guards[i], gs)) vision.add(k);
+    const p = expandPath(map.guards[i].path)[gs.i];
+    guardAt.set(p.join(','), { g: map.guards[i], arrow: guardFacingOf(ex, run, i) });
+  });
+  const target = run.phase === 'explore' ? map.scenes[run.target] : null;
+  const targetAt = target?.at && (!target.requires || run.flags.includes(target.requires)) ? target.at.join(',') : '';
+  const rows = map.rows.map((row, y) => [...row].map((ch, x) => {
+    const k = x + ',' + y;
+    const known = isKnownTile(run, map, x, y);
+    const lit = isVisibleTile(run, map, x, y);
+    if (!known) return '<span class="xt unknown" aria-hidden="true"></span>';
+    let cls = 'xt ' + (TILE_CLASS[ch] || 'floor');
+    let glyph = '';
+    let label = TILE_LABEL[TILE_CLASS[ch] || 'floor'];
+    if (ch === 'D' && run.opened.includes(k)) { cls += ' open'; label = 'porte entrouverte'; }
+    if (!lit) cls += ' dim';
+    if (lit && vision.has(k)) cls += ' seen';
+    const search = searchAt(ex, run, x, y);
+    if (search && !run.searched.includes(k) && lit) { glyph = searchHint(ex, run, search, envForUi()) ? '?' : '·'; cls += ' search'; label = search.label; }
+    const special = specialAt(ex, run, x, y);
+    if (special && lit) { glyph = special === 'haggle' ? '€' : special === 'gesture' ? '♨' : '▤'; cls += ' special'; label = special === 'haggle' ? map.haggle.label : special === 'gesture' ? 'le feu des revenants' : 'coffre mural'; }
+    if (k === targetAt) { glyph = '✦'; cls += ' target'; label = 'objectif'; }
+    if (run.phase === 'exit' && x === map.start[0] && y === map.start[1]) { glyph = '⇱'; cls += ' target'; label = 'sortie'; }
+    else if (x === map.start[0] && y === map.start[1] && !glyph) glyph = '⇱';
+    const guard = guardAt.get(k);
+    if (guard && lit) { glyph = guard.arrow || '●'; cls += ' guard'; label = guard.g.name; }
+    if (run.sub && run.sub[0] === x && run.sub[1] === y && !(run.x === x && run.y === y)) { glyph = '◎'; cls += ' subject'; label = 'le sujet'; }
+    if (run.x === x && run.y === y) { glyph = '◉'; cls += ' player'; label = 'vous'; }
+    return '<span class="' + cls + '" title="' + escapeHtml(label) + '">' + glyph + '</span>';
+  }).join('')).join('');
+  const here = searchAt(ex, run, run.x, run.y);
+  const canSearch = here && !run.searched.includes(run.x + ',' + run.y);
+  const special = specialAt(ex, run, run.x, run.y);
+  const env = envForUi();
+  const threats = run.guards.map((gs, i) => { if (!gs.active) return ''; const p = expandPath(map.guards[i].path)[gs.i]; if (!isVisibleTile(run, map, p[0], p[1])) return ''; const dx = p[0] - run.x, dy = p[1] - run.y; return map.guards[i].name + ' : ' + (Math.abs(dx) + Math.abs(dy)) + ' cases' + (dy < 0 ? ' au nord' : dy > 0 ? ' au sud' : '') + (dx < 0 ? ' à l’ouest' : dx > 0 ? ' à l’est' : ''); }).filter(Boolean);
+  const meter = (label, value, cls) => '<div class="xmeter ' + cls + '"><span>' + label + '</span><div class="xbar" role="meter" aria-label="' + label + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(value) + '"><i style="width:' + Math.round(value) + '%"></i></div><b>' + Math.round(value) + '</b></div>';
+  let panel = '';
+  if (special === 'haggle' && run.haggleOpen && run.haggle && !run.haggle.done) {
+    const floor = haggleFloor(ex, run, env);
+    panel = `<section class="xpanel" aria-labelledby="xp-title"><h3 id="xp-title">${escapeHtml(map.haggle.label)}</h3><p>Deux ampoules de stabilisant. Prix demandé : <strong>${run.haggle.price} crédits</strong>. Patience : ${'●'.repeat(Math.max(0, run.haggle.patience))}${'○'.repeat(Math.max(0, map.haggle.patience - run.haggle.patience))}.</p>${state.research >= 20 ? `<p class="member-stats">Votre expérience vous souffle sa vraie valeur : environ ${floor} crédits.</p>` : ''}<div class="xactions"><button class="button compact" data-action="excursion-play" data-op="haggle" data-arg="low">Offre basse (−30)</button><button class="button compact" data-action="excursion-play" data-op="haggle" data-arg="mid">Offre raisonnable (−15)</button><button class="button primary compact" data-action="excursion-play" data-op="haggle" data-arg="accept" ${state.credits < run.haggle.price ? 'disabled' : ''}>Accepter</button><button class="text-button" data-action="excursion-play" data-op="haggle" data-arg="leave">Partir</button></div></section>`;
+  } else if (special === 'gesture' && run.gestureOpen && run.gesture && run.gesture.stage !== 'done') {
+    if (run.gesture.stage === 'show') panel = `<section class="xpanel" aria-labelledby="xp-title"><h3 id="xp-title">Le salut des revenants</h3><p>L’un d’eux vous montre leur salut, lentement. Retenez l’ordre des gestes :</p><ol class="xgestures">${run.gestureSeq.map((g) => `<li><span aria-hidden="true">${GESTURES[g].glyph}</span> ${escapeHtml(GESTURES[g].label)}</li>`).join('')}</ol><button class="button primary compact" data-action="excursion-play" data-op="gesture-ready">J’ai retenu</button></section>`;
+    else panel = `<section class="xpanel" aria-labelledby="xp-title"><h3 id="xp-title">Rendre le salut</h3><p>Geste ${run.gesture.input.length + 1} sur ${run.gestureSeq.length}. Ils attendent.</p><div class="xactions">${Object.entries(GESTURES).map(([id, g]) => `<button class="button compact" data-action="excursion-play" data-op="gesture" data-arg="${id}"><span aria-hidden="true">${g.glyph}</span> ${escapeHtml(g.label)}</button>`).join('')}</div></section>`;
+  } else if (special === 'safe' && !run.flags.includes(map.safe.flag)) {
+    const clues = map.searches.filter((s) => s.item && run.found.includes(s.item) && /^d\d$|^note$/.test(s.item));
+    panel = `<section class="xpanel" aria-labelledby="xp-title"><h3 id="xp-title">Coffre mural</h3><p>Combinaison à trois chiffres : <strong class="xcode">${escapeHtml((run.code + '___').slice(0, 3))}</strong>${run.codeTries ? ` — ${run.codeTries} essai(s) manqué(s)` : ''}</p>${clues.length ? `<ul class="xclues">${clues.map((c) => `<li>${escapeHtml(c.text)}</li>`).join('')}</ul>` : '<p class="member-stats">Aucun indice pour l’instant. Fouillez les pièces.</p>'}<div class="xkeypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d) => `<button class="button compact" data-action="excursion-play" data-op="safe" data-arg="${d}">${d}</button>`).join('')}<button class="text-button" data-action="excursion-play" data-op="safe" data-arg="clear">Effacer</button></div></section>`;
+  }
+  const specialLabel = special === 'haggle' ? 'Marchander' : special === 'gesture' ? 'Approcher du feu' : '';
+  const specialOp = special === 'haggle' ? 'haggle-open' : special === 'gesture' ? 'gesture-open' : '';
+  const content = `<header class="modal-header xheader"><p class="eyebrow">SORTIE // ${escapeHtml(ex.place.toUpperCase())}</p><h2 id="modal-title">${escapeHtml(ex.title)}</h2><p class="xobjective"><strong>Objectif :</strong> ${escapeHtml(excursionObjective(ex, run))}</p></header>
+    <div class="xlayout">
+      <div class="xmap-wrap"><div class="xmap" role="img" aria-label="${escapeHtml('Plan : vous êtes en colonne ' + (run.x + 1) + ', ligne ' + (run.y + 1) + '. ' + excursionObjective(ex, run))}" style="grid-template-columns:repeat(${map.rows[0].length}, var(--xt))">${rows}</div>
+        <p class="xlegend" aria-hidden="true">◉ vous · ◎ sujet · ▲▶▼◀ regard d’un garde (cases rouges : vu) · ▣ cachette · ≈ plancher qui grince · ? à fouiller · ✦ objectif · ⇱ sortie</p></div>
+      <aside class="xside">
+        ${meter('Alerte', run.alert, run.alert >= 60 ? 'danger' : 'alert')}
+        ${meter('Bruit', run.noise, 'noise')}
+        ${run.battery !== null ? meter('Lampe', run.battery / 0.7, 'battery') : ''}
+        <p class="member-stats">Tour ${run.turn} · ${run.sneak ? 'Se faufiler (2 tours par case, presque sans bruit)' : 'Marcher'}${map.wander ? ' · Perdu de vue : ' + run.lost : ''} · Discrétion : ${stealthRating(run)}</p>
+        <div class="xpad" role="group" aria-label="Déplacements">
+          <button class="button compact xup" data-action="excursion-play" data-op="move" data-arg="up" aria-label="Haut">↑</button>
+          <button class="button compact xleft" data-action="excursion-play" data-op="move" data-arg="left" aria-label="Gauche">←</button>
+          <button class="button compact xwait" data-action="excursion-play" data-op="wait">Attendre</button>
+          <button class="button compact xright" data-action="excursion-play" data-op="move" data-arg="right" aria-label="Droite">→</button>
+          <button class="button compact xdown" data-action="excursion-play" data-op="move" data-arg="down" aria-label="Bas">↓</button>
+        </div>
+        <div class="xactions">
+          <button class="button compact" data-action="excursion-play" data-op="sneak" aria-pressed="${run.sneak}">${run.sneak ? 'Marcher' : 'Se faufiler'}</button>
+          <button class="button compact" data-action="excursion-play" data-op="search" ${canSearch ? '' : 'disabled'}>Fouiller${canSearch ? ' : ' + escapeHtml(here.label) : ''}</button>
+          ${specialOp ? `<button class="button primary compact" data-action="excursion-play" data-op="${specialOp}">${specialLabel}</button>` : ''}
+        </div>
+        <p class="member-stats xkeys">Clavier : flèches, ZQSD ou WASD · Espace : attendre · C : se faufiler · E : fouiller ou interagir</p>
+        ${threats.length ? `<ul class="xthreats" aria-label="Menaces visibles">${threats.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>` : ''}
+      </aside>
+    </div>
+    ${panel}
+    <div class="xlog" aria-live="polite">${excursionLines.map((l) => `<p>${escapeHtml(l)}</p>`).join('')}</div>
+    <footer class="modal-footer"><button class="text-button" data-action="excursion-abandon">Abandonner la sortie</button></footer>`;
+  return modalFrame(content, { size: 'large', closable: false });
+}
+
+function envForUi() {
+  return { stat: (k) => (state?.creature ? Number(getStatValue(state, k)) : 0), research: state?.research || 0 };
+}
+
+function excursionPlay(op, arg) {
+  const result = excursionAction(state, op, arg);
+  if (!result.ok) { audio.error(); excursionLines = [result.reason]; render(); return; }
+  excursionLines = result.texts || [];
+  if (op === 'move' || op === 'wait') audio.click?.();
+  persist(); render();
+  if (result.ended) {
+    excursionLines = [];
+    if (result.spotted) toast('Repéré : la sortie s’arrête là.', 'danger');
+    else toast('Sortie terminée — discrétion : ' + result.rating + '.', 'success');
+  }
+  const again = modalRoot.querySelector('[data-op="' + op + '"]' + (arg && op === 'move' ? '[data-arg="' + arg + '"]' : ''));
+  again?.focus({ preventScroll: true });
 }
 
 function renderCrisisModal() {
@@ -1568,15 +1698,20 @@ async function handleAction(element, event) {
       const result = startExcursion(state, element.dataset.id);
       if (!result.ok) return toast(result.reason, 'danger');
       excursionText = '';
+      excursionLines = [];
       persist(); render();
       break;
     }
     case 'excursion-choice': {
       const result = chooseExcursion(state, element.dataset.choice);
       if (!result.ok) return toast(result.reason, 'danger');
-      excursionText = result.ended ? '' : result.text;
+      excursionText = '';
+      excursionLines = result.text ? [result.text] : [];
       persist(); render();
-      if (result.ended) toast(result.text || 'Sortie terminée.', 'success');
+      break;
+    }
+    case 'excursion-play': {
+      excursionPlay(element.dataset.op, element.dataset.arg);
       break;
     }
     case 'excursion-abandon': {
@@ -1953,8 +2088,30 @@ function modalFocusableElements() {
     .filter((element) => !element.hasAttribute('hidden') && element.getAttribute('aria-hidden') !== 'true');
 }
 
+const EXCURSION_KEYS = { ArrowUp: ['move', 'up'], ArrowDown: ['move', 'down'], ArrowLeft: ['move', 'left'], ArrowRight: ['move', 'right'], z: ['move', 'up'], w: ['move', 'up'], s: ['move', 'down'], q: ['move', 'left'], a: ['move', 'left'], d: ['move', 'right'], ' ': ['wait'], c: ['sneak'], e: ['interact'] };
+function excursionKey(event) {
+  const active = state?.excursions?.active;
+  if (!active || active.node || activeCinematic || activeCrisis || event.ctrlKey || event.metaKey || event.altKey) return false;
+  const k = EXCURSION_KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+  if (!k) return false;
+  if (event.key === ' ' && event.target instanceof HTMLButtonElement) return false;
+  event.preventDefault();
+  if (k[0] === 'interact') {
+    const run = active.run;
+    const ex = EXCURSIONS.find((e) => e.id === active.id);
+    const sp = specialAt(ex, run, run.x, run.y);
+    if (sp === 'haggle') return excursionPlay('haggle-open'), true;
+    if (sp === 'gesture') return excursionPlay('gesture-open'), true;
+    excursionPlay('search');
+    return true;
+  }
+  excursionPlay(k[0], k[1]);
+  return true;
+}
+
 document.addEventListener('keydown', (event) => {
   if (activeCrisis && CRISIS_RULES.keys.includes(event.key)) { event.preventDefault(); crisisInput(event.key); return; }
+  if (excursionKey(event)) return;
   if (activeCinematic) {
     if (event.key === 'Escape') { event.preventDefault(); advanceCinematic(true); return; }
     if ([' ', 'ArrowRight'].includes(event.key) || (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement))) { event.preventDefault(); advanceCinematic(false); return; }
