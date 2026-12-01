@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://lazarus-assembly.vercel.app/sitemap.xml
