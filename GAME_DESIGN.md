@@ -306,6 +306,14 @@ Introduction au premier lancement (rejouable depuis le titre), ouverture du prot
 
 Des PNJ se présentent dans le panneau de dialogue (Mme Ferrand dès le jour 3 si la suspicion atteint 25 ; Vasquez dès le jour 2). Leurs réponses peuvent coûter des ressources et modifient une jauge de relation de -100 à 100. Les barks donnent une phrase d’ambiance selon l’état du sujet.
 
+## 22. Voie coercitive (1.11.0)
+
+Un sujet est **conditionné** quand son obéissance dépasse sa confiance d’au moins 15 points. En sortie, son obéissance compense alors ses aptitudes faibles (75 % de l’obéissance au minimum), et son état émotionnel pèse moins (discipline plutôt que confiance). Deux améliorations coercitives existent :
+- **Cage de contention** : +6 au seuil de fuite par niveau ; -3 éthique, -4 confiance et +4 peur à l’installation ;
+- **Collier GPS** : le malus de suspicion d’une sortie ratée passe de 1,55 à 1,2 ; -3 éthique, -3 confiance et +2 obéissance.
+
+Cibles npm run sim (stratégie « contrôle ») : Récit au moins 90 %, Protocole au moins 20 %, Survie au moins 5 %. C’est la voie la plus difficile, mais elle reste viable.
+
 ## 16. Extensions envisagées
 
 ### Mise à jour « Deuxième sujet »

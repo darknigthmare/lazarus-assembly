@@ -132,7 +132,9 @@ export const UPGRADES = [
   { id: 'neuralTutor', title: 'Tuteur neuro-cognitif', icon: '⌘', levelMax: 2, description: 'Augmente les gains de cognition, perception et empathie.', costs: [{ credits: 260, wiring: 5, research: 10 }, { credits: 480, wiring: 8, research: 22 }] },
   { id: 'audioRig', title: 'Système audio basse fréquence', icon: '♫', levelMax: 1, description: 'Débloque les séances sonores et réduit le stress ambiant.', costs: [{ credits: 120, wiring: 2 }] },
   { id: 'generator', title: 'Générateur de secours', icon: 'ϟ', levelMax: 2, description: 'Restaure automatiquement une partie de l’énergie chaque matin.', costs: [{ credits: 230, scrap: 4, wiring: 4 }, { credits: 420, scrap: 8, wiring: 6 }] },
-  { id: 'cameraBlind', title: 'Masquage administratif', icon: '◎', levelMax: 2, description: 'Réduit la suspicion quotidienne et les conséquences des sorties.', costs: [{ credits: 300, research: 9 }, { credits: 520, research: 20 }] }
+  { id: 'cameraBlind', title: 'Masquage administratif', icon: '◎', levelMax: 2, description: 'Réduit la suspicion quotidienne et les conséquences des sorties.', costs: [{ credits: 300, research: 9 }, { credits: 520, research: 20 }] },
+  { id: 'restraintCage', title: 'Cage de contention', icon: '▦', levelMax: 2, coercive: true, description: 'Barreaux scellés au béton. Réduit le risque de fuite (+6 au seuil par niveau). Coût moral à l’installation.', costs: [{ credits: 190, scrap: 8 }, { credits: 340, scrap: 12 }], onInstall: { ethics: -3, trust: -4, fear: 4 } },
+  { id: 'gpsCollar', title: 'Collier GPS de sortie', icon: '◉', levelMax: 1, coercive: true, description: 'Le sujet reste localisé et rappelable : une sortie ratée attire beaucoup moins l’attention (malus d’échec réduit de 1,55 à 1,2).', costs: [{ credits: 260, wiring: 4, research: 6 }], onInstall: { ethics: -3, trust: -3, obedience: 2 } }
 ];
 
 export const MISSION_TEMPLATES = [

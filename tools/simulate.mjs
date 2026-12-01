@@ -22,7 +22,7 @@ for (const diff of (process.env.TRACE?['standard']:['story','standard','survival
       const topic = L.availableDialogueTopics(s)[0];
       if (name !== 'negligent' && topic && L.dialogueAvailability(s).available) { L.beginDialogue(s, topic.id); let node='start'; for(let d=0;d<3;d++){ const t=topic.nodes[node]; const r=L.dialogueReply(s, topic.id, node, t.replies[name==='controle'?t.replies.length-1:0].id); if(r.nextNode) node=r.nextNode; else break;} dialogues++; continue; }
       if (name !== 'negligent' && L.investigationAvailability(s).available) { L.investigateDonor(s); continue; }
-      if (name!=='negligent') { let bought=false; for (const u of ['cameraBlind','soundproofing','coldUnit','filterPump']) { if (L.upgradeAvailability(s,u).available) { L.buyUpgrade(s,u); bought=true; break; } } if (bought) continue; }
+      if (name!=='negligent') { let bought=false; for (const u of (name==='controle' ? ['gpsCollar','cameraBlind','restraintCage','soundproofing','coldUnit'] : ['cameraBlind','soundproofing','coldUnit','filterPump'])) { if (L.upgradeAvailability(s,u).available) { L.buyUpgrade(s,u); bought=true; break; } } if (bought) continue; }
       const c = s.creature, nd = c.needs;
       const want = [];
       if (nd.nutrition < 40) want.push('feed');

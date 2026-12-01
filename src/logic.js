@@ -803,14 +803,20 @@ function missionSkillScore(state, mission, approach) {
   if (approach.operatorOnly) return 38 + state.research * 0.08;
   const creature = state.creature;
   const skills = mission.skills || [];
-  const values = skills.map((key) => getStatValue(state, key));
+  const disciplined = creature.attributes.obedience >= creature.personality.trust + 15;
+  // Un sujet conditionné exécute les consignes : l'obéissance compense une aptitude faible.
+  const values = skills.map((key) => (disciplined ? Math.max(getStatValue(state, key), creature.attributes.obedience * 0.75) : getStatValue(state, key)));
   const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 30;
   const biasBonus = (approach.skillBias || []).reduce((sum, key) => {
     if (!skills.includes(key)) return sum;
     return sum + getStatValue(state, key) * 0.08;
   }, 0);
   const condition = creature.needs.tissue * 0.08 + creature.needs.nutrition * 0.035 + creature.needs.hydration * 0.035;
-  const emotional = creature.personality.trust * 0.04 + creature.attributes.obedience * 0.03 - creature.needs.stress * 0.055;
+  // Voie coercitive (1.11.0) : un sujet conditionné réussit par la discipline plutôt que par la confiance.
+  const conditioned = creature.attributes.obedience >= creature.personality.trust + 15;
+  const emotional = conditioned
+    ? creature.attributes.obedience * 0.075 - creature.needs.stress * 0.035
+    : creature.personality.trust * 0.04 + creature.attributes.obedience * 0.03 - creature.needs.stress * 0.055;
   return average + biasBonus + condition + emotional;
 }
 
@@ -880,7 +886,7 @@ export function resolveMission(state, missionId, approachId = 'careful') {
 
   const isolation = 1 - (state.upgrades?.soundproofing || 0) * 0.15;
   const masking = 1 - (state.upgrades?.cameraBlind || 0) * 0.16;
-  const tierSuspicion = tier === 'failure' ? 1.55 : tier === 'partial' ? 1.15 : tier === 'exceptional' ? 0.72 : 1;
+  const tierSuspicion = tier === 'failure' ? (state.upgrades?.gpsCollar ? 1.2 : 1.55) : tier === 'partial' ? 1.15 : tier === 'exceptional' ? 0.72 : 1;
   const suspicionGain = Number(mission.suspicion || 0)
     * Number(approach.suspicionMod || 1)
     * tierSuspicion
@@ -932,6 +938,9 @@ export function buyUpgrade(state, upgradeId) {
   if (!availability.available) return { ok: false, reason: availability.reason };
   payCosts(state, availability.cost);
   state.upgrades[upgrade.id] = availability.level + 1;
+  if (upgrade.onInstall && state.creature) applyEffects(state, upgrade.onInstall);
+  else if (upgrade.onInstall?.ethics) state.ethics = round(state.ethics + upgrade.onInstall.ethics, 1);
+  if (upgrade.coercive) state.stats.coerciveActions += 1;
   addLog(state, `${upgrade.title} installé — niveau ${state.upgrades[upgrade.id]}.`, 'upgrade');
   return { ok: true, upgrade, level: state.upgrades[upgrade.id], cost: availability.cost };
 }
@@ -1026,7 +1035,8 @@ export function evaluateFailure(state) {
   if (state.phase !== 'raising' || !state.creature || state.ending) return state.ending;
   let endingId = null;
   const reinforcedDoorLevel = Math.floor(clamp(state.upgrades?.reinforcedDoor || 0, 0, 2));
-  const escapeThreshold = 82 + reinforcedDoorLevel * 7;
+  const cageLevel = Math.floor(clamp(state.upgrades?.restraintCage || 0, 0, 2));
+  const escapeThreshold = 82 + reinforcedDoorLevel * 7 + cageLevel * 6;
   if (state.creature.needs.tissue <= 0 || state.creature.needs.infection >= 100) endingId = 'collapse';
   else if (state.suspicion >= 100) endingId = 'raid';
   else if (

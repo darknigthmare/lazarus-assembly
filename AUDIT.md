@@ -27,7 +27,9 @@ Après la correction :
 
 Remarque : les chiffres « avant » viennent d'un robot qui n'achetait pas d'améliorations. Ceux d'« après » viennent d'une version améliorée du robot, qui en achète. Une partie de l'écart vient donc du robot et pas seulement de la correction.
 
-**Défaut restant (design)** : la voie coercitive (fin « Conditionné ») reste presque inaccessible en Protocole : 47 raids sur 60 parties. La faible confiance fait échouer les sorties, et un échec multiplie la suspicion par 1,55. Pistes à valider par le designer :
+**Corrigé en 1.11.0 (option C)** : le conditionnement soutient désormais les sorties, et la cage de contention et le collier GPS ont été ajoutés. Fins « Conditionné » en stratégie contrôle : Récit 93 %, Protocole 22 % (8 % avant), Survie 8 % (0 % avant). Elle reste la voie la plus exigeante.
+
+~~Défaut restant (design)~~ : la voie coercitive (fin « Conditionné ») reste presque inaccessible en Protocole : 47 raids sur 60 parties. La faible confiance fait échouer les sorties, et un échec multiplie la suspicion par 1,55. Pistes à valider par le designer :
 1. faire dépendre la réussite des sorties de l'obéissance plutôt que de la confiance pour un sujet conditionné ;
 2. ajouter des améliorations coercitives (cage, collier GPS) qui réduisent le risque de fuite ;
 3. ajouter un conseil contextuel (« Sortie sans le sujet » quand la confiance est faible).

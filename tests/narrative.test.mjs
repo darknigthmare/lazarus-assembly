@@ -131,3 +131,21 @@ test('les barks couvrent chaque contexte et chaque stade', () => {
   assert.ok(pickBark(creature, 'speech', 3));
   assert.notEqual(pickBark(creature, 'speech', 0), pickBark(creature, 'speech', 1));
 });
+
+test('voie coercitive : le conditionnement soutient les sorties et les améliorations coercitives agissent', () => {
+  const state = awakened('coerce');
+  state.missions = state.missions.length ? state.missions : L.generateDailyMissions(state);
+  const mission = state.missions[0];
+  state.creature.personality.trust = 5; state.creature.attributes.obedience = 20;
+  const before = L.missionForecast(state, mission.uid, 'careful').expectedScore;
+  state.creature.attributes.obedience = 80;
+  const after = L.missionForecast(state, mission.uid, 'careful').expectedScore;
+  assert.ok(after > before + 10, before + ' -> ' + after);
+  state.credits = 2000; state.inventory.scrap = 30; state.inventory.wiring = 10; state.research = 50;
+  const ethics = state.ethics; const trust = state.creature.personality.trust;
+  assert.equal(L.buyUpgrade(state, 'gpsCollar').ok, true);
+  assert.equal(L.buyUpgrade(state, 'restraintCage').ok, true);
+  assert.ok(state.ethics < ethics);
+  assert.ok(state.creature.personality.trust <= trust);
+  assert.equal(L.upgradeAvailability(state, 'gpsCollar').available, false);
+});
