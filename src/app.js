@@ -3,6 +3,9 @@ import { initGamepad, toggleFullscreen } from './gamepad.js';
 import { ENDINGS } from './data.js';
 import { CINEMATICS, endingCinematic } from './cinematics.js';
 import { DIALOGUE_TOPICS, DIALOGUE_RULES } from './dialogue.js';
+import { pickBark } from './barks.js';
+import { NPCS, NPC_TOPICS } from './dialogue.js';
+import { availableNpcVisits, replyAvailability, absoluteHour as gameHour } from './logic.js';
 import { availableDialogueTopics, dialogueAvailability, beginDialogue, dialogueReply, dialogueLine } from './logic.js';
 import { DONOR_FRAGMENTS, IDENTITY_RULES, IDENTITY_STANCES } from './identity.js';
 import { investigationAvailability, investigateDonor, identityFragments, identityStanceAvailability, chooseIdentityStance } from './logic.js';
@@ -996,22 +999,25 @@ function renderCinematic() {
 }
 
 function renderDialogueModal() {
-  const topic = DIALOGUE_TOPICS.find((item) => item.id === activeDialogue.topicId);
+  const topic = DIALOGUE_TOPICS.find((item) => item.id === activeDialogue.topicId) || NPC_TOPICS.find((item) => item.id === activeDialogue.topicId);
+  const npc = topic.npc ? NPCS[topic.npc] : null;
   const node = topic.nodes[activeDialogue.nodeId];
   const line = dialogueLine(state, node);
   const explicit = explicitEnabled(state) && line.explicit;
   const body = activeDialogue.closeText
     ? `<div class="dialogue-close"><p>${escapeHtml(activeDialogue.closeText)}</p></div><footer class="modal-footer"><button class="button primary" data-action="dialogue-end">Terminer la conversation</button></footer>`
-    : `<div class="dialogue-replies">${node.replies.map((reply, replyIndex) => `<button data-action="dialogue-reply" data-reply="${escapeHtml(reply.id)}"><span>${String(replyIndex + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(reply.text)}</strong>${reply.effects ? `<small>${escapeHtml(summarizeEffects(reply.effects))}</small>` : ''}</div></button>`).join('')}</div>`;
-  const content = `<header class="modal-header dialogue-header">${subjectPortrait('dialogue-portrait')}<p class="eyebrow">CONVERSATION // ${escapeHtml(topic.title.toUpperCase())} · ${escapeHtml(line.stage.label.toUpperCase())}</p><h2 id="modal-title">${escapeHtml(state.creature.name)}</h2><p class="dialogue-line">${escapeHtml(line.text)}</p>${explicit ? `<p class="explicit-note">${escapeHtml(line.explicit)}</p>` : ''}</header>${body}`;
+    : `<div class="dialogue-replies">${node.replies.map((reply, replyIndex) => `<button data-action="dialogue-reply" data-reply="${escapeHtml(reply.id)}" ${disabledAttributes(replyAvailability(state, reply))}><span>${String(replyIndex + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(reply.text)}</strong>${reply.costs ? resourceCost(reply.costs) : ''}${reply.effects ? `<small>${escapeHtml(summarizeEffects(reply.effects))}</small>` : ''}</div></button>`).join('')}</div>`;
+  const content = `<header class="modal-header dialogue-header">${npc ? brandMark('dialogue-portrait') : subjectPortrait('dialogue-portrait')}<p class="eyebrow">${npc ? escapeHtml(('Visite // ' + npc.role).toUpperCase()) : `CONVERSATION // ${escapeHtml(topic.title.toUpperCase())} · ${escapeHtml(line.stage.label.toUpperCase())}`}</p><h2 id="modal-title">${escapeHtml(npc ? npc.name : state.creature.name)}</h2><p class="dialogue-line">${escapeHtml(line.text)}</p>${explicit ? `<p class="explicit-note">${escapeHtml(line.explicit)}</p>` : ''}</header>${body}`;
   return modalFrame(content, { size: 'medium', closable: false });
 }
 
 function renderConversationPanel() {
   const availability = dialogueAvailability(state);
   const topics = availableDialogueTopics(state);
+  const visits = availableNpcVisits(state);
   const stage = dialogueLine(state, { line: {} }).stage;
-  return `<section class="conversation-panel panel" aria-labelledby="conversation-title"><div><p class="eyebrow">DIALOGUE // ${escapeHtml(stage.label.toUpperCase())}</p><h3 id="conversation-title">Parler avec ${escapeHtml(state.creature.name)}</h3><p>Une conversation dure ${formatDuration(DIALOGUE_RULES.time)}. Ses réponses dépendent de son langage, de sa confiance et de ce que vous lui avez déjà dit.</p></div>${availability.available ? `<div class="conversation-topics">${topics.map((topic) => `<button class="button secondary compact" data-action="start-dialogue" data-topic="${topic.id}">${escapeHtml(topic.title)}</button>`).join('')}</div>` : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</section>`;
+  const bark = pickBark(state.creature, stage.id, gameHour(state), explicitEnabled(state));
+  return `<section class="conversation-panel panel" aria-labelledby="conversation-title"><div><p class="eyebrow">DIALOGUE // ${escapeHtml(stage.label.toUpperCase())}</p><h3 id="conversation-title">Parler avec ${escapeHtml(state.creature.name)}</h3><p class="bark">${escapeHtml(bark)}</p><p>Une conversation dure ${formatDuration(DIALOGUE_RULES.time)}. Ses réponses dépendent de son langage, de sa confiance et de ce que vous lui avez déjà dit.</p></div>${availability.available ? `<div class="conversation-topics">${visits.map((topic) => `<button class="button primary compact" data-action="start-dialogue" data-topic="${topic.id}">${escapeHtml(topic.title)} · ${escapeHtml(NPCS[topic.npc].name)}</button>`).join('')}${topics.map((topic) => `<button class="button secondary compact" data-action="start-dialogue" data-topic="${topic.id}">${escapeHtml(topic.title)}</button>`).join('')}</div>` : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</section>`;
 }
 
 function renderEventModal() {

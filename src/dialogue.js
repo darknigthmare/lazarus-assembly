@@ -103,14 +103,48 @@ export const DIALOGUE_TOPICS = [
   }}
 ];
 
-export const DIALOGUE_TOPIC_IDS = new Set(DIALOGUE_TOPICS.map((topic) => topic.id));
+// Visites de PNJ : même moteur, interlocuteur différent, réplique unique (pas de stade).
+export const NPCS = {
+  ferrand: { name: 'Mme Ferrand', role: 'Voisine du rez-de-chaussée' },
+  vasquez: { name: 'Vasquez', role: 'Receleur des quais' }
+};
+
+const say = (text) => ({ gestural: text, fragments: text, speech: text });
+
+export const NPC_TOPICS = [
+  { id: 'ferrand_visit', npc: 'ferrand', title: 'On frappe à la porte', requires: { minDay: 3, suspicion: 25 }, nodes: {
+    start: { line: say('« Bonsoir docteur. Excusez-moi… vous travaillez la nuit ? J’entends des machines. Et parfois… une voix. »'), replies: [
+      { id: 'freezer', text: 'Un vieux congélateur et la radio, madame Ferrand.', effects: { suspicion: -4 }, relation: { ferrand: -2 }, close: 'Elle hoche la tête, pas tout à fait convaincue, et redescend.' },
+      { id: 'research', text: 'Je fais des recherches. Rien de dangereux.', effects: { suspicion: 2 }, relation: { ferrand: 4 }, next: 'lucas' },
+      { id: 'gaslight', text: 'Vous entendez des choses, madame Ferrand.', effects: { suspicion: 6, ethics: -1 }, relation: { ferrand: -8 }, close: 'Son visage se ferme. Le lendemain, elle parle au gardien.' }
+    ]},
+    lucas: { line: say('« Mon fils Lucas a disparu il y a trois semaines. La police dit qu’il est majeur, qu’il reviendra. Si vous voyez quelque chose… n’importe quoi… »'), explicit: '« On a retrouvé son vélo près des quais. Ils ont dit qu’il n’y avait pas de sang. Comme si c’était une bonne nouvelle. »', replies: [
+      { id: 'promise', text: 'Je vous préviendrai. Promis.', effects: { ethics: -1, stress: 2 }, relation: { ferrand: 6 }, close: 'Elle vous serre la main. Derrière la porte, quelqu’un respire très doucement.' },
+      { id: 'tea', text: 'Entrez boire un thé… à l’étage, chez vous.', effects: { suspicion: -6 }, relation: { ferrand: 8 }, close: 'Vous l’écoutez parler de Lucas pendant une heure. Vous retenez tout.' },
+      { id: 'close', text: 'Je suis désolé. Bonne nuit.', relation: { ferrand: -4 }, close: 'Vous refermez. Vous restez longtemps le front contre la porte.' }
+    ]}
+  }},
+  { id: 'vasquez_offer', npc: 'vasquez', title: 'Appel de Vasquez', requires: { minDay: 2 }, nodes: {
+    start: { line: say('« Docteur ! Arrivage frais ce matin. Ne me demandez pas d’où, je ne vous demande pas pourquoi. Deux stabilisants, prix d’ami. »'), replies: [
+      { id: 'buy', text: 'J’achète. 90 crédits.', costs: { credits: 90 }, effects: { stabilizer: 2, suspicion: 3 }, relation: { vasquez: 4 }, close: 'Un coursier dépose une glacière une heure plus tard. Elle est encore froide.' },
+      { id: 'where', text: 'D’où viennent-ils, exactement ?', effects: { ethics: 1 }, relation: { vasquez: -3 }, next: 'source' },
+      { id: 'refuse', text: 'Pas aujourd’hui.', relation: { vasquez: -1 }, close: '« Comme vous voulez. Les prix montent, docteur. Toujours. »' }
+    ]},
+    source: { line: say('« Une clinique qui ferme, des familles qui ne réclament pas. Tout le monde y gagne. Sauf ceux qui sont déjà morts, et ils ne se plaignent pas. »'), explicit: '« Une clinique qui ferme. Un incendie de squat. Un type sur les quais qui ne s’est pas relevé. Je ne tue personne, docteur, je ramasse. »', replies: [
+      { id: 'buy', text: 'J’achète quand même.', costs: { credits: 90 }, effects: { stabilizer: 2, suspicion: 3, ethics: -1 }, relation: { vasquez: 2 }, close: 'Vous payez. Vous évitez de regarder l’étiquette sur la glacière.' },
+      { id: 'leave', text: 'Raccrocher.', effects: { ethics: 1 }, relation: { vasquez: -4 }, close: 'Il rappelle deux fois. Vous ne décrochez pas.' }
+    ]}
+  }}
+];
+
+export const DIALOGUE_TOPIC_IDS = new Set([...DIALOGUE_TOPICS, ...NPC_TOPICS].map((topic) => topic.id));
 
 export function dialogueStage(cognition = 0) {
   return DIALOGUE_STAGES.find((stage) => cognition < stage.max) || DIALOGUE_STAGES.at(-1);
 }
 
 export function createDialogueState() {
-  return { seen: [], lastHour: -100 };
+  return { seen: [], lastHour: -100, relations: {} };
 }
 
 export function sanitizeDialogue(input) {
@@ -119,5 +153,9 @@ export function sanitizeDialogue(input) {
   base.seen = [...new Set((Array.isArray(input.seen) ? input.seen : []).filter((id) => DIALOGUE_TOPIC_IDS.has(id)))];
   const lastHour = Number(input.lastHour);
   base.lastHour = Number.isFinite(lastHour) && lastHour >= -100 && lastHour <= 1e6 ? lastHour : -100;
+  for (const id of Object.keys(NPCS)) {
+    const value = Number(input.relations?.[id]);
+    if (Number.isFinite(value)) base.relations[id] = Math.max(-100, Math.min(100, Math.round(value)));
+  }
   return base;
 }

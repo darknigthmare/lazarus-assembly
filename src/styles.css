@@ -1094,3 +1094,4 @@ html.explicit-mode .cinematic-art { filter:sepia(.7) hue-rotate(-40deg) saturate
 .campaign-lock { font-family:var(--mono, monospace); font-size:.58rem; color:var(--faint); letter-spacing:.14em; }
 .campaign-result { margin-top:6px; color:var(--text); }
 .campaign-result em { color:#c4aa72; font-style:normal; }
+.bark { font-style:italic; color:#c4aa72; margin:4px 0; }

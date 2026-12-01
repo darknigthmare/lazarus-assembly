@@ -12,7 +12,7 @@ import {
   SLOT_DEFS,
   UPGRADES
 } from './data.js';
-import { DIALOGUE_RULES, DIALOGUE_TOPICS, createDialogueState, dialogueStage, sanitizeDialogue } from './dialogue.js';
+import { NPC_TOPICS, DIALOGUE_RULES, DIALOGUE_TOPICS, createDialogueState, dialogueStage, sanitizeDialogue } from './dialogue.js';
 import { DONOR_FRAGMENTS, IDENTITY_RULES, IDENTITY_STANCES, createIdentityState, sanitizeIdentity } from './identity.js';
 
 // Équilibrage 1.9.0 (npm run sim) : 1,5 → 3 par jour ; voir AUDIT.md.
@@ -1817,13 +1817,27 @@ export function availableDialogueTopics(state) {
   return DIALOGUE_TOPICS.filter((topic) => topicEligible(state, topic));
 }
 
+export function availableNpcVisits(state) {
+  if (!state.creature || state.phase !== 'raising') return [];
+  return NPC_TOPICS.filter((topic) => topicEligible(state, topic));
+}
+
+function findTopic(id) {
+  return DIALOGUE_TOPICS.find((item) => item.id === id) || NPC_TOPICS.find((item) => item.id === id);
+}
+
+export function replyAvailability(state, reply) {
+  if (reply?.costs && !canAfford(state, reply.costs)) return { available: false, reason: costReason(state, reply.costs) };
+  return { available: true, reason: '' };
+}
+
 export function dialogueAvailability(state) {
   state.dialogue ||= createDialogueState();
   if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
   if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
   const wait = DIALOGUE_RULES.cooldownHours - (absoluteHour(state) - state.dialogue.lastHour);
   if (wait > 0) return { available: false, reason: 'Il a besoin de silence. Nouvelle conversation dans ' + formatDuration(wait) + '.' };
-  if (!availableDialogueTopics(state).length) return { available: false, reason: 'Aucun nouveau sujet de conversation pour l’instant : faites-le progresser.' };
+  if (!availableDialogueTopics(state).length && !availableNpcVisits(state).length) return { available: false, reason: 'Aucun nouveau sujet de conversation pour l’instant : faites-le progresser.' };
   return { available: true, reason: '' };
 }
 
@@ -1837,7 +1851,7 @@ export function dialogueLine(state, node) {
 export function beginDialogue(state, topicId) {
   const availability = dialogueAvailability(state);
   if (!availability.available) return { ok: false, reason: availability.reason };
-  const topic = availableDialogueTopics(state).find((item) => item.id === topicId);
+  const topic = [...availableDialogueTopics(state), ...availableNpcVisits(state)].find((item) => item.id === topicId);
   if (!topic) return { ok: false, reason: 'Ce sujet de conversation n’est pas disponible.' };
   state.dialogue.seen.push(topic.id);
   state.dialogue.lastHour = absoluteHour(state);
@@ -1845,12 +1859,17 @@ export function beginDialogue(state, topicId) {
 }
 
 export function dialogueReply(state, topicId, nodeId, replyId) {
-  const topic = DIALOGUE_TOPICS.find((item) => item.id === topicId);
+  const topic = findTopic(topicId);
   const node = topic?.nodes?.[nodeId];
   const reply = node?.replies?.find((item) => item.id === replyId);
   if (!reply) return { ok: false, reason: 'Réplique inconnue.' };
   if (!state.dialogue?.seen?.includes(topicId)) return { ok: false, reason: 'Conversation non ouverte.' };
+  const replyCheck = replyAvailability(state, reply);
+  if (!replyCheck.available) return { ok: false, reason: replyCheck.reason };
+  if (reply.costs) payCosts(state, reply.costs);
   applyEffects(state, reply.effects || {});
+  state.dialogue.relations ||= {};
+  for (const [npc, delta] of Object.entries(reply.relation || {})) state.dialogue.relations[npc] = clamp((state.dialogue.relations[npc] || 0) + delta, -100, 100);
   if ((reply.effects?.ethics || 0) > 0) state.stats.compassionateActions += 1;
   if ((reply.effects?.ethics || 0) < 0) state.stats.coerciveActions += 1;
   if (reply.next && topic.nodes[reply.next]) return { ok: true, nextNode: reply.next, reply };

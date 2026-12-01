@@ -298,6 +298,14 @@ Introduction au premier lancement (rejouable depuis le titre), ouverture du prot
 - Cibles mesurées par npm run sim (stratégie « soin ») : Récit au moins 95 %, Protocole au moins 85 %, Survie entre 40 et 60 % de campagnes menées au jour 14. Une stratégie de négligence doit échouer dans au moins 95 % des cas.
 - Toute modification de règle doit être suivie d’un nouveau npm run sim, et de la mise à jour de ces cibles et d’AUDIT.md.
 
+## 20. Campagne et prologue (1.10.0)
+
+Écran Campagne depuis le titre. Le prologue « La Main » se joue en 3 nuits de choix, plus une décision : *l’enterrer* (+6 éthique, +4 confiance du futur sujet), *la garder en stase* (+8 recherche, +3 empathie) ou *la disséquer* (+18 recherche, -5 éthique). L’héritage est appliqué à chaque nouveau protocole. Chaque fin d’acte est consignée avec sa conséquence (docs/bible/02_STORY.md). Les actes II à V restent en production.
+
+## 21. Visites et barks (1.10.0)
+
+Des PNJ se présentent dans le panneau de dialogue (Mme Ferrand dès le jour 3 si la suspicion atteint 25 ; Vasquez dès le jour 2). Leurs réponses peuvent coûter des ressources et modifient une jauge de relation de -100 à 100. Les barks donnent une phrase d’ambiance selon l’état du sujet.
+
 ## 16. Extensions envisagées
 
 ### Mise à jour « Deuxième sujet »

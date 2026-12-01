@@ -34,6 +34,7 @@ const PUBLIC_FILES = Object.freeze({
   '/src/cinematics.js': 'src/cinematics.js',
   '/src/gamepad.js': 'src/gamepad.js',
   '/src/campaign.js': 'src/campaign.js',
+  '/src/barks.js': 'src/barks.js',
   '/src/app.js': 'src/app.js'
 });
 

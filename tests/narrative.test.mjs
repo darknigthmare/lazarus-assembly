@@ -6,6 +6,8 @@ import { ART } from '../src/art.js';
 import { DIALOGUE_TOPICS, DIALOGUE_STAGES, dialogueStage } from '../src/dialogue.js';
 import { CINEMATICS, ENDING_EPILOGUES, endingCinematic } from '../src/cinematics.js';
 import * as L from '../src/logic.js';
+import { NPC_TOPICS, NPCS } from '../src/dialogue.js';
+import { BARKS, pickBark, barkContext } from '../src/barks.js';
 
 function awakened(seed = 'narrative') {
   const state = L.createGameState({ seed, settings: { tutorial: false } });
@@ -64,7 +66,7 @@ test('les sujets se débloquent selon les conditions et la sauvegarde conserve l
   const restored = L.deserializeState(L.serializeState(state));
   assert.deepEqual(restored.dialogue.seen, ['name']);
   const dirty = JSON.parse(L.serializeState(state)); dirty.dialogue = { seen: ['x', 'name'], lastHour: 'z' };
-  assert.deepEqual(L.deserializeState(JSON.stringify(dirty)).dialogue, { seen: ['name'], lastHour: -100 });
+  assert.deepEqual(L.deserializeState(JSON.stringify(dirty)).dialogue, { seen: ['name'], lastHour: -100, relations: {} });
 });
 
 test('le nom du sujet est injecté dans les répliques', () => {
@@ -102,4 +104,30 @@ test('la manette, le plein écran et la décroissance de suspicion sont publiés
   const g = await import('../src/gamepad.js');
   assert.equal(typeof g.initGamepad, 'function');
   assert.equal(typeof g.initGamepad(), 'function');
+});
+
+test('les visites de PNJ se déclenchent, coûtent et modifient la relation', () => {
+  const state = awakened('npc');
+  state.day = 3; state.suspicion = 30;
+  assert.deepEqual(L.availableNpcVisits(state).map((t) => t.id).sort(), ['ferrand_visit', 'vasquez_offer']);
+  assert.equal(L.beginDialogue(state, 'vasquez_offer').ok, true);
+  state.credits = 10;
+  const buy = NPC_TOPICS.find((t) => t.id === 'vasquez_offer').nodes.start.replies.find((r) => r.id === 'buy');
+  assert.equal(L.replyAvailability(state, buy).available, false);
+  assert.equal(L.dialogueReply(state, 'vasquez_offer', 'start', 'buy').ok, false);
+  state.credits = 500; const stab = state.inventory.stabilizer;
+  assert.equal(L.dialogueReply(state, 'vasquez_offer', 'start', 'buy').closed, true);
+  assert.equal(state.credits, 410);
+  assert.equal(state.inventory.stabilizer, stab + 2);
+  assert.equal(state.dialogue.relations.vasquez, 4);
+  assert.equal(L.deserializeState(L.serializeState(state)).dialogue.relations.vasquez, 4);
+  for (const topic of NPC_TOPICS) { assert.ok(NPCS[topic.npc]); for (const node of Object.values(topic.nodes)) for (const r of node.replies) assert.ok(r.next ? topic.nodes[r.next] : r.close); }
+});
+
+test('les barks couvrent chaque contexte et chaque stade', () => {
+  for (const [ctx, pools] of Object.entries(BARKS)) for (const stage of ['gestural', 'fragments', 'speech']) assert.ok(pools[stage]?.length, ctx + '/' + stage);
+  const creature = { name: 'L', needs: { nutrition: 10, hydration: 80, tissue: 90, infection: 0, stress: 0, fatigue: 0 }, personality: { fear: 0, trust: 0 } };
+  assert.equal(barkContext(creature), 'hunger');
+  assert.ok(pickBark(creature, 'speech', 3));
+  assert.notEqual(pickBark(creature, 'speech', 0), pickBark(creature, 'speech', 1));
 });

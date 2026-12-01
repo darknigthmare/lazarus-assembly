@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.10.0 — Campagne, prologue, visites et barks
+
+- écran **Campagne « Les Cinq Corps »** : prologue, acte I jouable, actes II à V annoncés ; dernière fin, nombre de parties et conséquence narrative de chaque acte ;
+- **prologue « La Main »** jouable : cinématique de 4 plans, 3 nuits de choix, 3 décisions finales qui fixent un héritage appliqué aux nouvelles parties ;
+- méta-sauvegarde séparée (lazarus-assembly-campaign-v1), nettoyée à l’import ;
+- **visites de PNJ** : Mme Ferrand (2 nœuds, révélation sur Lucas) et Vasquez (offre payante, provenance) ; jauges de relation sauvegardées ; réponses payantes vérifiées ;
+- **barks** : répliques courtes selon 8 contextes et 3 stades d’expression, variantes explicites ;
+- 58 tests et parcours Chrome sur ordinateur et mobile.
+
 ## 1.9.0 — Audit et finition
 
 - audit complet (AUDIT.md) : 540 campagnes simulées, axe-core WCAG A/AA sur 10 écrans (0 violation), Chrome sur ordinateur et mobile, poids de chargement ;
