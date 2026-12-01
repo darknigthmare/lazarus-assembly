@@ -61,6 +61,8 @@ const PRECACHE_URLS = [
   './src/farm.js',
   './src/caisson.js',
   './src/generations.js',
+  './src/excursions.js',
+  './src/meta.js',
   './src/i18n.js',
   './src/boot-locale.js',
   './src/locales/en.js',

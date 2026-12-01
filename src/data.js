@@ -3,6 +3,7 @@ import { MORGUE_EVENTS, MORGUE_ENDINGS } from './morgue.js';
 import { FARM_EVENTS, FARM_ENDINGS } from './farm.js';
 import { CAISSON_EVENTS, CAMPAIGN_ENDINGS } from './caisson.js';
 import { GEN_EVENTS, GEN_ENDINGS } from './generations.js';
+import { AUTOPSY_DIFFICULTY } from './meta.js';
 export const GAME_VERSION = '1.16.0';
 export const CAMPAIGN_DAYS = 14;
 
@@ -248,3 +249,6 @@ export const TUTORIAL_STEPS = [
 // Acte II : événements et fins des Jumeaux (src/twins.js), filtrés par state.act.
 RANDOM_EVENTS.push(...TWIN_EVENTS, ...MORGUE_EVENTS, ...FARM_EVENTS, ...CAISSON_EVENTS, ...GEN_EVENTS);
 Object.assign(ENDINGS, TWIN_ENDINGS, MORGUE_ENDINGS, FARM_ENDINGS, CAMPAIGN_ENDINGS, GEN_ENDINGS);
+
+// Nouvelle partie+ : difficulté Autopsie (verrouillée tant que la campagne n’est pas achevée).
+DIFFICULTIES.push(AUTOPSY_DIFFICULTY);

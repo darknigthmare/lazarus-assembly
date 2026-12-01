@@ -1179,3 +1179,32 @@ html.high-contrast .surface-room rect { stroke:#fff; }
 .ossuary { font-size:.62rem; }
 .rooms-panel { margin-bottom:16px; }
 .rooms-panel > h3 { font-size:.8rem; margin:0 0 8px; }
+
+/* Systèmes 1.17 : donneurs, toucher, crises, greffes, sorties, méta */
+.donor-line { font-size:.6rem; color:var(--faint); margin:4px 0 0; }
+.prov { font-family:var(--mono, monospace); font-size:.52rem; padding:1px 5px; border:1px solid var(--line); border-radius:3px; margin-right:4px; }
+.prov-legal { color:#9bbd9c; } .prov-grey { color:#c4aa72; } .prov-criminal { color:#ba6f68; border-color:#ba6f68; }
+.touch-panel { display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:16px; margin:12px 0; }
+@media (max-width:760px) { .touch-panel { grid-template-columns:1fr; } }
+.touch-panel h3, .crisis-box h4 { margin:0 0 6px; }
+.touch-reaction { font-size:.66rem; font-style:italic; margin-top:6px; }
+.crisis-box p { font-size:.62rem; }
+.crisis-keys { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; padding:14px 22px 22px; }
+.crisis-key { font-family:var(--mono, monospace); font-size:1.2rem; }
+.crisis-timer { height:6px; background:#1b2425; margin-top:10px; overflow:hidden; }
+.crisis-timer i { display:block; height:100%; background:#ba6f68; animation:crisis-shrink linear forwards; transform-origin:left; }
+@keyframes crisis-shrink { from { transform:scaleX(1); } to { transform:scaleX(0); } }
+.graft-panel, .excursions-panel { padding:16px; margin:12px 0; display:grid; gap:8px; }
+.excursions-panel { padding:0; margin-top:16px; }
+.excursions-panel h3 { font-size:.8rem; margin:0; }
+.campaign-meta { padding:16px 18px; display:grid; gap:10px; }
+.campaign-meta h2 { margin:0; }
+.knowledge-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; }
+.knowledge-grid h3 { font-size:.7rem; margin:0 0 6px; }
+.knowledge-node { display:grid; gap:4px; padding:8px; border:1px solid var(--line); border-radius:4px; margin-bottom:6px; }
+.knowledge-node small { font-size:.58rem; color:var(--faint); }
+.knowledge-node.owned { border-color:#9bbd9c; }
+.knowledge-node em { font-size:.55rem; color:#9bbd9c; font-style:normal; }
+.achievement-list, .archive-list { font-size:.62rem; display:grid; gap:4px; padding-left:16px; }
+.achievement-list li { color:var(--faint); } .achievement-list li.met { color:#9bbd9c; }
+.archive-list .missing { color:var(--faint); }

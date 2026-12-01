@@ -5,7 +5,8 @@ export const EN = {
   difficulties: {
     story: ['Story', 'Larger reserves and softer risks, to put narrative choices first.'],
     standard: ['Protocol', 'The intended balance between care, resources, exposure and progress.'],
-    survival: ['Survival', 'An expert simulation: fast-moving needs, risky outings and fragile cover.']
+    survival: ['Survival', 'An expert simulation: fast-moving needs, risky outings and fragile cover.'],
+    autopsy: ['Autopsy', 'New Game+: no reanimation assistance, decay ×1.3, harsher outings. Unlocked after any campaign ending.']
   },
   slots: {
     brain: ['Encephalon', 'Brain'], head: ['Cranio-facial block', 'Head'], torso: ['Trunk', 'Torso'], heart: ['Cardiac pump', 'Heart'], lungs: ['Respiratory block', 'Lungs'],

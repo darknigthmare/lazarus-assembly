@@ -40,6 +40,8 @@ const PUBLIC_FILES = Object.freeze({
   '/src/farm.js': 'src/farm.js',
   '/src/caisson.js': 'src/caisson.js',
   '/src/generations.js': 'src/generations.js',
+  '/src/excursions.js': 'src/excursions.js',
+  '/src/meta.js': 'src/meta.js',
   '/src/i18n.js': 'src/i18n.js',
   '/src/boot-locale.js': 'src/boot-locale.js',
   '/src/locales/en.js': 'src/locales/en.js',

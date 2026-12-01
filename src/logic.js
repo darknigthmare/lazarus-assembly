@@ -16,6 +16,8 @@ import { MORGUE_RULES, ROOMS, GUARDS, DISGUISES } from './morgue.js';
 import { FARM_RULES, SOURCES } from './farm.js';
 import { CAISSON_RULES, FACTIONS, TAPES } from './caisson.js';
 import { GEN_RULES, ROLES, ROOMS_GEN, SEASON_OBJECTIVES } from './generations.js';
+import { DONOR_TABLES, PROVENANCES, TOUCH_MODES, TOUCH_SLOT_REACTIONS, CRISIS_RULES, CRISIS_PROMPTS, GRAFT_RULES, KNOWLEDGE_NODES, ARCHIVES } from './meta.js';
+import { EXCURSIONS } from './excursions.js';
 import { TWIN_ACTIONS, TWIN_KEYS, TWIN_RULES } from './twins.js';
 import { NPC_TOPICS, DIALOGUE_RULES, DIALOGUE_TOPICS, createDialogueState, dialogueStage, sanitizeDialogue } from './dialogue.js';
 import { DONOR_FRAGMENTS, IDENTITY_RULES, IDENTITY_STANCES, createIdentityState, sanitizeIdentity } from './identity.js';
@@ -134,7 +136,11 @@ export function generatePartMarket(seed = Date.now(), budget = Infinity) {
       const quality = clamp(blueprint.quality + qualityShift, 35, 98);
       const integrity = clamp(blueprint.integrity + integrityShift, 35, 99);
       const priceVariation = 0.86 + seededRandom(local + 71) * 0.3;
-      const price = Math.max(55, Math.round((blueprint.price * priceVariation + quality * 0.35 + freshness * 0.18) / 5) * 5);
+      const pick = (list, salt) => list[Math.floor(seededRandom(local + salt) * list.length)];
+      const provenanceRoll = seededRandom(local + 97);
+      const provenance = provenanceRoll < 0.3 ? 'legal' : provenanceRoll < 0.78 ? 'grey' : 'criminal';
+      const donor = { first: pick(DONOR_TABLES.first, 101), age: 18 + Math.floor(seededRandom(local + 103) * 62), job: pick(DONOR_TABLES.jobs, 107), cause: pick(DONOR_TABLES.causes, 109), trait: pick(DONOR_TABLES.traits, 113) };
+      const price = Math.max(55, Math.round(((blueprint.price * priceVariation + quality * 0.35 + freshness * 0.18) * PROVENANCES[provenance].priceFactor) / 5) * 5);
       return {
         ...clone(blueprint),
         id: `${slot.id}-${rootSeed.toString(36)}-${index}`,
@@ -144,6 +150,8 @@ export function generatePartMarket(seed = Date.now(), budget = Infinity) {
         integrity: round(integrity),
         freshness: round(freshness),
         price,
+        provenance,
+        donor,
         batch: `NEX/${String(slotIndex + 1).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`
       };
     });
@@ -251,6 +259,11 @@ export function createGameState(options = {}) {
     identity: createIdentityState(),
     dialogue: createDialogueState(),
     legacy: sanitizeLegacy(options.legacy),
+    knowledge: sanitizeKnowledge(options.knowledge),
+    touch: { day: -1, done: [] },
+    grafts: {},
+    excursions: { done: [], active: null },
+    archivesFound: [],
     act: [2, 3, 4, 5, 6].includes(Number(options.act)) ? Number(options.act) : 1,
     community: null,
     caisson: Number(options.act) === 5 ? createCaissonState() : null,
@@ -285,6 +298,8 @@ export function createGameState(options = {}) {
   };
 
   addLog(state, 'Protocole ouvert. Neuf modules biologiques doivent être sélectionnés.', 'system');
+  for (const [k, v] of Object.entries(knowledgeEffect(state, 'startInventory') || {})) state.inventory[k] = (state.inventory[k] || 0) + v;
+  if (knowledgeEffect(state, 'startSuspicion')) state.suspicion = clamp(state.suspicion + knowledgeEffect(state, 'startSuspicion'));
   if (state.legacy.research) state.research = round(state.research + state.legacy.research, 1);
   if (state.legacy.ethics) state.ethics = round(state.ethics + state.legacy.ethics, 1);
   if (Object.keys(state.legacy).length) addLog(state, 'Héritage du prologue appliqué : ' + summarizeEffects(state.legacy) + '.', 'system');
@@ -409,6 +424,8 @@ export function commitAssembly(state) {
     assistanceUsed: false,
     complete: false
   };
+  const provenanceFx = getSelectedPartObjects(state).reduce((acc, part) => { const pv = PROVENANCES[part.provenance]; if (pv) { acc.ethics += pv.ethics; acc.suspicion += pv.suspicion; } return acc; }, { ethics: 0, suspicion: 0 });
+  if (provenanceFx.ethics || provenanceFx.suspicion) applyEffects(state, { ethics: round(provenanceFx.ethics, 1), suspicion: round(provenanceFx.suspicion, 1) });
   addLog(state, `Assemblage engagé : compatibilité projetée ${round(availability.compatibility)} %.`, 'major');
   return { ok: true, cost: availability.cost, compatibility: availability.compatibility };
 }
@@ -422,6 +439,7 @@ export function recordSurgeryPass(state, score, assisted = false) {
   if (state.phase !== 'surgery' || state.surgery.complete) {
     return { ok: false, reason: 'Le protocole chirurgical est déjà terminé.' };
   }
+  if (assisted && difficultyProfile(state).noAssist) return { ok: false, reason: 'Difficulté Autopsie : aucune assistance.' };
   const finalScore = round(clamp(assisted ? Math.min(Number(score), 74) : score, 0, 100), 1);
   state.surgery.scores.push(finalScore);
   state.surgery.assistanceUsed ||= Boolean(assisted);
@@ -499,9 +517,12 @@ export function finalizeSurgery(state, creatureName, twinName) {
   if (state.phase !== 'surgery') return { ok: false, reason: 'Aucune réanimation en cours.' };
   if (!state.surgery.complete) return { ok: false, reason: 'Toutes les calibrations doivent être terminées.' };
   const parts = getSelectedPartObjects(state);
-  const compatibility = calculateCompatibility(parts);
-  const quality = state.surgery.quality || compatibility;
+  const compatibility = clamp(calculateCompatibility(parts) + (knowledgeEffect(state, 'compatibility') || 0));
+  const quality = clamp((state.surgery.quality || compatibility) + (knowledgeEffect(state, 'surgeryQuality') || 0));
   state.creature = createCreature(parts, compatibility, quality, creatureName);
+  const knowFx = {};
+  for (const key of ['trust', 'empathy']) if (knowledgeEffect(state, key)) knowFx[key] = knowledgeEffect(state, key);
+  if (Object.keys(knowFx).length) applyEffects(state, knowFx);
   if (state.act === 6) {
     state.creature.genBorn = state.day;
     state.creature.maxTissue = 100;
@@ -724,7 +745,7 @@ export function performAction(state, actionId) {
 function decayCreature(state, hours, options = {}) {
   if (!state.creature || hours <= 0) return;
   const creature = state.creature;
-  const decayScale = difficultyProfile(state).decayMultiplier;
+  const decayScale = difficultyProfile(state).decayMultiplier * (knowledgeEffect(state, 'decay') || 1);
   const scaledHours = hours * decayScale;
   const coldReduction = 1 - (state.upgrades?.coldUnit || 0) * 0.12;
   const filterReduction = 1 - (state.upgrades?.filterPump || 0) * 0.14;
@@ -781,6 +802,7 @@ export function processNewDay(state) {
   state.power = clamp(state.power + 9 + generatorLevel * 12);
   state.suspicion = clamp(state.suspicion - SUSPICION_DAILY_DECAY - maskingLevel * 2.2 - isolationLevel * 0.6);
   state.creature.needs.fatigue = clamp(state.creature.needs.fatigue - 13);
+  if (knowledgeEffect(state, 'dailySuspicion')) state.suspicion = clamp(state.suspicion + knowledgeEffect(state, 'dailySuspicion'));
   state.creature.needs.stress = clamp(state.creature.needs.stress - (state.upgrades?.audioRig ? 3 : 1));
   state.missions = generateDailyMissions(state);
   if (twinAlive(state)) processTwinDay(state);
@@ -952,13 +974,14 @@ export function resolveMission(state, missionId, approachId = 'careful') {
   const isolation = 1 - (state.upgrades?.soundproofing || 0) * 0.15;
   const masking = 1 - (state.upgrades?.cameraBlind || 0) * 0.16;
   const tierSuspicion = tier === 'failure' ? (state.upgrades?.gpsCollar ? 1.2 : 1.55) : tier === 'partial' ? 1.15 : tier === 'exceptional' ? 0.72 : 1;
-  const suspicionGain = Number(mission.suspicion || 0)
+  const suspicionGain = (knowledgeEffect(state, 'missionSuspicion') || 1) * Number(mission.suspicion || 0)
     * Number(approach.suspicionMod || 1)
     * tierSuspicion
     * isolation
     * masking
     * difficultyProfile(state).suspicionMultiplier;
   applyEffects(state, { suspicion: suspicionGain });
+  if (tier !== 'failure' && stateRandom(state, 'archive-drop:' + state.day) < 0.1) findArchive(state);
 
   if (!approach.operatorOnly) {
     const harm = tier === 'failure' ? { tissue: -12, infection: 5 } : tier === 'partial' ? { tissue: -4, infection: 2 } : tier === 'exceptional' ? { trust: 4, stress: -2 } : { trust: 2 };
@@ -1120,7 +1143,7 @@ export function evaluateFailure(state) {
   if (state.community) resolveCommunityDeaths(state);
   const reinforcedDoorLevel = Math.floor(clamp(state.upgrades?.reinforcedDoor || 0, 0, 2));
   const cageLevel = Math.floor(clamp(state.upgrades?.restraintCage || 0, 0, 2));
-  const escapeThreshold = 82 + reinforcedDoorLevel * 7 + cageLevel * 6;
+  const escapeThreshold = 82 + reinforcedDoorLevel * 7 + cageLevel * 6 + (knowledgeEffect(state, 'escapeThreshold') || 0);
   if (state.creature.needs.tissue <= 0 || state.creature.needs.infection >= 100) endingId = 'collapse';
   else if (state.suspicion >= 100) endingId = state.community?.rooms?.escape ? 'generations_flight' : 'raid';
   else if (
@@ -1738,6 +1761,13 @@ export function sanitizeState(input) {
   };
   state.dialogue = sanitizeDialogue(input.dialogue);
   state.legacy = sanitizeLegacy(input.legacy);
+  state.knowledge = sanitizeKnowledge(input.knowledge);
+  state.touch = { day: finiteInteger(input.touch?.day, -1, -1, 100000), done: (Array.isArray(input.touch?.done) ? input.touch.done : []).filter((id) => SLOT_DEFS.some((s) => s.id === id)) };
+  state.excursions = { done: (Array.isArray(input.excursions?.done) ? input.excursions.done : []).filter((id) => EXCURSIONS.some((e) => e.id === id)), active: null };
+  if (isRecord(input.excursions?.active) && EXCURSIONS.some((e) => e.id === input.excursions.active.id)) { const ex = EXCURSIONS.find((e) => e.id === input.excursions.active.id); if (ex.nodes[input.excursions.active.node]) state.excursions.active = { id: ex.id, node: input.excursions.active.node, log: [] }; }
+  state.archivesFound = (Array.isArray(input.archivesFound) ? input.archivesFound : []).filter((id) => ARCHIVES.some((a) => a.id === id));
+  state.grafts = sanitizeGrafts(input.grafts);
+  if (state.creature && Object.keys(state.grafts).length) state.creature.parts = state.creature.parts.map((part) => (state.grafts[part.slotId] ? { ...part, ...state.grafts[part.slotId] } : part));
   state.act = [2, 3, 4, 5, 6].includes(Number(input.act)) ? Number(input.act) : 1;
   state.caisson = state.act === 5 ? sanitizeCaisson(input.caisson) : null;
   if (state.act === 6 && state.creature) {
@@ -2485,6 +2515,8 @@ export function listenTape(state) {
   const tape = TAPES[state.caisson.tapes.length];
   applyEffects(state, tape.effects);
   state.caisson.tapes.push(tape.id);
+  if (tape.id === 'tape2') findArchive(state, 'a07');
+  if (tape.id === 'tape4') findArchive(state, 'a08');
   state.caisson.tapeDay = state.day;
   state.stats.actions += 1;
   addLog(state, tape.title + ' — ' + tape.text, 'event');
@@ -2829,4 +2861,221 @@ export function endLineage(state) {
   state.pendingEvent = null;
   addLog(state, ENDINGS.generations_legacy.title, 'major');
   return { ok: true, ending: state.ending };
+}
+
+// --- Arbre de savoir ------------------------------------------------------------
+
+const KNOWLEDGE_IDS = new Set(KNOWLEDGE_NODES.map((n) => n.id));
+export function sanitizeKnowledge(input) {
+  return [...new Set((Array.isArray(input) ? input : []).filter((id) => KNOWLEDGE_IDS.has(id)))];
+}
+
+export function knowledgeEffect(state, key) {
+  let value = null;
+  for (const id of state.knowledge || []) {
+    const fx = KNOWLEDGE_NODES.find((n) => n.id === id)?.effect || {};
+    if (!(key in fx)) continue;
+    const v = fx[key];
+    if (typeof v === 'object') value = { ...(value || {}), ...v };
+    else if (['decay', 'missionSuspicion', 'graftRejection'].includes(key)) value = (value ?? 1) * v;
+    else value = (value ?? 0) + v;
+  }
+  return value;
+}
+
+// --- Archives -------------------------------------------------------------------
+
+export function findArchive(state, id) {
+  state.archivesFound ||= [];
+  const candidates = ARCHIVES.map((a) => a.id).filter((a) => !state.archivesFound.includes(a));
+  const target = id && !state.archivesFound.includes(id) ? id : (!id && candidates.length ? candidates[Math.floor(stateRandom(state, 'archive:' + candidates.length) * candidates.length)] : null);
+  if (!target) return null;
+  state.archivesFound.push(target);
+  const archive = ARCHIVES.find((a) => a.id === target);
+  addLog(state, 'Archive LAZARE trouvée : ' + archive.title + '.', 'milestone');
+  return archive;
+}
+
+// --- Toucher ------------------------------------------------------------------------
+
+export function touchAvailability(state, slotId, mode) {
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (!SLOT_DEFS.some((s) => s.id === slotId)) return { available: false, reason: 'Zone inconnue.' };
+  const def = TOUCH_MODES[mode];
+  if (!def) return { available: false, reason: 'Geste inconnu.' };
+  if (state.touch?.day === state.day && state.touch.done.includes(slotId)) return { available: false, reason: 'Déjà touché aujourd’hui.' };
+  if (def.costs && !canAfford(state, def.costs)) return { available: false, reason: costReason(state, def.costs) };
+  return { available: true, reason: '' };
+}
+
+export function touchBody(state, slotId, mode) {
+  const availability = touchAvailability(state, slotId, mode);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const def = TOUCH_MODES[mode];
+  if (def.costs) payCosts(state, def.costs);
+  const effects = applyEffects(state, def.effects);
+  if (state.touch?.day !== state.day) state.touch = { day: state.day, done: [] };
+  state.touch.done.push(slotId);
+  const memory = state.identity?.revealed?.includes(slotId) ? DONOR_FRAGMENTS[slotId]?.memory : '';
+  if ((def.effects.trust || 0) > 0) state.stats.compassionateActions += 1;
+  const timeResult = advanceTime(state, 0.25);
+  return { ok: true, mode: def, reaction: TOUCH_SLOT_REACTIONS[slotId], memory, effects, ...timeResult };
+}
+
+// --- Crises (QTE) ----------------------------------------------------------------
+
+export function crisisAvailability(state) {
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  const c = state.creature;
+  if (c.needs.stress < CRISIS_RULES.minStress && c.personality.aggression < CRISIS_RULES.minAggression) return { available: false, reason: 'Aucune crise en cours (stress ' + CRISIS_RULES.minStress + ' ou agressivité ' + CRISIS_RULES.minAggression + ' requis).' };
+  return { available: true, reason: '' };
+}
+
+export function crisisSequence(state) {
+  const steps = Math.max(3, CRISIS_RULES.steps + (knowledgeEffect(state, 'crisisSteps') || 0));
+  return Array.from({ length: steps }, (_, i) => ({ key: CRISIS_RULES.keys[Math.floor(stateRandom(state, 'crisis-key:' + i) * CRISIS_RULES.keys.length)], prompt: CRISIS_PROMPTS[Math.floor(stateRandom(state, 'crisis-prompt:' + i) * CRISIS_PROMPTS.length)] }));
+}
+
+export function resolveCrisis(state, hits, total) {
+  const availability = crisisAvailability(state);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const ratio = clamp(Number(hits) / Math.max(1, Number(total)), 0, 1);
+  const effects = applyEffects(state, { stress: -(10 + ratio * 25), aggression: -ratio * 8, trust: round(ratio * 5 - (1 - ratio) * 3, 1), fear: round((1 - ratio) * 4, 1) });
+  if (ratio === 1) state.stats.perfectCrisis = true;
+  state.stats.actions += 1;
+  addLog(state, 'Crise contenue (' + Math.round(ratio * 100) + ' % de gestes justes).', ratio >= 0.6 ? 'action' : 'danger');
+  const timeResult = advanceTime(state, CRISIS_RULES.time);
+  return { ok: true, ratio, effects, ...timeResult };
+}
+
+// --- Greffe secondaire ------------------------------------------------------------
+
+const GRAFT_FIELDS = ['label', 'trait', 'description', 'quality', 'integrity', 'freshness', 'profile', 'provenance', 'donorCode'];
+function sanitizeGrafts(input) {
+  const out = {};
+  if (!isRecord(input)) return out;
+  for (const slot of SLOT_DEFS) {
+    const g = input[slot.id];
+    if (!isRecord(g)) continue;
+    out[slot.id] = { label: safeText(g.label, 'Module greffé', 60), trait: safeText(g.trait, '', 60), quality: round(finiteNumber(g.quality, 60, 0, 100)), provenance: Object.hasOwn(PROVENANCES, g.provenance) ? g.provenance : 'grey', grafted: true };
+  }
+  return out;
+}
+
+export function graftOffers(state, slotId) {
+  const market = generatePartMarket(state.seed + ':graft:' + state.day, Infinity);
+  return (market[slotId] || []).slice(0, 3);
+}
+
+export function graftAvailability(state, slotId, partId) {
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (state.grafts?.[slotId]) return { available: false, reason: 'Cet emplacement a déjà été regreffé dans ce protocole.' };
+  const part = graftOffers(state, slotId).find((p) => p.id === partId);
+  if (!part) return { available: false, reason: 'Module indisponible aujourd’hui.' };
+  if (state.creature.needs.tissue < 40) return { available: false, reason: 'Intégrité trop faible pour opérer.' };
+  if (state.credits < part.price) return { available: false, reason: 'Budget insuffisant : ' + Math.ceil(part.price - state.credits) + ' crédits manquants.' };
+  return { available: true, reason: '', part };
+}
+
+export function graftModule(state, slotId, partId) {
+  const availability = graftAvailability(state, slotId, partId);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const part = availability.part;
+  state.credits = round(state.credits - part.price, 1);
+  const old = state.creature.parts.find((p) => p.slotId === slotId);
+  const delta = {};
+  const keys = ['strength', 'mobility', 'cognition', 'perception', 'obedience', 'empathy', 'aggression', 'curiosity', 'attachment', 'fear', 'trust'];
+  for (const key of keys) { const d = Number(part.mods?.[key] || 0) - Number(old?.mods?.[key] || 0); if (d) delta[key] = d; }
+  applyEffects(state, delta);
+  const rejection = (GRAFT_RULES.baseRejection + (100 - part.quality) * 0.2) * (knowledgeEffect(state, 'graftRejection') || 1);
+  const rejected = stateRandom(state, 'graft:' + slotId + state.day) * 100 < rejection;
+  applyEffects(state, { trust: -GRAFT_RULES.trustCost, stress: GRAFT_RULES.stressCost, ...(rejected ? { infection: 20, tissue: -10 } : { tissue: 4 }) });
+  const graft = { label: part.label, trait: part.trait, quality: part.quality, provenance: part.provenance, grafted: true };
+  state.grafts[slotId] = graft;
+  state.creature.parts = state.creature.parts.map((p) => (p.slotId === slotId ? { ...p, ...part, grafted: true } : p));
+  if (state.identity?.revealed?.includes(slotId)) {
+    state.identity.revealed = state.identity.revealed.filter((id) => id !== slotId);
+    addLog(state, 'Le souvenir lié à l’ancien module s’efface avec lui.', 'event');
+  }
+  state.stats.grafts = (state.stats.grafts || 0) + 1;
+  addLog(state, 'Greffe secondaire : ' + part.label + (rejected ? ' — rejet partiel.' : ' — prise réussie.'), rejected ? 'danger' : 'action');
+  const timeResult = advanceTime(state, GRAFT_RULES.time);
+  return { ok: true, part, rejected, rejection: round(rejection), ...timeResult };
+}
+
+// --- Sorties scénarisées --------------------------------------------------------
+
+export function excursionAvailability(state, id) {
+  const ex = EXCURSIONS.find((e) => e.id === id);
+  if (!ex) return { available: false, reason: 'Sortie inconnue.' };
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (!ex.acts.includes(state.act || 1)) return { available: false, reason: 'Pas dans cet acte.' };
+  if (state.excursions?.done?.includes(id)) return { available: false, reason: 'Déjà faite dans cette partie.' };
+  if (state.excursions?.active) return { available: false, reason: 'Une sortie est déjà en cours.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (state.day < ex.minDay) return { available: false, reason: 'Disponible à partir du jour ' + ex.minDay + '.' };
+  if (ex.requiresFlag && !flagActive(state, ex.requiresFlag)) return { available: false, reason: 'Cette piste n’existe pas dans votre campagne.' };
+  if (ex.withSubject && state.creature.needs.fatigue >= 85) return { available: false, reason: 'Le sujet est trop épuisé.' };
+  return { available: true, reason: '' };
+}
+
+export function availableExcursions(state) {
+  return EXCURSIONS.filter((ex) => ex.acts.includes(state.act || 1));
+}
+
+export function startExcursion(state, id) {
+  const availability = excursionAvailability(state, id);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  state.excursions.active = { id, node: 'start', log: [] };
+  return { ok: true, excursion: EXCURSIONS.find((e) => e.id === id) };
+}
+
+export function excursionChoiceAvailability(state, choice) {
+  if (choice.costs && !canAfford(state, choice.costs)) return { available: false, reason: costReason(state, choice.costs) };
+  return { available: true, reason: '' };
+}
+
+export function chooseExcursion(state, choiceId) {
+  const active = state.excursions?.active;
+  const ex = EXCURSIONS.find((e) => e.id === active?.id);
+  const node = ex?.nodes[active.node];
+  const choice = node?.choices.find((c) => c.id === choiceId);
+  if (!choice) return { ok: false, reason: 'Choix inconnu.' };
+  const check = excursionChoiceAvailability(state, choice);
+  if (!check.available) return { ok: false, reason: check.reason };
+  if (choice.costs) payCosts(state, choice.costs);
+  let outcome = choice;
+  let passed = true;
+  if (choice.check) {
+    const value = choice.check.stat === 'research' ? state.research : getStatValue(state, choice.check.stat);
+    passed = value + stateRandom(state, 'excursion:' + ex.id + choiceId) * 12 >= choice.check.min;
+    if (!passed && choice.fail) outcome = choice.fail;
+  }
+  if (outcome.effects) applyEffects(state, outcome.effects);
+  if (passed && choice.archive) findArchive(state, choice.archive);
+  if (ex.withSubject && outcome === choice && (choice.effects?.trust || 0) > 0) state.stats.compassionateActions += 1;
+  if (outcome.end || choice.end && !outcome.next) {
+    state.excursions.done.push(ex.id);
+    state.excursions.active = null;
+    state.stats.actions += 1;
+    if (ex.withSubject) applyEffects(state, { fatigue: 12, perception: 1, mobility: 0.5 });
+    addLog(state, 'Sortie : ' + ex.title + ' — terminée.', 'mission');
+    const timeResult = advanceTime(state, ex.time);
+    checkMilestones(state);
+    return { ok: true, text: outcome.text || '', passed, ended: true, ...timeResult };
+  }
+  active.node = outcome.next || choice.next;
+  return { ok: true, text: outcome.text || '', passed, ended: false };
+}
+
+export function abandonExcursion(state) {
+  if (!state.excursions?.active) return { ok: false, reason: 'Aucune sortie en cours.' };
+  const ex = EXCURSIONS.find((e) => e.id === state.excursions.active.id);
+  state.excursions.done.push(ex.id);
+  state.excursions.active = null;
+  addLog(state, 'Sortie abandonnée : ' + ex.title + '.', 'danger');
+  return { ok: true, ...advanceTime(state, Math.ceil(ex.time / 2)) };
 }

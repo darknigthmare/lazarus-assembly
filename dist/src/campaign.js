@@ -3,6 +3,8 @@ import { MORGUE_CONSEQUENCES } from './morgue.js';
 import { FARM_CONSEQUENCES } from './farm.js';
 import { CAMPAIGN_EPILOGUES, CAISSON_RULES } from './caisson.js';
 import { GEN_EPILOGUES } from './generations.js';
+import { KNOWLEDGE_NODES, ARCHIVES, ACHIEVEMENTS } from './meta.js';
+import { EXCURSIONS } from './excursions.js';
 // Méta-progression de campagne « Les Cinq Corps » (docs/bible/02_STORY.md, 04_SYSTEMS.md §1).
 // Stockage séparé de la sauvegarde de partie : il survit aux nouveaux protocoles.
 
@@ -66,7 +68,7 @@ export const ENDING_CONSEQUENCES = {
 };
 
 export function createCampaign() {
-  return { version: 1, prologue: { done: false, choices: [], outcome: null }, results: [] };
+  return { version: 1, prologue: { done: false, choices: [], outcome: null }, results: [], meta: createMeta() };
 }
 
 export function sanitizeCampaign(input) {
@@ -80,6 +82,7 @@ export function sanitizeCampaign(input) {
   base.results = (Array.isArray(input.results) ? input.results : []).filter((r) => r && typeof r.id === 'string' && typeof r.ending === 'string' && Object.hasOwn(ENDING_CONSEQUENCES, r.ending)).slice(-50).map((r) => ({
     id: r.id.slice(0, 80), act: [2, 3, 4, 5, 6].includes(Number(r.act)) ? Number(r.act) : 1, murders: Math.max(0, Math.min(99, Number(r.murders) || 0)), ending: r.ending, name: String(r.name || '').slice(0, 28), day: Math.max(0, Math.min(99, Number(r.day) || 0)), ethics: Math.max(-100, Math.min(100, Number(r.ethics) || 0))
   }));
+  base.meta = sanitizeMeta(input.meta);
   return base;
 }
 
@@ -109,6 +112,7 @@ export function recordActResult(campaign, state) {
   if (!state?.ending?.id || !Object.hasOwn(ENDING_CONSEQUENCES, state.ending.id)) return { recorded: false, campaign };
   const id = String(state.createdAt || '') + ':' + String(state.seed || '');
   if (campaign.results.some((r) => r.id === id)) return { recorded: false, campaign };
+  absorbMeta(campaign, state);
   campaign.results.push({ id, act: [2, 3, 4, 5, 6].includes(state.act) ? state.act : 1, murders: Number(state.farm?.murders || 0), ending: state.ending.id, name: state.creature?.name || '', day: state.day, ethics: Math.round(state.ethics || 0) });
   return { recorded: true, campaign };
 }
@@ -135,4 +139,91 @@ export function campaignFlags(campaign) {
 
 export function campaignComplete(campaign) {
   return campaign.results.filter((r) => r.act === 5).at(-1) || null;
+}
+
+// --- Méta-progression persistante : savoir, archives, succès, codex -----------
+
+export function createMeta() {
+  return { prp: 0, nodes: [], archives: [], achievements: [], codex: [], excursions: [] };
+}
+
+function sanitizeMeta(input) {
+  const base = createMeta();
+  if (!input || typeof input !== 'object') return base;
+  base.prp = Math.max(0, Math.min(9999, Math.floor(Number(input.prp) || 0)));
+  const keep = (list, valid) => [...new Set((Array.isArray(list) ? list : []).filter((id) => valid.has(id)))];
+  base.nodes = keep(input.nodes, new Set(KNOWLEDGE_NODES.map((n) => n.id)));
+  base.archives = keep(input.archives, new Set(ARCHIVES.map((a) => a.id)));
+  base.achievements = keep(input.achievements, new Set(ACHIEVEMENTS.map((a) => a.id)));
+  base.excursions = keep(input.excursions, new Set(EXCURSIONS.map((e) => e.id)));
+  base.codex = (Array.isArray(input.codex) ? input.codex : []).filter((d) => d && typeof d.name === 'string').slice(-200).map((d) => ({ name: String(d.name).slice(0, 40), job: String(d.job || '').slice(0, 40), cause: String(d.cause || '').slice(0, 40), provenance: ['legal', 'grey', 'criminal'].includes(d.provenance) ? d.provenance : 'grey', slot: String(d.slot || '').slice(0, 20) }));
+  return base;
+}
+
+function absorbMeta(campaign, state) {
+  campaign.meta ||= createMeta();
+  const m = campaign.meta;
+  m.prp += 5 + Math.floor(Number(state.research || 0) * 0.1);
+  m.archives = [...new Set([...m.archives, ...(state.archivesFound || [])])];
+  m.excursions = [...new Set([...m.excursions, ...(state.excursions?.done || [])])];
+  for (const part of state.creature?.parts || []) {
+    if (!part.donor) continue;
+    const name = part.donor.first + ', ' + part.donor.age + ' ans';
+    if (!m.codex.some((d) => d.name === name && d.slot === part.slotId)) m.codex.push({ name, job: part.donor.job, cause: part.donor.cause, provenance: part.provenance || 'grey', slot: part.slotId });
+  }
+  m.codex = m.codex.slice(-200);
+  for (const id of evaluateAchievements(campaign, state)) if (!m.achievements.includes(id)) m.achievements.push(id);
+}
+
+export function evaluateAchievements(campaign, state) {
+  const got = [];
+  const end = state.ending?.id;
+  const results = campaign.results || [];
+  const add = (id, cond) => { if (cond) got.push(id); };
+  add('first_wake', Boolean(state.creature));
+  add('day14', state.day >= 14);
+  add('person', end === 'person'); add('companion', end === 'companion'); add('weapon', end === 'weapon');
+  add('twins', ['twins_inseparable', 'twins_choir', 'twins_flight', 'twins_conditioned', 'twins_report'].includes(end));
+  add('morgue', end === 'morgue_named'); add('farm_refuge', end === 'farm_refuge');
+  add('campaign', state.act === 5 && String(end || '').startsWith('campaign_'));
+  add('l7', end === 'campaign_l7'); add('surgeon', end === 'campaign_surgeon');
+  add('all_endings_act1', new Set([...results.filter((r) => r.act === 1).map((r) => r.ending), state.act === 1 ? end : null].filter(Boolean)).size >= 5);
+  add('symmetry', (state.creature?.compatibility || 0) >= 85);
+  add('nine_names', (state.identity?.revealed?.length || 0) >= 9);
+  add('pacifist', Boolean(end) && Number(state.stats?.coerciveActions || 0) === 0);
+  add('saint', Boolean(end) && state.ethics >= 40);
+  add('monster', Boolean(end) && state.ethics <= -40);
+  add('ghost', Boolean(end) && Number(state.stats?.maxSuspicion || 100) <= 20);
+  add('talker', (state.dialogue?.seen?.length || 0) >= 8);
+  add('all_tapes', (state.caisson?.tapes?.length || 0) >= 5);
+  add('excursion', (state.excursions?.done?.length || 0) >= 1);
+  add('all_excursions', new Set([...(campaign.meta?.excursions || []), ...(state.excursions?.done || [])]).size >= EXCURSIONS.length);
+  add('graft', Number(state.stats?.grafts || 0) >= 1);
+  add('crisis', Boolean(state.stats?.perfectCrisis));
+  const archives = new Set([...(campaign.meta?.archives || []), ...(state.archivesFound || [])]).size;
+  add('archives10', archives >= 10); add('archives20', archives >= ARCHIVES.length);
+  add('knowledge', (campaign.meta?.nodes?.length || 0) >= 6);
+  add('season4', (state.community?.season?.index || 0) >= 4);
+  add('six', (state.community ? 1 + state.community.members.length : 0) >= 6);
+  add('autopsy', Boolean(end) && state.difficulty === 'autopsy');
+  return got;
+}
+
+export function knowledgeAvailability(campaign, nodeId) {
+  const node = KNOWLEDGE_NODES.find((n) => n.id === nodeId);
+  const m = campaign.meta || createMeta();
+  if (!node) return { available: false, reason: 'Savoir inconnu.' };
+  if (m.nodes.includes(node.id)) return { available: false, reason: 'Déjà acquis.' };
+  if (node.requires && !m.nodes.includes(node.requires)) return { available: false, reason: 'Exige « ' + KNOWLEDGE_NODES.find((n) => n.id === node.requires).title + ' ».' };
+  if (m.prp < node.cost) return { available: false, reason: 'Points de savoir insuffisants (' + m.prp + '/' + node.cost + ').' };
+  return { available: true, reason: '' };
+}
+
+export function buyKnowledge(campaign, nodeId) {
+  const availability = knowledgeAvailability(campaign, nodeId);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const node = KNOWLEDGE_NODES.find((n) => n.id === nodeId);
+  campaign.meta.prp -= node.cost;
+  campaign.meta.nodes.push(node.id);
+  return { ok: true, node };
 }

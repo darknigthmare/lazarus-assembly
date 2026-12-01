@@ -7,6 +7,10 @@ import { ROOMS, DISGUISES, ACT3_CINEMATIC } from './morgue.js';
 import { SOURCES, ACT4_CINEMATIC, FARM_RULES } from './farm.js';
 import { FACTIONS, TAPES, ACT5_CINEMATIC } from './caisson.js';
 import { GEN_RULES, ROLES, ROOMS_GEN, GEN_CINEMATIC } from './generations.js';
+import { PROVENANCES, TOUCH_MODES, KNOWLEDGE_NODES, ARCHIVES, ACHIEVEMENTS, CRISIS_RULES } from './meta.js';
+import { EXCURSIONS } from './excursions.js';
+import { touchAvailability, touchBody, crisisAvailability, crisisSequence, resolveCrisis, graftOffers, graftAvailability, graftModule, availableExcursions, excursionAvailability, startExcursion, chooseExcursion, excursionChoiceAvailability, abandonExcursion } from './logic.js';
+import { knowledgeAvailability, buyKnowledge } from './campaign.js';
 import { communityMembers, communityCapacity, setActiveMember, setRole, roomAvailability, buildRoom, newMemberAvailability, addMember, repairAvailability, repairMember, seasonStatus, seasonIndex, endLineage } from './logic.js';
 import { tapeAvailability, listenTape, negotiationAvailability, negotiate, flagActive } from './logic.js';
 import { campaignComplete } from './campaign.js';
@@ -101,6 +105,11 @@ let activeCinematic = null;
 let pendingAct = 1;
 let surfaceOptions = { disguise: '', withSubject: false, room: '' };
 let farmWithSubject = false;
+let touchSlot = 'heart';
+let lastTouch = '';
+let graftSlot = 'leftArm';
+let activeCrisis = null;
+let excursionText = '';
 let activePrologue = null;
 let campaignCache = loadCampaign();
 let activeDialogue = null;
@@ -415,6 +424,7 @@ function renderCampaign() {
       ${campaignComplete(c) ? `<p class="campaign-complete">CAMPAGNE ACHEVÉE — ${escapeHtml(ENDING_TITLE[campaignComplete(c).ending] || '')}. Rejouez n’importe quel acte pour changer l’histoire.</p>` : ''}
       <p>Chaque acte se joue en quatorze jours. Vos fins et votre héritage se transmettent d’un corps à l’autre.</p>
       <article class="campaign-card prologue panel"><div><small>PROLOGUE</small><h2>La Main</h2><p>${outcome ? escapeHtml('Choix : ' + outcome.label + '. Héritage : ' + summarizeEffects(mods) + '.') : 'Trois nuits avec une main réanimée. Votre décision fixe l’héritage de départ de la campagne.'}</p></div><button class="button ${outcome ? 'secondary' : 'primary'}" data-action="start-prologue">${outcome ? 'REJOUER' : 'JOUER LE PROLOGUE'}</button></article>
+      ${renderCampaignMeta(c)}
       ${ACTS.map((act) => { const results = actResults(act.id); const last = results.at(-1); return `<article class="campaign-card panel ${act.playable ? '' : 'locked'}"><div><small>${escapeHtml(act.place.toUpperCase())}</small><h2>${escapeHtml(act.title)}</h2><p>${escapeHtml(act.pitch)}</p>${last ? `<p class="campaign-result">Dernière fin : <b>${escapeHtml((ENDING_TITLE[last.ending] || last.ending))}</b> (${escapeHtml(last.name)}, jour ${last.day}) · ${results.length} partie(s)<br><em>${escapeHtml(ENDING_CONSEQUENCES[last.ending])}</em></p>` : ''}</div>${act.playable ? (actUnlocked(c, act) ? `<button class="button primary" data-action="start-act" data-act="${act.id}">JOUER</button>` : '<span class="campaign-lock">TERMINEZ L’ACTE I</span>') : '<span class="campaign-lock">EN PRODUCTION</span>'}</article>`; }).join('')}
     </section>
   </main>`;
@@ -455,7 +465,7 @@ function renderSetup() {
         <label><span>Nom du laboratoire</span><input id="lab-name" name="lab" maxlength="50" value="Sous-sol 17" required /></label>
         <label><span>Graine de simulation <small>optionnelle</small></span><input id="game-seed" name="seed" maxlength="60" placeholder="Laisser vide pour une partie unique" /></label>
         <fieldset class="difficulty-selector"><legend>Intensité de la campagne</legend><div>
-          ${DIFFICULTIES.map((difficulty) => `<label><input type="radio" name="difficulty" value="${difficulty.id}" ${difficulty.id === 'standard' ? 'checked' : ''} />${uiArt(ART.icons.difficulty[difficulty.id], 'difficulty-art')}<span><b>${escapeHtml(difficulty.title)}</b><small>${escapeHtml(difficulty.description)}</small></span></label>`).join('')}
+          ${DIFFICULTIES.filter((d) => !d.locked || campaignComplete(loadCampaign())).map((difficulty) => `<label><input type="radio" name="difficulty" value="${difficulty.id}" ${difficulty.id === 'standard' ? 'checked' : ''} />${uiArt(ART.icons.difficulty[difficulty.id], 'difficulty-art')}<span><b>${escapeHtml(difficulty.title)}</b><small>${escapeHtml(difficulty.description)}</small></span></label>`).join('')}
         </div></fieldset>
         <div class="protocol-warning"><b>NOTE NEX</b><p>Les actes biologiques montrés sont abstraits, fictifs et non reproductibles. Le jeu traite surtout de responsabilité, de santé et de relation.</p></div>
         <button type="submit" class="button primary large" data-action="start-game">Ouvrir le catalogue biologique</button>
@@ -530,7 +540,7 @@ function renderAssembly() {
             const composite = Math.round(part.quality * .42 + part.integrity * .36 + part.freshness * .22);
             return `<button class="part-card ${chosen ? 'selected' : ''}" data-action="select-part" data-slot="${selectedSlot.id}" data-part="${part.id}">
               <div class="part-card-top"><span class="part-sample">${brandMark('part-sample-art')}</span><span class="part-batch">${escapeHtml(part.batch)}</span><i>${chosen ? 'SÉLECTIONNÉ' : `${formatNumber(part.price)} CR`}</i></div>
-              <h3>${escapeHtml(part.label)}</h3><p>${escapeHtml(part.description)}</p>
+              <h3>${escapeHtml(part.label)}</h3><p>${escapeHtml(part.description)}</p>${part.donor ? `<p class="donor-line"><span class="prov prov-${part.provenance}">${escapeHtml(PROVENANCES[part.provenance]?.label || '')}</span> ${escapeHtml(part.donor.first)}, ${part.donor.age} ans · ${escapeHtml(part.donor.job)} · ${escapeHtml(part.donor.cause)}</p>` : ''}
               <div class="trait-line"><b>${escapeHtml(part.trait)}</b><span>Profil ${escapeHtml(part.profile)} · Donneur ${escapeHtml(part.donorCode)}</span></div>
               <div class="part-bars">
                 <span><small>Qualité</small><i><b style="width:${part.quality}%"></b></i><strong>${part.quality}</strong></span>
@@ -617,7 +627,7 @@ function renderSurgery() {
           </div>
           <div class="calibration-actions">
             <button class="button primary large" data-action="surgery-lock" aria-keyshortcuts="Space">${state.settings.reducedMotion ? 'VALIDER LA MESURE STATIQUE' : 'VERROUILLER AU SIGNAL'}</button>
-            <button class="button secondary" data-action="surgery-assist" aria-keyshortcuts="A">Assistance automatique <small>score plafonné à 74</small></button>
+            <button class="button secondary" data-action="surgery-assist" aria-keyshortcuts="A" ${state.difficulty === 'autopsy' ? 'disabled aria-disabled="true"' : ''}>Assistance automatique <small>score plafonné à 74</small></button>
           </div>
           <small class="control-hint">Clavier : Espace pour verrouiller · A pour l’assistance${state.settings.reducedMotion ? ' · le mode statique applique le plafond d’assistance' : ''}</small>
           <small class="fiction-note">La procédure NEX est une mécanique de science-fiction abstraite, sans correspondance médicale réelle.</small>
@@ -755,6 +765,7 @@ function renderHabitatTab() {
   return `${tabHeading('HABITAT // RELATION ET BESOINS', 'Vivre avec ce que vous avez créé', 'Les gestes ordinaires modifient autant le sujet que les interventions techniques.', `<div class="tab-score"><span>Projection</span><b>${escapeHtml(survival.label)}</b><small>${survival.hours} h sans prise en charge</small></div>`)}
     <div class="insight-strip"><span class="insight-icon">${subjectPortrait('insight-portrait')}</span><div><strong>${escapeHtml(profile.title)}</strong><p>${escapeHtml(profile.description)}</p></div><div class="insight-values"><span>Confiance <b>${Math.round(state.creature.personality.trust)}</b></span><span>Attachement <b>${Math.round(state.creature.personality.attachment)}</b></span><span>Agressivité <b>${Math.round(state.creature.personality.aggression)}</b></span></div></div>
     ${state.community ? renderCommunityPanel() : ''}
+    ${renderTouchPanel()}
     ${renderConversationPanel()}
     ${renderTwinActions()}
     ${renderActionCards('habitat')}`;
@@ -768,6 +779,7 @@ function renderClinicTab() {
       <section class="diagnostic-card"><div><p class="eyebrow">SYNTHÈSE</p><h2>${escapeHtml(assessment.title)}</h2><p>${escapeHtml(assessment.description)}</p>${explicitEnabled(state) ? `<p class="explicit-note">${escapeHtml(explicitText(state, 'tissue', assessment.level))}</p>` : ''}</div>${gameArt(ART.ui.biosignal, 'tiny-pulse', { width: 1200, height: 240 })}<footer><span>Intégrité <b>${Math.round(state.creature.needs.tissue)}%</b></span><span>Complications <b>${Math.round(state.creature.needs.infection)}%</b></span><span>Qualité initiale <b>${Math.round(state.creature.surgeryQuality)}%</b></span></footer></section>
       <section class="survival-card"><span class="survival-number">${Math.round(survival.score)}</span><div><strong>${escapeHtml(survival.label)}</strong><p>Projection algorithmique interne, sans valeur médicale réelle.</p></div></section>
     </div>
+    ${renderGraftPanel()}
     ${renderActionCards('clinic')}`;
 }
 
@@ -799,10 +811,8 @@ function renderApproachCard(mission, approach) {
 }
 
 function renderCityTab() {
-  if (state.act === 5) return renderCaissonTab() + renderCityMissions();
-  if (state.act === 3) return renderSurfaceTab();
-  if (state.act === 4) return renderFarmTab();
-  return renderCityMissions();
+  const base = state.act === 5 ? renderCaissonTab() + renderCityMissions() : state.act === 3 ? renderSurfaceTab() : state.act === 4 ? renderFarmTab() : renderCityMissions();
+  return base + renderExcursionsPanel();
 }
 
 function renderCityMissions() {
@@ -921,6 +931,8 @@ function renderModalLayer() {
   let modalKey = '';
   if (activeCinematic) markup = renderCinematic();
   else if (activePrologue) markup = renderPrologueModal();
+  else if (activeCrisis) markup = renderCrisisModal();
+  else if (state?.excursions?.active) markup = renderExcursionModal();
   else if (activeDialogue) markup = renderDialogueModal();
   else if (activeModal === 'settings') markup = renderSettingsModal();
   else if (activeModal === 'help') markup = renderHelpModal();
@@ -933,6 +945,8 @@ function renderModalLayer() {
   else if (state?.ui?.tutorialOpen) markup = renderTutorialModal();
 
   if (!activeCinematic && activePrologue) modalKey = `prologue:${activePrologue.step}`;
+  else if (!activeCinematic && activeCrisis) modalKey = `crisis:${activeCrisis.index}`;
+  else if (!activeCinematic && state?.excursions?.active) modalKey = `excursion:${state.excursions.active.id}:${state.excursions.active.node}`;
   else if (activeCinematic) modalKey = `cine:${activeCinematic.data.id}:${activeCinematic.index}`;
   else if (activeDialogue) modalKey = `dlg:${activeDialogue.topicId}:${activeDialogue.nodeId}:${activeDialogue.closeText ? 'end' : 'open'}`;
   else if (activeModal) modalKey = activeModal;
@@ -1054,6 +1068,85 @@ function renderDialogueModal() {
     : `<div class="dialogue-replies">${node.replies.map((reply, replyIndex) => `<button data-action="dialogue-reply" data-reply="${escapeHtml(reply.id)}" ${disabledAttributes(replyAvailability(state, reply))}><span>${String(replyIndex + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(reply.text)}</strong>${reply.costs ? resourceCost(reply.costs) : ''}${reply.effects ? `<small>${escapeHtml(summarizeEffects(reply.effects))}</small>` : ''}</div></button>`).join('')}</div>`;
   const content = `<header class="modal-header dialogue-header">${npc ? brandMark('dialogue-portrait') : subjectPortrait('dialogue-portrait')}<p class="eyebrow">${npc ? escapeHtml(('Visite // ' + npc.role).toUpperCase()) : `CONVERSATION // ${escapeHtml(topic.title.toUpperCase())} · ${escapeHtml(line.stage.label.toUpperCase())}`}</p><h2 id="modal-title">${escapeHtml(npc ? npc.name : state.creature.name)}</h2><p class="dialogue-line">${escapeHtml(line.text)}</p>${explicit ? `<p class="explicit-note">${escapeHtml(line.explicit)}</p>` : ''}</header>${body}`;
   return modalFrame(content, { size: 'medium', closable: false });
+}
+
+function renderTouchPanel() {
+  const crisis = crisisAvailability(state);
+  const options = SLOT_DEFS.map((slot) => `<option value="${slot.id}" ${touchSlot === slot.id ? 'selected' : ''}>${escapeHtml(slot.label)}</option>`).join('');
+  const modes = Object.entries(TOUCH_MODES).map(([id, m]) => { const a = touchAvailability(state, touchSlot, id); return `<button class="button secondary compact" data-action="touch" data-mode="${id}" ${disabledAttributes(a)}>${escapeHtml(m.label)}</button>`; }).join('');
+  return `<section class="touch-panel panel" aria-labelledby="touch-title"><div><p class="eyebrow">CONTACT</p><h3 id="touch-title">Toucher le corps</h3><label class="member-role">Zone <select data-touch-slot>${options}</select></label><div class="member-actions">${modes}</div>${lastTouch ? `<p class="touch-reaction">${escapeHtml(lastTouch)}</p>` : ''}</div>
+    <div class="crisis-box"><h4>Crise</h4><p>Quand le stress ou l’agressivité débordent, une séquence de gestes rapides (touches 1 à 4) permet de le contenir. Une erreur n’est jamais fatale.</p><button class="button danger compact" data-action="crisis-start" ${disabledAttributes(crisis)}>CONTENIR LA CRISE</button>${crisis.available ? '' : `<small class="unavailable">${escapeHtml(crisis.reason)}</small>`}</div></section>`;
+}
+
+function renderGraftPanel() {
+  const offers = graftOffers(state, graftSlot);
+  const current = state.creature.parts.find((p) => p.slotId === graftSlot);
+  return `<section class="graft-panel panel" aria-labelledby="graft-title"><p class="eyebrow">CHIRURGIE // GREFFE SECONDAIRE</p><h3 id="graft-title">Remplacer un module</h3><p>${formatDuration(6)} d’opération. Le sujet perd de la confiance, le souvenir du donneur retiré s’efface, et un rejet partiel reste possible.</p>
+    <label class="member-role">Emplacement <select data-graft-slot>${SLOT_DEFS.map((slot) => `<option value="${slot.id}" ${graftSlot === slot.id ? 'selected' : ''}>${escapeHtml(slot.label)}</option>`).join('')}</select></label>
+    <p class="member-stats">Actuel : ${escapeHtml(current?.label || '—')}${current?.grafted ? ' (déjà regreffé)' : ''}</p>
+    <div class="source-grid">${offers.map((part) => { const a = graftAvailability(state, graftSlot, part.id); return `<article class="source-card panel"><header><h3>${escapeHtml(part.label)}</h3><span>Q ${Math.round(part.quality)}</span></header><p>${escapeHtml(part.trait)}</p>${part.donor ? `<p class="donor-line"><span class="prov prov-${part.provenance}">${escapeHtml(PROVENANCES[part.provenance]?.label || '')}</span> ${escapeHtml(part.donor.first)}, ${part.donor.age} ans</p>` : ''}<button class="button primary compact" data-action="graft" data-id="${part.id}" ${disabledAttributes(a)}>GREFFER (${part.price} CR)</button>${a.available ? '' : `<small class="unavailable">${escapeHtml(a.reason)}</small>`}</article>`; }).join('')}</div></section>`;
+}
+
+function renderExcursionsPanel() {
+  const list = availableExcursions(state);
+  if (!list.length) return '';
+  return `<section class="excursions-panel" aria-labelledby="excursions-title"><h3 id="excursions-title">Sorties scénarisées</h3><p class="member-stats">Des séquences jouables hors du laboratoire, une fois par partie chacune.</p><div class="source-grid">${list.map((ex) => { const a = excursionAvailability(state, ex.id); const done = state.excursions.done.includes(ex.id); return `<article class="source-card panel ${done ? 'locked' : ''}"><header><h3>${escapeHtml(ex.title)}</h3><span>${formatDuration(ex.time)}</span></header><p class="faction-leader">${escapeHtml(ex.place)}</p><p>${escapeHtml(ex.summary)}</p><small>${ex.withSubject ? 'Avec le sujet' : 'Seul'}</small><button class="button primary compact" data-action="excursion-start" data-id="${ex.id}" ${disabledAttributes(a)}>${done ? 'TERMINÉE' : 'PARTIR'}</button>${a.available || done ? '' : `<small class="unavailable">${escapeHtml(a.reason)}</small>`}</article>`; }).join('')}</div></section>`;
+}
+
+function renderExcursionModal() {
+  const active = state.excursions.active;
+  const ex = EXCURSIONS.find((e) => e.id === active.id);
+  const node = ex.nodes[active.node];
+  const explicit = explicitEnabled(state) && node.explicit;
+  const src = ART[node.art[0]]?.[node.art[1]] || artFor(node.art[0], node.art[1]);
+  const content = `<header class="modal-header event-header has-art">${gameArt(src, 'modal-header-art', { width: 1200, height: 675 })}<p class="eyebrow">SORTIE // ${escapeHtml(ex.place.toUpperCase())}</p><h2 id="modal-title">${escapeHtml(ex.title)}</h2>${excursionText ? `<p class="dialogue-close">${escapeHtml(excursionText)}</p>` : ''}<p>${escapeHtml(node.text)}</p>${explicit ? `<p class="explicit-note">${escapeHtml(node.explicit)}</p>` : ''}</header>
+    <div class="event-choices">${node.choices.map((choice, index) => { const a = excursionChoiceAvailability(state, choice); return `<button data-action="excursion-choice" data-choice="${choice.id}" ${disabledAttributes(a)}><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(choice.label)}</strong>${choice.check ? `<small>Test : ${escapeHtml(humanizeStat(choice.check.stat))} ${choice.check.min}</small>` : ''}${choice.costs ? resourceCost(choice.costs) : ''}</div></button>`; }).join('')}</div>
+    <footer class="modal-footer"><button class="text-button" data-action="excursion-abandon">Abandonner la sortie</button></footer>`;
+  return modalFrame(content, { size: 'medium', closable: false });
+}
+
+function renderCrisisModal() {
+  const { sequence, index, hits, deadline } = activeCrisis;
+  const step = sequence[index];
+  const timed = !(state.settings.reducedMotion);
+  const content = `<header class="modal-header danger"><p class="eyebrow">CRISE // ÉTAPE ${index + 1}/${sequence.length} · ${hits} RÉUSSITE(S)</p><h2 id="modal-title">${escapeHtml(step.prompt)}</h2><p>Appuyez sur la touche <b class="crisis-key">${step.key}</b> ou cliquez sur le bon geste${timed ? ' avant la fin du compte à rebours' : ' (mode statique : pas de minuteur)'}.</p>${timed ? `<div class="crisis-timer"><i style="animation-duration:${CRISIS_RULES.windowMs}ms"></i></div>` : ''}</header>
+    <div class="crisis-keys">${CRISIS_RULES.keys.map((k) => `<button class="button ${k === step.key ? 'primary' : 'secondary'}" data-action="crisis-key" data-key="${k}">${k}</button>`).join('')}</div>`;
+  return modalFrame(content, { size: 'small', closable: false });
+}
+
+function crisisInput(key) {
+  if (!activeCrisis) return;
+  clearTimeout(activeCrisis.timer);
+  const step = activeCrisis.sequence[activeCrisis.index];
+  if (key === step.key) { activeCrisis.hits += 1; audio.click(); } else audio.error();
+  activeCrisis.index += 1;
+  if (activeCrisis.index >= activeCrisis.sequence.length) {
+    const { hits, sequence } = activeCrisis;
+    activeCrisis = null;
+    const result = resolveCrisis(state, hits, sequence.length);
+    persist(); render();
+    if (result.ok) toast('Crise contenue : ' + Math.round(result.ratio * 100) + ' % de gestes justes.', result.ratio >= 0.6 ? 'success' : 'danger');
+    return;
+  }
+  scheduleCrisis();
+  render();
+}
+
+function scheduleCrisis() {
+  if (!activeCrisis || state.settings.reducedMotion) return;
+  activeCrisis.timer = setTimeout(() => crisisInput(null), CRISIS_RULES.windowMs);
+}
+
+function renderCampaignMeta(c) {
+  const m = c.meta;
+  const branches = [...new Set(KNOWLEDGE_NODES.map((n) => n.branch))];
+  return `<section class="campaign-meta panel"><h2>Savoir, archives et succès</h2>
+    <p>Points de savoir : <b>${m.prp}</b> (gagnés à chaque fin d’acte). Les nœuds acquis s’appliquent à toutes les nouvelles parties.</p>
+    <div class="knowledge-grid">${branches.map((b) => `<div><h3>${escapeHtml(b)}</h3>${KNOWLEDGE_NODES.filter((n) => n.branch === b).map((n) => { const owned = m.nodes.includes(n.id); const a = knowledgeAvailability(c, n.id); return `<article class="knowledge-node ${owned ? 'owned' : ''}"><strong>${escapeHtml(n.title)}</strong><small>${escapeHtml(n.description)}</small>${owned ? '<em>ACQUIS</em>' : `<button class="button secondary compact" data-action="knowledge-buy" data-id="${n.id}" ${disabledAttributes(a)}>${n.cost} PTS</button>`}</article>`; }).join('')}</div>`).join('')}</div>
+    <details><summary>Succès (${m.achievements.length}/${ACHIEVEMENTS.length})</summary><ul class="achievement-list">${ACHIEVEMENTS.map((a) => `<li class="${m.achievements.includes(a.id) ? 'met' : ''}"><b>${escapeHtml(a.title)}</b> — ${escapeHtml(a.description)}</li>`).join('')}</ul></details>
+    <details><summary>Archives LAZARE (${m.archives.length}/${ARCHIVES.length})</summary><ul class="archive-list">${ARCHIVES.map((a) => m.archives.includes(a.id) ? `<li><b>${escapeHtml(a.title)}</b><p>${escapeHtml(a.text)}</p></li>` : '<li class="missing">???</li>').join('')}</ul></details>
+    <details><summary>Codex des donneurs (${m.codex.length})</summary><ul class="archive-list">${m.codex.slice().reverse().map((d) => `<li><b>${escapeHtml(d.name)}</b> · ${escapeHtml(d.job)} · ${escapeHtml(d.cause)} · <span class="prov prov-${d.provenance}">${escapeHtml(PROVENANCES[d.provenance]?.label || '')}</span></li>`).join('') || '<li class="missing">Aucun donneur consigné pour l’instant.</li>'}</ul></details>
+  </section>`;
 }
 
 function renderCommunityPanel() {
@@ -1238,7 +1331,7 @@ async function handleAction(element, event) {
       const seed = document.querySelector('#game-seed')?.value.trim();
       const difficulty = form.querySelector('[name="difficulty"]:checked')?.value || 'standard';
       if (!operator || !lab) return toast('Renseignez l’opérateur et le laboratoire.', 'danger');
-      state = createGameState({ operatorName: operator, labName: lab, seed: seed || undefined, difficulty, settings: settingsCache, legacy: prologueModifiers(loadCampaign()), act: pendingAct, flags: campaignFlags(loadCampaign()) });
+      state = createGameState({ operatorName: operator, labName: lab, seed: seed || undefined, difficulty, settings: settingsCache, legacy: prologueModifiers(loadCampaign()), act: pendingAct, flags: campaignFlags(loadCampaign()), knowledge: loadCampaign().meta?.nodes || [] });
       pendingAct = 1;
       persist();
       playCinematic(state.act === 6 ? GEN_CINEMATIC : state.act === 5 ? ACT5_CINEMATIC : state.act === 4 ? ACT4_CINEMATIC : state.act === 3 ? ACT3_CINEMATIC : state.act === 2 ? ACT2_CINEMATIC : CINEMATICS.assembly);
@@ -1443,6 +1536,63 @@ async function handleAction(element, event) {
       const explicit = explicitEnabled(state || settingsCache);
       playCinematic({ id: 'prologue-end', title: 'Prologue — Fin', shots: [{ art: ['core', 'setup'], kicker: 'PROLOGUE // FIN', lines: [explicit && outcome.explicit ? outcome.explicit : outcome.text, 'Héritage de campagne : ' + summarizeEffects(outcome.modifiers) + '.'], sfx: 'success' }] }, { force: true });
       render();
+      break;
+    }
+    case 'touch': {
+      const result = touchBody(state, touchSlot, element.dataset.mode);
+      if (!result.ok) return toast(result.reason, 'danger');
+      lastTouch = result.reaction + (result.memory ? ' ' + result.memory : '') + ' ' + (explicitEnabled(state) && result.mode.explicit ? result.mode.explicit : result.mode.text);
+      persist(); render();
+      break;
+    }
+    case 'crisis-start': {
+      const a = crisisAvailability(state);
+      if (!a.available) return toast(a.reason, 'danger');
+      activeCrisis = { sequence: crisisSequence(state), index: 0, hits: 0 };
+      scheduleCrisis();
+      render();
+      break;
+    }
+    case 'crisis-key':
+      crisisInput(element.dataset.key);
+      break;
+    case 'graft': {
+      if (!window.confirm('Greffe secondaire : opération de 6 heures, irréversible. Continuer ?')) return;
+      const result = graftModule(state, graftSlot, element.dataset.id);
+      if (!result.ok) { audio.error(); return toast(result.reason, 'danger'); }
+      persist(); render();
+      toast(result.rejected ? 'Rejet partiel : complications en hausse.' : 'Greffe réussie.', result.rejected ? 'danger' : 'success');
+      break;
+    }
+    case 'excursion-start': {
+      const result = startExcursion(state, element.dataset.id);
+      if (!result.ok) return toast(result.reason, 'danger');
+      excursionText = '';
+      persist(); render();
+      break;
+    }
+    case 'excursion-choice': {
+      const result = chooseExcursion(state, element.dataset.choice);
+      if (!result.ok) return toast(result.reason, 'danger');
+      excursionText = result.ended ? '' : result.text;
+      persist(); render();
+      if (result.ended) toast(result.text || 'Sortie terminée.', 'success');
+      break;
+    }
+    case 'excursion-abandon': {
+      const result = abandonExcursion(state);
+      if (!result.ok) return toast(result.reason, 'danger');
+      excursionText = '';
+      persist(); render();
+      break;
+    }
+    case 'knowledge-buy': {
+      const c = loadCampaign();
+      const result = buyKnowledge(c, element.dataset.id);
+      if (!result.ok) return toast(result.reason, 'danger');
+      saveCampaign(c); campaignCache = c;
+      render();
+      toast('Savoir acquis : ' + result.node.title + '.', 'success');
       break;
     }
     case 'gen-switch': {
@@ -1724,6 +1874,10 @@ modalRoot.addEventListener('click', (event) => {
 });
 
 app.addEventListener('change', (event) => {
+  const touchSel = event.target.closest('[data-touch-slot]');
+  if (touchSel) { touchSlot = touchSel.value; render(); return; }
+  const graftSel = event.target.closest('[data-graft-slot]');
+  if (graftSel) { graftSlot = graftSel.value; render(); return; }
   const roleSelect = event.target.closest('[data-role]');
   if (roleSelect && state?.community) { setRole(state, roleSelect.dataset.role, roleSelect.value); persist(); render(); return; }
   const farmToggle = event.target.closest('[data-farm]');
@@ -1800,6 +1954,7 @@ function modalFocusableElements() {
 }
 
 document.addEventListener('keydown', (event) => {
+  if (activeCrisis && CRISIS_RULES.keys.includes(event.key)) { event.preventDefault(); crisisInput(event.key); return; }
   if (activeCinematic) {
     if (event.key === 'Escape') { event.preventDefault(); advanceCinematic(true); return; }
     if ([' ', 'ArrowRight'].includes(event.key) || (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement))) { event.preventDefault(); advanceCinematic(false); return; }
