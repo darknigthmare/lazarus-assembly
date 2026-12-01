@@ -35,5 +35,5 @@ La CI GitHub reproduit automatiquement `npm ci` puis `npm run qa` sous Node.js 2
 
 ## Mode Explicite (1.6.0)
 
-- [ ] Revoir la classification d’âge (PEGI/ESRB/USK) en tenant compte du Mode Explicite optionnel (violence et gore textuels, 18+).
+- [ ] Revoir la classification d’âge (PEGI/ESRB/USK) en tenant compte du Mode Explicite optionnel (violence et gore textuels, 18+). Pré-analyse : AGE_RATING.md.
 - [ ] Vérifier que la confirmation d’âge intégrée suffit pour chaque plateforme de distribution visée.

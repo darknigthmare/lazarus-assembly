@@ -12,6 +12,7 @@ import {
   SLOT_DEFS,
   UPGRADES
 } from './data.js';
+import { DONOR_FRAGMENTS, IDENTITY_RULES, IDENTITY_STANCES, createIdentityState, sanitizeIdentity } from './identity.js';
 
 export const SAVE_KEY = 'lazarus-assembly-save-v1';
 export const SAVE_BACKUP_KEY = 'lazarus-assembly-save-backup-v1';
@@ -27,7 +28,7 @@ const ACTION_IDS = new Set(Object.values(ACTIONS).flat().map((action) => action.
 const DAILY_ACTION_EFFECT_MULTIPLIERS = [1, 0.75, 0.5, 0.35, 0.25];
 const GAME_PHASES = new Set(['assembly', 'surgery', 'raising', 'ending']);
 const TAB_IDS = new Set(['habitat', 'clinic', 'training', 'city', 'workshop', 'records']);
-const RECORD_SECTIONS = new Set(['overview', 'anatomy', 'journal', 'saves', 'conclusion']);
+const RECORD_SECTIONS = new Set(['overview', 'anatomy', 'identity', 'journal', 'saves', 'conclusion']);
 const MISSION_TIERS = new Set(['exceptional', 'success', 'partial', 'failure']);
 const LOG_TYPES = new Set(['info', 'system', 'major', 'action', 'event', 'milestone', 'danger', 'day', 'mission', 'upgrade']);
 const MILESTONE_IDS = new Set(['walk', 'word', 'empathy', 'stable', 'bond']);
@@ -238,6 +239,7 @@ export function createGameState(options = {}) {
     campaignReady: false,
     dailySummary: null,
     milestones: [],
+    identity: createIdentityState(),
     settings,
     ui: {
       activeTab: 'habitat',
@@ -1622,6 +1624,7 @@ export function sanitizeState(input) {
     tutorialOpen: Boolean(uiSource.tutorialOpen),
     recordsSection: RECORD_SECTIONS.has(uiSource.recordsSection) ? uiSource.recordsSection : base.ui.recordsSection
   };
+  state.identity = sanitizeIdentity(input.identity, SLOT_DEFS.map((slot) => slot.id));
   state.log = sanitizeLog(input.log, base.log);
   state.dailySummary = state.creature && input.dailySummary
     ? buildDailySummary(state, safeText(input.dailySummary?.title, '', 100))
@@ -1707,4 +1710,76 @@ export function loadSettings(storage) {
   } catch {
     return defaultSettings();
   }
+}
+
+// --- Extension « Identités résiduelles » -----------------------------------
+
+export function identityOrder(state) {
+  return SLOT_DEFS.map((slot) => slot.id)
+    .map((id) => ({ id, weight: seededRandom(hashString(state.seed + ':identity:' + id)) }))
+    .sort((a, b) => a.weight - b.weight)
+    .map((entry) => entry.id);
+}
+
+export function identityFragments(state) {
+  const identity = state.identity || createIdentityState();
+  const parts = Object.fromEntries(getSelectedPartObjects(state).map((part) => [part.slot || part.slotId, part]));
+  return identity.revealed.map((slotId) => ({
+    slotId,
+    slot: SLOT_DEFS.find((slot) => slot.id === slotId),
+    donorCode: parts[slotId]?.donorCode || '—',
+    ...DONOR_FRAGMENTS[slotId]
+  }));
+}
+
+export function investigationAvailability(state) {
+  state.identity ||= createIdentityState();
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (state.day < IDENTITY_RULES.minDay) return { available: false, reason: 'Les archives des donneurs ne sont accessibles qu’à partir du jour ' + IDENTITY_RULES.minDay + '.' };
+  if (state.identity.revealed.length >= SLOT_DEFS.length) return { available: false, reason: 'Tous les donneurs ont été identifiés.' };
+  if (state.identity.lastDay === state.day) return { available: false, reason: 'Une seule enquête par jour : les recoupements demandent du temps.' };
+  if (!canAfford(state, IDENTITY_RULES.costs)) return { available: false, reason: costReason(state, IDENTITY_RULES.costs) };
+  return { available: true, reason: '' };
+}
+
+export function investigateDonor(state) {
+  const availability = investigationAvailability(state);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const slotId = identityOrder(state).find((id) => !state.identity.revealed.includes(id));
+  payCosts(state, IDENTITY_RULES.costs);
+  const conflict = 1 + state.identity.revealed.length * 0.15;
+  const effects = Object.fromEntries(Object.entries(IDENTITY_RULES.effects).map(([key, value]) => [key, key === 'stress' ? value * conflict : value]));
+  applyEffects(state, effects);
+  state.identity.revealed.push(slotId);
+  state.identity.lastDay = state.day;
+  state.stats.actions += 1;
+  const fragment = DONOR_FRAGMENTS[slotId];
+  addLog(state, 'Identité résiduelle — ' + fragment.title + ' : ' + fragment.memory, 'event');
+  const timeResult = advanceTime(state, IDENTITY_RULES.time);
+  checkMilestones(state);
+  return { ok: true, slotId, fragment, effects, ...timeResult };
+}
+
+export function identityStanceAvailability(state) {
+  const identity = state.identity || createIdentityState();
+  if (identity.stance) return { available: false, reason: 'La question de son identité a déjà été tranchée.' };
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (identity.revealed.length < IDENTITY_RULES.stanceThreshold) return { available: false, reason: 'Il faut identifier au moins ' + IDENTITY_RULES.stanceThreshold + ' donneurs (' + identity.revealed.length + '/' + IDENTITY_RULES.stanceThreshold + ').' };
+  return { available: true, reason: '' };
+}
+
+export function chooseIdentityStance(state, stanceId) {
+  const stance = IDENTITY_STANCES[stanceId];
+  if (!stance) return { ok: false, reason: 'Orientation inconnue.' };
+  const availability = identityStanceAvailability(state);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  applyEffects(state, stance.effects);
+  state.identity.stance = stance.id;
+  if ((stance.effects.ethics || 0) > 0) state.stats.compassionateActions += 1;
+  if ((stance.effects.ethics || 0) < 0) state.stats.coerciveActions += 1;
+  addLog(state, 'Identité — ' + stance.title + '. ' + stance.text, 'event');
+  checkMilestones(state);
+  return { ok: true, stance };
 }

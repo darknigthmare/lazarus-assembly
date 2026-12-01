@@ -29,6 +29,7 @@ const PUBLIC_FILES = Object.freeze({
   '/src/audio.js': 'src/audio.js',
   '/src/visuals.js': 'src/visuals.js',
   '/src/explicit.js': 'src/explicit.js',
+  '/src/identity.js': 'src/identity.js',
   '/src/app.js': 'src/app.js'
 });
 

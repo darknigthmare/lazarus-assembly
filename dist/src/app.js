@@ -1,3 +1,5 @@
+import { DONOR_FRAGMENTS, IDENTITY_RULES, IDENTITY_STANCES } from './identity.js';
+import { investigationAvailability, investigateDonor, identityFragments, identityStanceAvailability, chooseIdentityStance } from './logic.js';
 import { EXPLICIT_WARNING, explicitEnabled, explicitEvent, explicitText } from './explicit.js';
 import {
   ACTIONS,
@@ -696,11 +698,25 @@ function renderWorkshopTab() {
 
 function renderRecordsTab() {
   const sections = [
-    ['overview', 'Vue générale'], ['anatomy', 'Anatomie'], ['journal', 'Journal'], ['saves', 'Sauvegardes'], ['conclusion', 'Conclusion']
+    ['overview', 'Vue générale'], ['anatomy', 'Anatomie'], ['identity', 'Identités'], ['journal', 'Journal'], ['saves', 'Sauvegardes'], ['conclusion', 'Conclusion']
   ];
   return `${tabHeading('DOSSIER LAZARUS // ARCHIVES', 'Tout ce que le laboratoire sait', 'Anatomie, décisions, incidents et possibilités de sortie sont consignés ici.', '')}
     <nav class="records-nav" aria-label="Sections du dossier">${sections.map(([id, label]) => `<button aria-current="${state.ui.recordsSection === id ? 'page' : 'false'}" class="${state.ui.recordsSection === id ? 'active' : ''}" data-action="records-section" data-section="${id}">${escapeHtml(label)}</button>`).join('')}</nav>
     <div class="records-content">${renderRecordsSection()}</div>`;
+}
+
+function renderIdentitySection() {
+  const explicit = explicitEnabled(state);
+  const availability = investigationAvailability(state);
+  const fragments = identityFragments(state);
+  const total = Object.keys(DONOR_FRAGMENTS).length;
+  const stanceAvailability = identityStanceAvailability(state);
+  const chosen = state.identity?.stance ? IDENTITY_STANCES[state.identity.stance] : null;
+  const fragmentCards = fragments.map((fragment) => `<article class="identity-fragment panel"><header><small>${escapeHtml(fragment.slot?.label || '')} · DONNEUR ${escapeHtml(fragment.donorCode)}</small><h3>${escapeHtml(fragment.title)}</h3></header><p>${escapeHtml(fragment.life)}</p><p class="identity-memory">${escapeHtml(fragment.memory)}</p>${explicit ? `<p class="explicit-note">${escapeHtml(fragment.explicit)}</p>` : ''}</article>`).join('');
+  const stances = chosen
+    ? `<section class="identity-stance chosen panel"><p class="eyebrow">IDENTITÉ TRANCHÉE</p><h2>${escapeHtml(chosen.title)}</h2><p>${escapeHtml(explicit ? chosen.explicit : chosen.text)}</p></section>`
+    : `<section class="identity-stances"><header><p class="eyebrow">À QUI APPARTIENT CE CORPS ?</p><h2>Décider de son identité</h2><p>${escapeHtml(stanceAvailability.available ? 'Décision irréversible. Elle oriente durablement sa personnalité.' : stanceAvailability.reason)}</p></header><div class="identity-stance-grid">${Object.values(IDENTITY_STANCES).map((stance) => `<button class="identity-stance panel" data-action="identity-stance" data-stance="${stance.id}" ${disabledAttributes(stanceAvailability)}><strong>${escapeHtml(stance.title)}</strong><p>${escapeHtml(explicit ? stance.explicit : stance.text)}</p><small>${escapeHtml(summarizeEffects(stance.effects))}</small></button>`).join('')}</div></section>`;
+  return `<div class="identity-record"><section class="identity-intro panel"><div><p class="eyebrow">IDENTITÉS RÉSIDUELLES // ${fragments.length}/${total} DONNEURS</p><h2>Les morts qui l’habitent</h2><p>Recoupez registres, avis de décès et dossiers de prélèvement pour découvrir qui étaient les donneurs. Chaque révélation éveille des souvenirs qui ne lui appartiennent pas.</p></div><div class="identity-action"><span>TEMPS ${formatDuration(IDENTITY_RULES.time)}</span>${resourceCost(IDENTITY_RULES.costs)}<button class="button primary" data-action="investigate-donor" ${disabledAttributes(availability)}>ENQUÊTER SUR UN DONNEUR</button>${availability.available ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</div></section>${fragmentCards ? `<div class="identity-fragments">${fragmentCards}</div>` : '<p class="identity-empty">Aucun donneur identifié pour l’instant.</p>'}${stances}</div>`;
 }
 
 function renderRecordsSection() {
@@ -708,6 +724,8 @@ function renderRecordsSection() {
   switch (state.ui.recordsSection) {
     case 'anatomy':
       return `<div class="anatomy-record"><section class="anatomy-figure panel">${gameArt(ART.core.assembly, 'anatomy-assembly-art', { width: 1600, height: 900 })}<div>${compatibilityRing(creature.compatibility, 'Compatibilité')}</div></section><section class="anatomy-table panel"><header><h2>Origine des modules</h2><span>Qualité opératoire ${Math.round(creature.surgeryQuality)}%</span></header>${creature.parts.map((part) => { const slot = SLOT_DEFS.find((item) => item.id === part.slotId); return `<article><span class="module-code">${escapeHtml(slot?.short || 'NEX')}</span><div><strong>${escapeHtml(slot?.label || part.slotId)}</strong><p>${escapeHtml(part.label)} · ${escapeHtml(part.trait)}</p><small>Donneur ${escapeHtml(part.donorCode)} · Profil ${escapeHtml(part.profile)}</small></div><div class="part-quality"><b>${Math.round(part.quality)}</b><small>qualité</small></div></article>`; }).join('')}</section></div>`;
+    case 'identity':
+      return renderIdentitySection();
     case 'journal': {
       const summary = state.dailySummary;
       const milestoneLabels = { walk: 'Marche autonome', word: 'Communication intentionnelle', empathy: 'Réponse empathique', stable: 'Homéostasie avancée', bond: 'Lien réciproque' };
@@ -815,10 +833,10 @@ function renderSettingsModal() {
       ['reducedMotion', 'Réduire les mouvements', 'Ralentit ou supprime les animations décoratives.'],
       ['largeText', 'Texte agrandi', 'Augmente la taille des informations importantes.'],
       ['highContrast', 'Contraste renforcé', 'Accentue les contours et les niveaux de gris.'],
-      ['tutorial', 'Tutoriel au réveil', 'Affiche quatre écrans d’aide lors d’une nouvelle partie.']
+      ['tutorial', 'Tutoriel au réveil', 'Affiche quatre écrans d’aide lors d’une nouvelle partie.'],
+      ['explicit', 'Mode Explicite (18+)', EXPLICIT_WARNING]
     ].map(([key, label, text]) => `<label class="setting-row"><span><strong>${escapeHtml(label)}</strong><small>${escapeHtml(text)}</small></span><input type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}/><i></i></label>`).join('')}
     <label class="volume-setting"><span><strong>Volume général</strong><small>Règle les signaux et l’ambiance sans modifier leur équilibre.</small></span><input type="range" min="0" max="1" step="0.05" value="${volume / 100}" data-setting="volume" aria-label="Volume général"/><output data-volume-output>${volume}%</output></label>
-    <label class="setting-row explicit-setting"><span><strong>Mode Explicite (18+)</strong><small>${escapeHtml(EXPLICIT_WARNING)}</small></span><input type="checkbox" data-setting="explicit" ${settings.explicit ? 'checked' : ''}/><i></i></label>
   </div><footer class="modal-footer settings-footer">${state ? '<button class="button secondary" data-action="open-help">Aide et commandes</button><button class="button secondary" data-action="save-go-title">Sauvegarder et revenir au titre</button>' : ''}<a class="text-button" href="./PRIVACY.md" target="_blank" rel="noopener">Confidentialité</a><button class="button primary" data-action="close-modal">Terminé</button></footer>`;
   return modalFrame(content, { size: 'small' });
 }
@@ -1078,6 +1096,23 @@ async function handleAction(element, event) {
       persist();
       render();
       toast(`${result.upgrade.title} installé.`, 'success');
+      audio.success();
+      break;
+    }
+    case 'investigate-donor': {
+      const result = investigateDonor(state);
+      if (!result.ok) { audio.error(); return toast(result.reason, 'danger'); }
+      persist();
+      render();
+      toast(`Donneur identifié : ${result.fragment.title}.`, 'success');
+      break;
+    }
+    case 'identity-stance': {
+      const result = chooseIdentityStance(state, element.dataset.stance);
+      if (!result.ok) { audio.error(); return toast(result.reason, 'danger'); }
+      persist();
+      render();
+      toast(`Identité : ${result.stance.title}.`, 'success');
       audio.success();
       break;
     }

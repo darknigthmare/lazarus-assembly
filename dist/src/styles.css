@@ -1020,7 +1020,26 @@ small { color: var(--muted); }
 /* Mode Explicite (optionnel, 18+) — aucune image ni dégradé ajouté : simples filtres et accents. */
 .explicit-note { margin-top:8px; padding:8px 10px; border-left:3px solid #ba6f68; background:rgba(186,111,104,.08); color:#e0c4bf; font-size:.66rem; line-height:1.5; }
 .explicit-setting strong { color:#d99089; }
-html.explicit-mode .title-art, html.explicit-mode .modal-header-art, html.explicit-mode .ending-art, html.explicit-mode .mission-card-art { filter:sepia(.35) saturate(1.5) hue-rotate(-28deg) contrast(1.08); }
+html.explicit-mode img.game-art:is(.title-art, .modal-header-art, .ending-art, .mission-card-art, .scene-art, .habitat-art) { filter:sepia(.7) hue-rotate(-40deg) saturate(2.2) contrast(1.1) brightness(.95) !important; }
 html.explicit-mode .event-choices p, html.explicit-mode .ending-text { color:#e6d2ce; }
 html.high-contrast .explicit-note { background:#000; color:#fff; border-left-color:#fff; }
 
+
+/* Identités résiduelles */
+.identity-record { display:grid; gap:14px; }
+.identity-intro { display:flex; flex-wrap:wrap; gap:18px; justify-content:space-between; align-items:flex-end; padding:18px; }
+.identity-intro > div:first-child { flex:1 1 320px; }
+.identity-action { display:grid; gap:8px; justify-items:start; }
+.identity-fragments { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; }
+.identity-fragment { padding:14px; display:grid; gap:6px; }
+.identity-fragment small { color:var(--faint); font-size:.56rem; letter-spacing:.08em; }
+.identity-memory { font-style:italic; color:var(--text); }
+.identity-empty { color:var(--faint); padding:8px 2px; }
+.identity-stances header { margin:8px 0 10px; }
+.identity-stance-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; }
+.identity-stance { text-align:left; padding:14px; display:grid; gap:6px; min-height:44px; color:inherit; cursor:pointer; }
+.identity-stance[disabled], .identity-stance[aria-disabled=true] { opacity:.55; cursor:not-allowed; }
+.identity-stance small { color:var(--faint); }
+.identity-stance.chosen { cursor:default; border-left:3px solid var(--success); }
+.identity-fragment p, .identity-stance p, .identity-intro p { font-size:.7rem; line-height:1.5; }
+.identity-fragment h3 { font-size:.9rem; }

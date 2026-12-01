@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.0 — Identités résiduelles
+
+- nouvelle section Dossier → Identités : enquête quotidienne sur les neuf donneurs, ordre déterministe par graine, coûts et durée réels ;
+- neuf fragments de vie et souvenirs résiduels, stress croissant à chaque souvenir contradictoire ;
+- décision irréversible sur la propriété de l’identité (mosaïque, nom rendu, effacement) après quatre donneurs ;
+- variantes Mode Explicite pour chaque fragment et orientation ;
+- sauvegarde, migration des anciennes sauvegardes et nettoyage des imports ; cache hors ligne 1.7.0 ;
+- 6 nouveaux tests (45 au total) et parcours Chrome desktop/mobile sans erreur ni débordement ;
+- pré-analyse de classification d’âge (AGE_RATING.md).
+
 ## 1.6.0 — Mode Explicite optionnel (18+)
 
 - nouveau réglage « Mode Explicite (18+) », désactivé par défaut, avec confirmation d’âge à l’activation et persistance dans les paramètres et sauvegardes ;

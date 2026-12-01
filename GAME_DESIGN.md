@@ -269,11 +269,20 @@ La direction de référence reste une horreur clinique **retenue et non gore** (
 - **Fiction** : la biologie NEX reste impossible ; aucun texte ne décrit une procédure médicale ou chirurgicale reproductible.
 - **Source** : src/explicit.js. Toute nouvelle scène narrative doit fournir sa variante explicite (test de couverture).
 
-## 15. Extensions envisagées
+## 15. Identités résiduelles (implémentée en 1.7.0)
 
-### Mise à jour « Identités résiduelles »
+Section **Dossier → Identités**. À partir du jour 2, l’opérateur peut **enquêter sur un donneur** une fois par jour (2 h, 6 recherche, 2 énergie). L’ordre de révélation des neuf donneurs est déterministe selon la graine.
 
-Enquêtes complètes sur les donneurs, souvenirs contradictoires et choix sur la propriété de l’identité.
+- Chaque révélation montre la vie du donneur et un **souvenir résiduel** observable chez le sujet (geste, réflexe, talent). Effets : cognition +1,2, empathie +0,8, confiance +1, stress +6, majoré de 15 % par donneur déjà connu (souvenirs contradictoires).
+- Après **quatre donneurs**, une décision irréversible tranche la **propriété de l’identité** :
+  - *Une mosaïque reconnue* : confiance, empathie, cognition, attachement et éthique en hausse ; stress ponctuel ;
+  - *Rendre un nom* : l’encéphale définit l’identité ; cognition et recherche, mais stress fort et attachement en baisse ;
+  - *Effacer les fantômes* : obéissance accrue ; cognition, empathie, confiance et éthique en baisse.
+- Ces effets passent par les statistiques existantes : ils orientent les fins sans nouvelle règle de conclusion.
+- Le Mode Explicite fournit une variante crue de chaque fragment et de chaque orientation.
+- Aucun nouvel asset : la section réutilise les surfaces et la typographie existantes.
+
+## 16. Extensions envisagées
 
 ### Mise à jour « Deuxième sujet »
 
