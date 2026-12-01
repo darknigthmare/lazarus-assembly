@@ -1,3 +1,4 @@
+import { GEN_ENDING_EXPLICIT } from './generations.js';
 import { CAMPAIGN_ENDING_EXPLICIT } from './caisson.js';
 import { FARM_ENDING_EXPLICIT } from './farm.js';
 import { MORGUE_ENDING_EXPLICIT } from './morgue.js';
@@ -170,6 +171,41 @@ Object.assign(EXPLICIT_EVENTS, {
     asclepios_truck: 'On le sangle sur un brancard réfrigéré. Il ne se débat pas. Il vous regarde jusqu’à ce que les portes se ferment.' } }
 });
 
+Object.assign(EXPLICIT_EVENTS, {
+  gen_burial: { body: 'Le corps se défait déjà sur la table, les coutures ouvertes une à une. Les autres regardent les morceaux qu’ils connaissent, et certains reconnaissent leurs propres donneurs.', choices: {
+    bury: 'Ils creusent à mains nues dans la terre froide ; les ongles de l’un d’eux restent dans la fosse.',
+    reuse: 'Vous démontez leur ami pièce par pièce, et rangez les modules utilisables dans la chambre froide. Ils regardent tout.',
+    burn: 'L’odeur de graisse brûlée imprègne le laboratoire pendant une semaine.' } },
+  gen_culture: { body: 'Les sujets ont inventé un geste de salut : deux doigts posés sur une couture ouverte, jusqu’à ce qu’elle saigne un peu.', choices: {
+    adopt: 'Vous posez deux doigts sur votre propre cicatrice d’opération. Ils hochent la tête, émus.',
+    observe: 'Vous mesurez la fréquence des saignements rituels. Ils s’en aperçoivent.',
+    forbid: 'Ils continuent en cachette, sous les bandages.' } },
+  gen_runaway: { body: 'Au matin, un lit est vide, le drap taché. La fenêtre de la réserve est forcée, avec des lambeaux de peau accrochés au cadre.', choices: {
+    search: 'Vous le retrouvez sous un pont, les doigts gelés et noirs, qui attendait que quelqu’un vienne.',
+    wait: 'Il revient trois jours plus tard, avec un chat mort serré contre lui.',
+    lock: 'Les barreaux neufs portent bientôt des traces d’ongles.' } },
+  gen_elder: { body: 'Le plus ancien recoud la plaie d’un plus jeune, à vif, en lui expliquant chaque point. Le jeune ne crie pas : il apprend.', choices: {
+    let: 'Les points sont irréguliers, mais ils tiennent. Le jeune s’entraîne ensuite sur son propre bras.',
+    help: 'Vous guidez la main tremblante de l’aîné. L’aiguille traverse la chair plus proprement.',
+    stop: 'Vous refermez la plaie vous-même. L’aîné range son aiguille sans un mot.' } },
+  gen_aging: { body: 'Les coutures des plus anciens ne tiennent plus ; la peau se détache par lambeaux au moindre frottement, et le NEX suinte noir.', choices: {
+    graft: 'Vous greffez des lambeaux frais sur de la chair qui ne veut plus prendre.',
+    accept: 'Vous changez leurs pansements matin et soir, et les laissez pourrir doucement, en paix.',
+    stasis: 'Le froid de la stase marbre leur peau de violet, mais la pourriture ralentit.' } },
+  gen_journalist: { body: 'Une journaliste a remonté la piste du Caisson. Elle a des photos : un bras recousu, une étiquette d’orteil, un sac qui goutte.', choices: {
+    interview: 'Vous racontez tout, sans adresse. Elle vomit après l’enregistrement, puis publie.',
+    bribe: 'Elle prend l’argent et garde les photos dans un coffre.',
+    refuse: 'L’article sort avec les photos, floutées au mauvais endroit.' } },
+  gen_festival: { body: 'Les décorations sont faites de chutes : des guirlandes de fils de suture, des étiquettes d’orteil, un crâne de 1996 en centre de table.', choices: {
+    join: 'Vous dansez au milieu des guirlandes de chair séchée. Ils rient aux éclats.',
+    gift: 'Un tourne-disque, posé à côté du crâne. Ils l’écoutent jusqu’au matin.',
+    work: 'Vous décrochez les guirlandes vous-même ; elles se brisent comme du parchemin.' } },
+  gen_request_end: { body: 'Le plus vieux des sujets vous montre ses mains, qui se décollent aux jointures. « J’ai assez vécu deux fois. Laissez-moi partir. »', choices: {
+    grant: 'Une dose, une main dans la sienne. Quand son cœur s’arrête, ses coutures se relâchent toutes à la fois.',
+    refuse: 'Il continue de se défaire, lentement, en silence, sous vos yeux.',
+    delay: 'Il passe sa dernière saison à apprendre aux plus jeunes à recoudre ce qui tombe.' } }
+});
+
 export const EXPLICIT_ENDINGS = {
   collapse: 'Les coutures cèdent l’une après l’autre. La peau se détache par plaques, le NEX noircit dans les veines greffées, et ce qui reste sur la table n’est plus qu’un assemblage de morts qui se défait.',
   raid: 'Les autorités enfoncent la porte. Ils trouvent les bacs, les sacs, les membres refusés étiquetés. Le sujet est sanglé, les mains encore rouges, et devient la pièce à conviction principale.',
@@ -218,7 +254,7 @@ export const EXPLICIT_SURGERY = {
   pulse: 'Le cœur greffé se contracte, s’arrête, puis repart dans un spasme qui arque tout le corps sur la table.'
 };
 
-Object.assign(EXPLICIT_ENDINGS, MORGUE_ENDING_EXPLICIT, FARM_ENDING_EXPLICIT, CAMPAIGN_ENDING_EXPLICIT);
+Object.assign(EXPLICIT_ENDINGS, MORGUE_ENDING_EXPLICIT, FARM_ENDING_EXPLICIT, CAMPAIGN_ENDING_EXPLICIT, GEN_ENDING_EXPLICIT);
 
 export function explicitEnabled(stateOrSettings) {
   const settings = stateOrSettings?.settings || stateOrSettings;

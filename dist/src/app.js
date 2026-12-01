@@ -6,6 +6,8 @@ import { TWIN_ACTIONS, ACT2_CINEMATIC } from './twins.js';
 import { ROOMS, DISGUISES, ACT3_CINEMATIC } from './morgue.js';
 import { SOURCES, ACT4_CINEMATIC, FARM_RULES } from './farm.js';
 import { FACTIONS, TAPES, ACT5_CINEMATIC } from './caisson.js';
+import { GEN_RULES, ROLES, ROOMS_GEN, GEN_CINEMATIC } from './generations.js';
+import { communityMembers, communityCapacity, setActiveMember, setRole, roomAvailability, buildRoom, newMemberAvailability, addMember, repairAvailability, repairMember, seasonStatus, seasonIndex, endLineage } from './logic.js';
 import { tapeAvailability, listenTape, negotiationAvailability, negotiate, flagActive } from './logic.js';
 import { campaignComplete } from './campaign.js';
 import { sourceForecast, sourceAvailability, visitSource, woodAvailability, chopWood } from './logic.js';
@@ -445,7 +447,7 @@ function renderSetup() {
       <button class="back-button" data-action="go-title">Retour</button>
       <div class="setup-copy">
         <p class="eyebrow">OUVERTURE D’UN DOSSIER CLANDESTIN</p>
-        <h1>${pendingAct === 5 ? 'Acte V — Le Caisson' : pendingAct === 4 ? 'Acte IV — La Ferme' : pendingAct === 3 ? 'Acte III — La Morgue' : pendingAct === 2 ? 'Acte II — Les Jumeaux' : 'Initialiser le protocole'}</h1>
+        <h1>${pendingAct === 6 ? 'Générations' : pendingAct === 5 ? 'Acte V — Le Caisson' : pendingAct === 4 ? 'Acte IV — La Ferme' : pendingAct === 3 ? 'Acte III — La Morgue' : pendingAct === 2 ? 'Acte II — Les Jumeaux' : 'Initialiser le protocole'}</h1>
         <p>Votre identité n’a qu’une fonction narrative. Le laboratoire et le sujet seront sauvegardés sur cet appareil.</p>
       </div>
       <form id="setup-form" class="setup-form" autocomplete="off">
@@ -669,6 +671,7 @@ function currentObjective() {
 
 function campaignProgress() {
   const elapsedHours = Math.max(0, (state.day - 1) * 24 + state.hour - 6);
+  if (state.community) return clamp((((state.day - 1) % GEN_RULES.seasonLength) * 24 + state.hour) / (GEN_RULES.seasonLength * 24) * 100);
   return clamp(elapsedHours / ((CAMPAIGN_DAYS - 1) * 24) * 100);
 }
 
@@ -685,7 +688,7 @@ function renderGame() {
   return `<main class="game-shell">
     <header class="game-header">
       <div class="brand-mini">${brandMark()}<div><b>LAZARUS // ASSEMBLY</b><small>${escapeHtml(state.profile.labName)} · ${escapeHtml(difficulty.title)}</small></div></div>
-      <div class="campaign-clock"><div><span>JOUR <b>${String(state.day).padStart(2, '0')}</b> / ${CAMPAIGN_DAYS}</span><strong>${formatGameTime(state)}</strong></div><i><b style="width:${progress}%"></b></i></div>
+      <div class="campaign-clock"><div>${state.community ? `<span>SAISON <b>${seasonIndex(state)}</b> · JOUR <b>${String(state.day).padStart(2, '0')}</b></span>` : `<span>JOUR <b>${String(state.day).padStart(2, '0')}</b> / ${CAMPAIGN_DAYS}</span>`}<strong>${formatGameTime(state)}</strong></div><i><b style="width:${progress}%"></b></i></div>
       <div class="header-resources"><span title="Crédits"><b>CR</b>${formatNumber(state.credits)}</span><span title="Recherche"><b>RX</b>${formatNumber(state.research)}</span><span title="Énergie"><b>PW</b>${Math.round(state.power)}%</span><span class="${statTone('suspicion', state.suspicion)}" title="Suspicion"><b>SP</b>${Math.round(state.suspicion)}%</span></div>
       <div class="header-buttons"><button class="icon-button" data-action="quick-save" aria-label="Sauvegarder">${tabArt('records', 'button-art')}</button><button class="icon-button" data-action="open-settings" aria-label="Paramètres">${tabArt('workshop', 'button-art')}</button></div>
     </header>
@@ -751,6 +754,7 @@ function renderHabitatTab() {
   const survival = projectedSurvival(state);
   return `${tabHeading('HABITAT // RELATION ET BESOINS', 'Vivre avec ce que vous avez créé', 'Les gestes ordinaires modifient autant le sujet que les interventions techniques.', `<div class="tab-score"><span>Projection</span><b>${escapeHtml(survival.label)}</b><small>${survival.hours} h sans prise en charge</small></div>`)}
     <div class="insight-strip"><span class="insight-icon">${subjectPortrait('insight-portrait')}</span><div><strong>${escapeHtml(profile.title)}</strong><p>${escapeHtml(profile.description)}</p></div><div class="insight-values"><span>Confiance <b>${Math.round(state.creature.personality.trust)}</b></span><span>Attachement <b>${Math.round(state.creature.personality.attachment)}</b></span><span>Agressivité <b>${Math.round(state.creature.personality.aggression)}</b></span></div></div>
+    ${state.community ? renderCommunityPanel() : ''}
     ${renderConversationPanel()}
     ${renderTwinActions()}
     ${renderActionCards('habitat')}`;
@@ -819,6 +823,7 @@ function renderCityMissions() {
 
 function renderWorkshopTab() {
   return `${tabHeading('ATELIER // INFRASTRUCTURE CLANDESTINE', 'Transformer un sous-sol en refuge', 'Les installations réduisent les risques ou améliorent l’apprentissage. Chaque dépense ferme d’autres possibilités.', `<div class="tab-score"><span>Infrastructure</span><b>${Object.values(state.upgrades).reduce((sum, level) => sum + level, 0)} niveaux</b><small>${formatNumber(state.credits)} crédits disponibles</small></div>`)}
+    ${state.community ? renderRoomsPanel() : ''}
     <div class="upgrade-grid">${UPGRADES.map((upgrade) => {
       const availability = upgradeAvailability(state, upgrade);
       const level = state.upgrades[upgrade.id] || 0;
@@ -1051,6 +1056,36 @@ function renderDialogueModal() {
   return modalFrame(content, { size: 'medium', closable: false });
 }
 
+function renderCommunityPanel() {
+  const c = state.community;
+  const members = communityMembers(state);
+  const season = seasonStatus(state);
+  const dayInSeason = ((state.day - 1) % GEN_RULES.seasonLength) + 1;
+  const add = newMemberAvailability(state);
+  const card = (m, active) => {
+    const age = Math.max(0, state.day - (m.genBorn ?? 1));
+    const repair = repairAvailability(state, m.id);
+    return `<article class="member-card panel ${active ? 'active' : ''}"><header><h4>${escapeHtml(m.name)}</h4><span>${active ? 'ACTIF' : ''}</span></header>
+      <p class="member-stats">Âge ${age} j · intégrité ${Math.round(m.needs.tissue)} / ${Math.round(m.maxTissue ?? 100)} · nutrition ${Math.round(m.needs.nutrition)} % · stress ${Math.round(m.needs.stress)} %</p>
+      <label class="member-role">Rôle <select data-role="${escapeHtml(m.id)}">${Object.entries(ROLES).map(([id, role]) => `<option value="${id}" ${(c.roles[m.id] || 'none') === id ? 'selected' : ''}>${escapeHtml(role.label)}</option>`).join('')}</select></label>
+      <div class="member-actions">${active ? '' : `<button class="button secondary compact" data-action="gen-switch" data-id="${escapeHtml(m.id)}">S’OCCUPER DE LUI</button>`}${c.rooms.workshop ? `<button class="button secondary compact" data-action="gen-repair" data-id="${escapeHtml(m.id)}" ${disabledAttributes(repair)}>PROTHÈSE</button>` : ''}</div></article>`;
+  };
+  return `<section class="community-panel panel" aria-labelledby="community-title">
+    <header class="community-head"><div><p class="eyebrow">GÉNÉRATIONS // SAISON ${seasonIndex(state)} · JOUR ${dayInSeason}/${GEN_RULES.seasonLength}</p><h3 id="community-title">La communauté (${members.length}/${communityCapacity(state)})</h3></div>
+      <div class="season-goals"><b>Objectifs de saison</b><ul>${season.map((o) => `<li class="${o.met ? 'met' : ''}"><span aria-hidden="true">${o.met ? '✓' : '○'}</span> <span>${escapeHtml(o.title)}</span></li>`).join('')}</ul></div></header>
+    <div class="member-grid">${card(state.creature, true)}${c.members.map((m) => card(m, false)).join('')}</div>
+    <div class="community-foot"><label class="name-field compact-name"><span>NOUVEAU SUJET</span><input id="gen-name" maxlength="28" placeholder="Sujet ${c.born + 1}" autocomplete="off"/></label><button class="button primary compact" data-action="gen-add" ${disabledAttributes(add)}>ASSEMBLER (${GEN_RULES.newSubjectCost.credits} CR, 1 STABILISANT)</button>${add.available ? '' : `<small class="unavailable">${escapeHtml(add.reason)}</small>`}
+      <span class="culture">Culture : ${escapeHtml(Object.entries(c.culture).map(([k, v]) => humanizeStat(k) + ' +' + v).join(' · ') || 'aucune pour l’instant')}</span>
+      <button class="text-button" data-action="gen-end">Clore la lignée</button></div>
+    ${c.memorial.length ? `<details class="ossuary"><summary>Ossuaire (${c.memorial.length})</summary><ul>${c.memorial.map((m) => `<li>${escapeHtml(m.name)} — mort au jour ${m.day}, à ${m.age} jours (${escapeHtml(m.cause)})</li>`).join('')}</ul></details>` : ''}
+  </section>`;
+}
+
+function renderRoomsPanel() {
+  const c = state.community;
+  return `<section class="rooms-panel"><h3>Salles du laboratoire</h3><div class="source-grid">${ROOMS_GEN.map((room) => { const level = c.rooms[room.id] || 0; const availability = roomAvailability(state, room.id); return `<article class="source-card panel"><header><h3>${escapeHtml(room.title)}</h3><span>NIV. ${level}/${room.max}</span></header><p>${escapeHtml(room.description)}</p><div class="action-meta">${availability.cost ? resourceCost(availability.cost) : ''}</div><button class="button primary compact" data-action="gen-build" data-id="${room.id}" ${disabledAttributes(availability)}>${level >= room.max ? 'MAXIMUM' : 'CONSTRUIRE'}</button>${availability.available || level >= room.max ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</article>`; }).join('')}</div></section>`;
+}
+
 function renderCaissonTab() {
   const explicit = explicitEnabled(state);
   const tape = tapeAvailability(state);
@@ -1206,7 +1241,7 @@ async function handleAction(element, event) {
       state = createGameState({ operatorName: operator, labName: lab, seed: seed || undefined, difficulty, settings: settingsCache, legacy: prologueModifiers(loadCampaign()), act: pendingAct, flags: campaignFlags(loadCampaign()) });
       pendingAct = 1;
       persist();
-      playCinematic(state.act === 5 ? ACT5_CINEMATIC : state.act === 4 ? ACT4_CINEMATIC : state.act === 3 ? ACT3_CINEMATIC : state.act === 2 ? ACT2_CINEMATIC : CINEMATICS.assembly);
+      playCinematic(state.act === 6 ? GEN_CINEMATIC : state.act === 5 ? ACT5_CINEMATIC : state.act === 4 ? ACT4_CINEMATIC : state.act === 3 ? ACT3_CINEMATIC : state.act === 2 ? ACT2_CINEMATIC : CINEMATICS.assembly);
       render();
       audio.success();
       break;
@@ -1372,7 +1407,7 @@ async function handleAction(element, event) {
       break;
     }
     case 'start-act':
-      pendingAct = [2, 3, 4, 5].includes(Number(element.dataset.act)) ? Number(element.dataset.act) : 1;
+      pendingAct = [2, 3, 4, 5, 6].includes(Number(element.dataset.act)) ? Number(element.dataset.act) : 1;
       route = 'setup';
       render();
       break;
@@ -1407,6 +1442,43 @@ async function handleAction(element, event) {
       activePrologue = null;
       const explicit = explicitEnabled(state || settingsCache);
       playCinematic({ id: 'prologue-end', title: 'Prologue — Fin', shots: [{ art: ['core', 'setup'], kicker: 'PROLOGUE // FIN', lines: [explicit && outcome.explicit ? outcome.explicit : outcome.text, 'Héritage de campagne : ' + summarizeEffects(outcome.modifiers) + '.'], sfx: 'success' }] }, { force: true });
+      render();
+      break;
+    }
+    case 'gen-switch': {
+      const result = setActiveMember(state, element.dataset.id);
+      if (!result.ok) return toast(result.reason, 'danger');
+      persist(); render();
+      toast('Vous vous occupez maintenant de ' + result.creature.name + '.', 'info');
+      break;
+    }
+    case 'gen-add': {
+      const result = addMember(state, document.querySelector('#gen-name')?.value);
+      if (!result.ok) { audio.error(); return toast(result.reason, 'danger'); }
+      persist(); render(); audio.heartbeat();
+      toast(result.creature.name + ' rejoint la communauté.', 'success');
+      break;
+    }
+    case 'gen-build': {
+      const result = buildRoom(state, element.dataset.id);
+      if (!result.ok) return toast(result.reason, 'danger');
+      persist(); render();
+      toast(result.room.title + ' construite.', 'success');
+      break;
+    }
+    case 'gen-repair': {
+      const result = repairMember(state, element.dataset.id);
+      if (!result.ok) return toast(result.reason, 'danger');
+      persist(); render();
+      toast('Prothèse posée sur ' + result.member.name + '.', 'success');
+      break;
+    }
+    case 'gen-end': {
+      if (!window.confirm('Clore la lignée ? La partie Générations se terminera et sera consignée dans la campagne.')) return;
+      const result = endLineage(state);
+      if (!result.ok) return toast(result.reason, 'danger');
+      persist();
+      playCinematic(endingCinematic(state.ending.id, state.ending.title, explicitText(state, 'endings', state.ending.id, state.ending.text)));
       render();
       break;
     }
@@ -1652,6 +1724,8 @@ modalRoot.addEventListener('click', (event) => {
 });
 
 app.addEventListener('change', (event) => {
+  const roleSelect = event.target.closest('[data-role]');
+  if (roleSelect && state?.community) { setRole(state, roleSelect.dataset.role, roleSelect.value); persist(); render(); return; }
   const farmToggle = event.target.closest('[data-farm]');
   if (farmToggle) { farmWithSubject = farmToggle.checked; render(); return; }
   const control = event.target.closest('[data-surface]');

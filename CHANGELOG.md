@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.16.0 — Mode Générations
+
+- **bac à sable sans fin**, débloqué après une fin de campagne : saisons de 28 jours avec 3 objectifs (parmi 8) et récompenses ; événements renouvelés et suspicion allégée à chaque saison ;
+- **communauté** de 2 à 6 sujets : changement de sujet actif, besoins simulés pour tous, nouveaux sujets assemblés au bloc avec la culture du laboratoire ;
+- **rôles** (soigneur, éclaireur, gardien, enseignant) et **culture transmise** ;
+- **12 salles** (dortoir, bloc, serre, citerne, infirmerie, classe, musique, bibliothèque, stase, radio, atelier de prothèses, sortie dérobée) ; laboratoire hérité de la campagne (serre, citerne et radio) ;
+- **vieillissement** dès 60 jours et prothèses ; **ossuaire** ; 8 événements de saison ; 2 fins (La lignée, La sortie dérobée) ;
+- en-tête « Saison » ; variantes explicites et anglaises complètes ; outil tools/simulate-generations.mjs ; 102 tests ; axe sans violation ;
+- docs/GAME_SUMMARY.md : résumé complet du jeu et liste de ce qui manque.
+
 ## 1.15.0 — Acte V « Le Caisson » et fins de campagne
 
 - **acte V jouable**, débloqué après une fin de l’acte IV : reconstruction de L-7, le premier revenant de 1996 ; cinématique d’ouverture (la caserne Valmy, les écrans cathodiques, le caisson n° 7) ;

@@ -15,6 +15,7 @@ import {
 import { MORGUE_RULES, ROOMS, GUARDS, DISGUISES } from './morgue.js';
 import { FARM_RULES, SOURCES } from './farm.js';
 import { CAISSON_RULES, FACTIONS, TAPES } from './caisson.js';
+import { GEN_RULES, ROLES, ROOMS_GEN, SEASON_OBJECTIVES } from './generations.js';
 import { TWIN_ACTIONS, TWIN_KEYS, TWIN_RULES } from './twins.js';
 import { NPC_TOPICS, DIALOGUE_RULES, DIALOGUE_TOPICS, createDialogueState, dialogueStage, sanitizeDialogue } from './dialogue.js';
 import { DONOR_FRAGMENTS, IDENTITY_RULES, IDENTITY_STANCES, createIdentityState, sanitizeIdentity } from './identity.js';
@@ -250,7 +251,8 @@ export function createGameState(options = {}) {
     identity: createIdentityState(),
     dialogue: createDialogueState(),
     legacy: sanitizeLegacy(options.legacy),
-    act: [2, 3, 4, 5].includes(Number(options.act)) ? Number(options.act) : 1,
+    act: [2, 3, 4, 5, 6].includes(Number(options.act)) ? Number(options.act) : 1,
+    community: null,
     caisson: Number(options.act) === 5 ? createCaissonState() : null,
     farm: Number(options.act) === 4 ? createFarmState() : null,
     flags: sanitizeFlags(options.flags),
@@ -500,6 +502,13 @@ export function finalizeSurgery(state, creatureName, twinName) {
   const compatibility = calculateCompatibility(parts);
   const quality = state.surgery.quality || compatibility;
   state.creature = createCreature(parts, compatibility, quality, creatureName);
+  if (state.act === 6) {
+    state.creature.genBorn = state.day;
+    state.creature.maxTissue = 100;
+    state.community = createCommunity(state);
+    state.credits = round(state.credits + GEN_RULES.startingCredits, 1);
+    addLog(state, 'Générations : la saison 1 commence. Le registre de la communauté est ouvert.', 'major');
+  }
   if (state.act === 5) {
     state.credits = round(state.credits + CAISSON_RULES.awakeningGrant, 1);
     addLog(state, 'Le moniteur du Caisson affiche une nouvelle ligne : SUJET RÉPARÉ — JOUR 1.', 'system');
@@ -744,6 +753,7 @@ export function advanceTime(state, hours = 0) {
     const untilMidnight = Math.max(0.001, 24 - state.hour);
     const chunk = Math.min(remaining, untilMidnight, SIMULATION_SUBSTEP_HOURS);
     decayCreature(state, chunk);
+    if (state.community) for (const member of state.community.members) withCreature(state, member, () => decayCreature(state, chunk, { skipLab: true }));
     if (twinAlive(state)) withOther(state, () => decayCreature(state, chunk, { skipLab: true }));
     state.hour = round(state.hour + chunk, 2);
     remaining = round(remaining - chunk, 3);
@@ -795,7 +805,8 @@ export function processNewDay(state) {
   const stable = state.creature.needs.tissue >= 45 && state.creature.needs.infection <= 45 && state.creature.needs.stress <= 70;
   if (stable) state.stats.daysStable += 1;
 
-  if (state.day >= CAMPAIGN_DAYS) {
+  if (state.community) processCommunityDay(state);
+  if (state.day >= CAMPAIGN_DAYS && state.act !== 6) {
     state.campaignReady = true;
     state.pendingEvent = null;
     addLog(state, 'Le quatorzième jour est atteint. Le protocole exige une conclusion.', 'major');
@@ -928,7 +939,8 @@ export function resolveMission(state, missionId, approachId = 'careful') {
 
   const tierMultiplier = { exceptional: 1.28, success: 1, partial: 0.55, failure: 0.12 }[tier];
   // Acte II : deux paires de bras en sortie, deux corps à nourrir (TWIN_RULES.rewardMultiplier).
-  const rewardMultiplier = tierMultiplier * Number(approach.rewardMod || 1) * (twinAlive(state) && !approach.operatorOnly ? TWIN_RULES.rewardMultiplier : 1);
+  const scoutBonus = state.community && !approach.operatorOnly && state.community.roles[state.creature.id] === 'scout' ? 1.2 : 1;
+  const rewardMultiplier = scoutBonus * tierMultiplier * Number(approach.rewardMod || 1) * (twinAlive(state) && !approach.operatorOnly ? TWIN_RULES.rewardMultiplier : 1);
   const rewards = {};
   for (const [key, range] of Object.entries(mission.rewards || {})) {
     const rolled = rollReward(state, range, `reward:${mission.uid}:${key}`);
@@ -1001,7 +1013,9 @@ export function buyUpgrade(state, upgradeId) {
 export function eventIsEligible(state, event) {
   if (!event || state.eventsSeen.includes(event.id)) return false;
   if (event.act && (state.act || 1) !== event.act) return false;
-  if (state.act === 5 && event.id === 'final_audit') return false;
+  if ((state.act === 5 || state.act === 6) && event.id === 'final_audit') return false;
+  if (event.requiresMemorial && !(state.community?.memorial?.length)) return false;
+  if (event.requiresMembers && (state.community?.members?.length || 0) < event.requiresMembers) return false;
   if (event.act === 2 && !twinAlive(state)) return false;
   if (state.day < Number(event.minDay || 1)) return false;
   if (event.minSuspicion != null && state.suspicion < Number(event.minSuspicion)) return false;
@@ -1028,7 +1042,7 @@ export function eventIsEligible(state, event) {
 }
 
 export function chooseDailyEvent(state) {
-  if (state.phase !== 'raising' || state.pendingEvent || state.day >= CAMPAIGN_DAYS) return null;
+  if (state.phase !== 'raising' || state.pendingEvent || (state.day >= CAMPAIGN_DAYS && state.act !== 6)) return null;
   const eligible = RANDOM_EVENTS.filter((event) => eventIsEligible(state, event));
   if (!eligible.length) return null;
   const forcedNight = eligible.find((event) => event.id === 'caisson_night');
@@ -1066,6 +1080,8 @@ export function resolveEventChoice(state, choiceId) {
   payCosts(state, choice.costs);
   const effects = applyEffects(state, choice.effects);
   applyRelations(state, choice.relation);
+  if (state.community && choice.culture) addCulture(state, choice.culture);
+  if (state.community && choice.killOldest) killOldest(state);
   if (choice.flag) { state.flags ||= {}; state.flags[choice.flag] = true; }
   state.eventsSeen.push(event.id);
   state.eventHistory.unshift({ day: state.day, hour: state.hour, eventId: event.id, title: event.title, choiceId, choiceLabel: choice.label, effects: clone(effects) });
@@ -1101,11 +1117,12 @@ export function evaluateFailure(state) {
   if (state.phase !== 'raising' || !state.creature || state.ending) return state.ending;
   let endingId = null;
   if (state.twin) resolveTwinDeaths(state);
+  if (state.community) resolveCommunityDeaths(state);
   const reinforcedDoorLevel = Math.floor(clamp(state.upgrades?.reinforcedDoor || 0, 0, 2));
   const cageLevel = Math.floor(clamp(state.upgrades?.restraintCage || 0, 0, 2));
   const escapeThreshold = 82 + reinforcedDoorLevel * 7 + cageLevel * 6;
   if (state.creature.needs.tissue <= 0 || state.creature.needs.infection >= 100) endingId = 'collapse';
-  else if (state.suspicion >= 100) endingId = 'raid';
+  else if (state.suspicion >= 100) endingId = state.community?.rooms?.escape ? 'generations_flight' : 'raid';
   else if (
     state.day >= 4
     && state.creature.personality.aggression >= escapeThreshold
@@ -1697,7 +1714,7 @@ export function sanitizeState(input) {
     .filter((id) => EVENT_IDS.has(id)))]
     .slice(0, EVENT_IDS.size);
   state.eventHistory = sanitizeEventHistory(input.eventHistory);
-  state.campaignReady = state.phase === 'raising' && state.day >= CAMPAIGN_DAYS;
+  state.campaignReady = state.phase === 'raising' && state.day >= CAMPAIGN_DAYS && state.act !== 6;
   const importedPendingEvent = state.phase === 'raising' && !state.campaignReady ? sanitizePendingEvent(input.pendingEvent) : null;
   const finalAudit = RANDOM_EVENTS.find((event) => event.id === 'final_audit');
   if (state.phase === 'raising' && state.act !== 5 && state.day === CAMPAIGN_DAYS - 1 && !state.eventsSeen.includes('final_audit') && finalAudit) {
@@ -1721,8 +1738,12 @@ export function sanitizeState(input) {
   };
   state.dialogue = sanitizeDialogue(input.dialogue);
   state.legacy = sanitizeLegacy(input.legacy);
-  state.act = [2, 3, 4, 5].includes(Number(input.act)) ? Number(input.act) : 1;
+  state.act = [2, 3, 4, 5, 6].includes(Number(input.act)) ? Number(input.act) : 1;
   state.caisson = state.act === 5 ? sanitizeCaisson(input.caisson) : null;
+  if (state.act === 6 && state.creature) {
+    copyGenFields(state.creature, input.creature);
+    state.community = sanitizeCommunity(input.community, state);
+  }
   state.farm = state.act === 4 ? sanitizeFarm(input.farm) : null;
   state.flags = sanitizeFlags(input.flags);
   state.surface = state.act === 3 ? sanitizeSurface(input.surface) : null;
@@ -2524,4 +2545,288 @@ function caissonCampaignOptions(state) {
     return { ...clone(ENDINGS[d.id]), id: d.id, score: round(d.score, 1), available, fallback: d.id === fallbackId,
       reason: !allowed ? d.lock : d.score >= d.threshold ? d.reason : d.id === fallbackId ? d.reason + ' Aucun arc n’a franchi son seuil ; cette orientation reste la plus aboutie.' : d.reason + ' Score requis ' + d.threshold + ', actuel ' + round(d.score) + '.' };
   });
+}
+
+// --- Mode Générations (acte 6) -------------------------------------------------
+
+function withCreature(state, creature, fn) {
+  const active = state.creature;
+  state.creature = creature;
+  try { return fn(); } finally { state.creature = active; }
+}
+
+export function seasonIndex(state) {
+  return Math.floor((Math.max(1, state.day) - 1) / GEN_RULES.seasonLength) + 1;
+}
+
+function pickObjectives(state) {
+  const pool = SEASON_OBJECTIVES.map((o) => o.id);
+  const picked = [];
+  while (picked.length < 3 && pool.length) picked.push(pool.splice(Math.floor(stateRandom(state, 'objective:' + picked.length) * pool.length), 1)[0]);
+  return picked;
+}
+
+function createCommunity(state) {
+  const community = { members: [], roles: {}, rooms: { ...GEN_RULES.startingRooms }, culture: {}, memorial: [], born: 1, repairDay: -1, season: { index: 1, objectives: [], progress: { membersAdded: 0, roomsBuilt: 0, deaths: 0 } } };
+  state.community = community;
+  community.season.objectives = pickObjectives(state);
+  return community;
+}
+
+function copyGenFields(target, input) {
+  if (!target || !isRecord(input)) return;
+  const id = safeIdentifier(input.id); if (id) target.id = id;
+  target.genBorn = finiteInteger(input.genBorn, 1, 0, 100000);
+  target.maxTissue = round(finiteNumber(input.maxTissue, 100, 10, 100), 1);
+}
+
+function sanitizeFreeCreature(input) {
+  if (!isRecord(input)) return null;
+  const creature = createCreature([], finiteNumber(input.compatibility, 60, 0, 100), finiteNumber(input.surgeryQuality, 60, 0, 100), safeText(input.name, 'Sujet', 28));
+  creature.needs = sanitizeStatBlock(input.needs, creature.needs);
+  creature.attributes = sanitizeStatBlock(input.attributes, creature.attributes);
+  creature.personality = sanitizeStatBlock(input.personality, creature.personality);
+  creature.metabolism = { nutritionDrain: round(finiteNumber(input.metabolism?.nutritionDrain, 2.15, 0.1, 10), 3), hydrationDrain: round(finiteNumber(input.metabolism?.hydrationDrain, 2.45, 0.1, 10), 3) };
+  creature.parts = [];
+  copyGenFields(creature, input);
+  return creature;
+}
+
+function sanitizeCommunity(input, state) {
+  const base = { members: [], roles: {}, rooms: {}, culture: {}, memorial: [], born: 1, repairDay: -1, season: { index: seasonIndex(state), objectives: [], progress: { membersAdded: 0, roomsBuilt: 0, deaths: 0 } } };
+  if (!isRecord(input)) { base.season.objectives = pickObjectives(state); return base; }
+  base.members = (Array.isArray(input.members) ? input.members : []).slice(0, GEN_RULES.maxMembers - 1).map(sanitizeFreeCreature).filter(Boolean);
+  const ids = new Set([state.creature.id, ...base.members.map((m) => m.id)]);
+  for (const [id, role] of Object.entries(isRecord(input.roles) ? input.roles : {})) if (ids.has(id) && Object.hasOwn(ROLES, role)) base.roles[id] = role;
+  for (const room of ROOMS_GEN) { const lv = finiteInteger(input.rooms?.[room.id], 0, 0, room.max); if (lv) base.rooms[room.id] = lv; }
+  for (const key of ['strength', 'mobility', 'cognition', 'perception', 'obedience', 'empathy']) { const v = finiteNumber(input.culture?.[key], 0, 0, GEN_RULES.cultureCap); if (v) base.culture[key] = round(v, 1); }
+  base.memorial = (Array.isArray(input.memorial) ? input.memorial : []).slice(-50).filter(isRecord).map((m) => ({ name: safeText(m.name, 'Sujet', 28), day: finiteInteger(m.day, 0, 0, 100000), age: finiteInteger(m.age, 0, 0, 100000), cause: safeText(m.cause, '', 60) }));
+  base.born = finiteInteger(input.born, 1, 1, 10000);
+  base.repairDay = finiteInteger(input.repairDay, -1, -1, 100000);
+  const season = isRecord(input.season) ? input.season : {};
+  base.season.index = finiteInteger(season.index, seasonIndex(state), 1, 10000);
+  base.season.objectives = (Array.isArray(season.objectives) ? season.objectives : []).filter((id) => SEASON_OBJECTIVES.some((o) => o.id === id)).slice(0, 3);
+  if (!base.season.objectives.length) base.season.objectives = pickObjectives(state);
+  for (const k of ['membersAdded', 'roomsBuilt', 'deaths']) base.season.progress[k] = finiteInteger(season.progress?.[k], 0, 0, 1000);
+  return base;
+}
+
+export function communityMembers(state) {
+  if (!state.community || !state.creature) return [];
+  return [state.creature, ...state.community.members];
+}
+
+export function communityCapacity(state) {
+  return Math.min(GEN_RULES.maxMembers, GEN_RULES.baseCapacity + 2 * (state.community?.rooms?.dorm || 0));
+}
+
+export function addCulture(state, delta) {
+  const c = state.community; if (!c) return;
+  const mult = c.rooms.classroom ? 2 : 1;
+  for (const [k, v] of Object.entries(delta)) c.culture[k] = round(clamp((c.culture[k] || 0) + v * mult, 0, GEN_RULES.cultureCap), 1);
+}
+
+export function setActiveMember(state, memberId) {
+  const c = state.community;
+  if (!c) return { ok: false, reason: 'Uniquement en mode Générations.' };
+  if (state.pendingEvent) return { ok: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  const index = c.members.findIndex((m) => m.id === memberId);
+  if (index < 0) return { ok: false, reason: 'Membre introuvable.' };
+  const next = c.members[index];
+  c.members[index] = state.creature;
+  state.creature = next;
+  return { ok: true, creature: next };
+}
+
+export function setRole(state, memberId, role) {
+  const c = state.community;
+  if (!c || !Object.hasOwn(ROLES, role)) return { ok: false, reason: 'Rôle inconnu.' };
+  if (!communityMembers(state).some((m) => m.id === memberId)) return { ok: false, reason: 'Membre introuvable.' };
+  if (role === 'none') delete c.roles[memberId]; else c.roles[memberId] = role;
+  return { ok: true };
+}
+
+export function roomAvailability(state, roomId) {
+  const c = state.community;
+  const room = ROOMS_GEN.find((x) => x.id === roomId);
+  if (!c || !room) return { available: false, reason: 'Salle inconnue.' };
+  const level = c.rooms[room.id] || 0;
+  if (level >= room.max) return { available: false, reason: 'Niveau maximal atteint.', level };
+  const cost = room.costs[level];
+  if (!canAfford(state, cost)) return { available: false, reason: costReason(state, cost), level, cost };
+  return { available: true, reason: '', level, cost };
+}
+
+export function buildRoom(state, roomId) {
+  const availability = roomAvailability(state, roomId);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  payCosts(state, availability.cost);
+  const room = ROOMS_GEN.find((x) => x.id === roomId);
+  state.community.rooms[room.id] = availability.level + 1;
+  state.community.season.progress.roomsBuilt += 1;
+  addLog(state, room.title + ' construite — niveau ' + state.community.rooms[room.id] + '.', 'upgrade');
+  return { ok: true, room, level: state.community.rooms[room.id] };
+}
+
+export function newMemberAvailability(state) {
+  const c = state.community;
+  if (!c) return { available: false, reason: 'Uniquement en mode Générations.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (!c.rooms.surgery) return { available: false, reason: 'Construisez d’abord un bloc opératoire.' };
+  if (communityMembers(state).length >= communityCapacity(state)) return { available: false, reason: 'Plus de place : agrandissez le dortoir.' };
+  if (!canAfford(state, GEN_RULES.newSubjectCost)) return { available: false, reason: costReason(state, GEN_RULES.newSubjectCost) };
+  return { available: true, reason: '' };
+}
+
+export function addMember(state, name) {
+  const availability = newMemberAvailability(state);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  payCosts(state, GEN_RULES.newSubjectCost);
+  const c = state.community;
+  c.born += 1;
+  const market = generatePartMarket(state.seed + ':gen:' + c.born, Infinity);
+  const parts = SLOT_DEFS.map((slot) => { const list = market[slot.id] || []; return list[Math.floor(stateRandom(state, 'gen-part:' + c.born + slot.id) * list.length)]; }).filter(Boolean);
+  const compatibility = calculateCompatibility(parts);
+  const quality = clamp(55 + 8 * (c.rooms.surgery || 0) + stateRandom(state, 'gen-q:' + c.born) * 15);
+  const creature = createCreature(parts, compatibility, quality, String(name || '').trim() || ('Sujet ' + c.born));
+  creature.id = creature.id + '-g' + c.born;
+  creature.genBorn = state.day;
+  creature.maxTissue = 100;
+  for (const [k, v] of Object.entries(c.culture)) creature.attributes[k] = clamp((creature.attributes[k] || 0) + v);
+  c.members.push(creature);
+  c.season.progress.membersAdded += 1;
+  state.stats.actions += 1;
+  addLog(state, creature.name + ' rejoint la communauté. La culture du laboratoire lui est transmise dès l’éveil.', 'major');
+  const timeResult = advanceTime(state, GEN_RULES.newSubjectTime);
+  return { ok: true, creature, ...timeResult };
+}
+
+export function repairAvailability(state, memberId) {
+  const c = state.community;
+  if (!c?.rooms?.workshop) return { available: false, reason: 'Construisez l’atelier de prothèses.' };
+  if (c.repairDay === state.day) return { available: false, reason: 'Une réparation par jour.' };
+  const m = communityMembers(state).find((x) => x.id === memberId);
+  if (!m) return { available: false, reason: 'Membre introuvable.' };
+  if ((m.maxTissue ?? 100) >= 100) return { available: false, reason: 'Aucune usure à réparer.' };
+  if (!canAfford(state, { scrap: 3, research: 5 })) return { available: false, reason: costReason(state, { scrap: 3, research: 5 }) };
+  return { available: true, reason: '' };
+}
+
+export function repairMember(state, memberId) {
+  const availability = repairAvailability(state, memberId);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  payCosts(state, { scrap: 3, research: 5 });
+  const m = communityMembers(state).find((x) => x.id === memberId);
+  m.maxTissue = clamp((m.maxTissue ?? 100) + 10, 10, 100);
+  state.community.repairDay = state.day;
+  addLog(state, m.name + ' : prothèse posée. Intégrité maximale ' + Math.round(m.maxTissue) + ' %.', 'action');
+  return { ok: true, member: m };
+}
+
+function memberAge(state, m) { return Math.max(0, state.day - (m.genBorn ?? 1)); }
+
+function processCommunityDay(state) {
+  const c = state.community;
+  const all = communityMembers(state);
+  const rooms = c.rooms;
+  const daily = {};
+  if (rooms.greenhouse) daily.nutrients = rooms.greenhouse;
+  if (rooms.cistern) daily.hydrationPacks = rooms.cistern;
+  if (rooms.radio) daily.suspicion = -1;
+  if (rooms.infirmary) daily.antiseptic = 1;
+  if (Object.keys(daily).length) applyEffects(state, daily);
+  for (const m of all) {
+    withCreature(state, m, () => {
+      const fx = {};
+      if (rooms.infirmary) fx.infection = -3;
+      if (rooms.music) fx.stress = -3;
+      if (rooms.library) fx.cognition = 0.4;
+      if (Object.keys(fx).length) applyEffects(state, fx);
+      const age = memberAge(state, m);
+      if (age >= GEN_RULES.agingStartDay && state.day % 7 === 0) m.maxTissue = clamp((m.maxTissue ?? 100) - GEN_RULES.agingPerWeek * (rooms.stasis ? 0.5 : 1), 10, 100);
+      if (m.needs.tissue > (m.maxTissue ?? 100)) m.needs.tissue = m.maxTissue;
+    });
+    const role = c.roles[m.id];
+    if (role === 'carer') for (const other of all) if (other !== m) withCreature(state, other, () => applyEffects(state, { tissue: 2, infection: -2 }));
+    if (role === 'guard') applyEffects(state, { suspicion: -1 });
+    if (role === 'scout') withCreature(state, m, () => applyEffects(state, { fatigue: 5 }));
+    if (role === 'teacher') {
+      const best = ['strength', 'mobility', 'cognition', 'perception', 'empathy'].reduce((a, k) => (m.attributes[k] > m.attributes[a] ? k : a), 'cognition');
+      addCulture(state, { [best]: 0.5 });
+    }
+  }
+  const index = seasonIndex(state);
+  if (index > c.season.index) closeSeason(state, index);
+}
+
+function objectiveMet(state, objective) {
+  const c = state.community; const all = communityMembers(state);
+  const avg = (group, key) => all.reduce((s, m) => s + m[group][key], 0) / Math.max(1, all.length);
+  switch (objective.test) {
+    case 'membersAdded': return c.season.progress.membersAdded >= objective.target;
+    case 'suspicionBelow': return state.suspicion < objective.target;
+    case 'roomsBuilt': return c.season.progress.roomsBuilt >= objective.target;
+    case 'avgCognition': return avg('attributes', 'cognition') >= objective.target;
+    case 'avgTrust': return avg('personality', 'trust') >= objective.target;
+    case 'noDeaths': return c.season.progress.deaths === 0;
+    case 'cultureTotal': return Object.values(c.culture).reduce((a, b) => a + b, 0) >= objective.target;
+    case 'credits': return state.credits >= objective.target;
+    default: return false;
+  }
+}
+
+export function seasonStatus(state) {
+  const c = state.community; if (!c) return [];
+  return c.season.objectives.map((id) => { const o = SEASON_OBJECTIVES.find((x) => x.id === id); return { ...o, met: objectiveMet(state, o) }; });
+}
+
+function closeSeason(state, nextIndex) {
+  const c = state.community;
+  const results = seasonStatus(state);
+  let met = 0;
+  for (const o of results) if (o.met) { met += 1; applyEffects(state, o.reward); }
+  addLog(state, 'Fin de la saison ' + c.season.index + ' : ' + met + '/' + results.length + ' objectifs atteints.', met ? 'milestone' : 'day');
+  // Une saison passe : la ville oublie un peu (bac à sable durable).
+  applyEffects(state, { suspicion: -GEN_RULES.seasonSuspicionRelief });
+  c.season = { index: nextIndex, objectives: [], progress: { membersAdded: 0, roomsBuilt: 0, deaths: 0 } };
+  c.season.objectives = pickObjectives(state);
+  state.eventsSeen = state.eventsSeen.filter((id) => id === 'gen_burial');
+}
+
+function buryMember(state, m, cause) {
+  const c = state.community;
+  c.memorial.push({ name: m.name, day: state.day, age: memberAge(state, m), cause });
+  c.season.progress.deaths += 1;
+  delete c.roles[m.id];
+  addLog(state, m.name + ' est mort (' + cause + '). Son nom entre dans l’ossuaire.', 'danger');
+}
+
+function resolveCommunityDeaths(state) {
+  const c = state.community;
+  const dead = (m) => m.needs.tissue <= 0 || m.needs.infection >= 100;
+  for (const m of [...c.members]) if (dead(m)) { c.members = c.members.filter((x) => x !== m); buryMember(state, m, 'effondrement'); }
+  if (dead(state.creature) && c.members.length) {
+    const old = state.creature;
+    state.creature = c.members.shift();
+    buryMember(state, old, 'effondrement');
+  }
+}
+
+function killOldest(state) {
+  const c = state.community;
+  const all = communityMembers(state);
+  if (all.length < 2) return;
+  const oldest = all.reduce((a, m) => (memberAge(state, m) > memberAge(state, a) ? m : a), all[0]);
+  if (oldest === state.creature) { state.creature = c.members.shift(); } else c.members = c.members.filter((x) => x !== oldest);
+  buryMember(state, oldest, 'à sa demande');
+}
+
+export function endLineage(state) {
+  if (!state.community) return { ok: false, reason: 'Uniquement en mode Générations.' };
+  if (state.day < GEN_RULES.seasonLength) return { ok: false, reason: 'Terminez au moins une saison avant de clore la lignée.' };
+  state.ending = { id: 'generations_legacy', ...clone(ENDINGS.generations_legacy), day: state.day, hour: state.hour };
+  state.phase = 'ending';
+  state.pendingEvent = null;
+  addLog(state, ENDINGS.generations_legacy.title, 'major');
+  return { ok: true, ending: state.ending };
 }

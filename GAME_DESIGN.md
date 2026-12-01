@@ -369,6 +369,20 @@ Cibles npm run sim (stratégie « contrôle ») : Récit au moins 90 %, Protocol
 - **Fins de campagne** : Registre (Veilleurs, éthique, noms, bandes), Cité dessous (revenantsExist et relation avec les Revenants), Asclépios (relation, crédits, éthique négative), Halden renaît (haldenReborn), L-7 (confiance, empathie, bandes), Le Chirurgien (surgeon), Opération Valmy (suspicion, hostilité d’Hermès).
 - **Cibles npm run sim (ACT=5)** : Protocole « soin » au moins 85 % ; Protocole « contrôle » au moins 20 % ; la négligence échoue.
 
+## 27. Générations (1.16.0)
+
+Acte interne 6, débloqué après une fin de l’acte V. Les règles détaillées se trouvent dans src/generations.js (GEN_RULES, ROLES, ROOMS_GEN, SEASON_OBJECTIVES).
+- **Durée** : pas de fin au jour 14. Saisons de 28 jours ; à chaque fin de saison, les objectifs sont évalués, les événements réinitialisés et la suspicion baisse de 30.
+- **Communauté** : capacité de 2, +2 par niveau de dortoir, 6 au maximum. Un nouveau sujet demande un bloc, 260 crédits et 1 stabilisant, et prend 6 h ; il hérite de la culture.
+- **Rôles** :
+  - soigneur : +2 intégrité et -2 complications aux autres ;
+  - éclaireur : sorties ×1,2 et +5 de fatigue ;
+  - gardien : -1 suspicion par jour ;
+  - enseignant : +0,5 de culture par jour (×2 avec la salle de classe).
+- **Vieillissement** : à partir de 60 jours, -1 d’intégrité maximale par semaine (-0,5 avec la stase) ; une prothèse rend +10.
+- **Morts** : le défunt entre à l’ossuaire et la partie continue. La partie s’arrête sur un effondrement si tout le monde meurt, ou sur un raid. Si la sortie dérobée est construite, le raid devient la fin « La sortie dérobée ».
+- **Fin volontaire** : « Clore la lignée », possible après la première saison.
+
 ## 16. Extensions envisagées
 
 ### Mise à jour « Deuxième sujet »

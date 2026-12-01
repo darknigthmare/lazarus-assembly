@@ -2,7 +2,8 @@ import { TWIN_EVENTS, TWIN_ENDINGS } from './twins.js';
 import { MORGUE_EVENTS, MORGUE_ENDINGS } from './morgue.js';
 import { FARM_EVENTS, FARM_ENDINGS } from './farm.js';
 import { CAISSON_EVENTS, CAMPAIGN_ENDINGS } from './caisson.js';
-export const GAME_VERSION = '1.15.0';
+import { GEN_EVENTS, GEN_ENDINGS } from './generations.js';
+export const GAME_VERSION = '1.16.0';
 export const CAMPAIGN_DAYS = 14;
 
 export const DIFFICULTIES = [
@@ -245,5 +246,5 @@ export const TUTORIAL_STEPS = [
 ];
 
 // Acte II : événements et fins des Jumeaux (src/twins.js), filtrés par state.act.
-RANDOM_EVENTS.push(...TWIN_EVENTS, ...MORGUE_EVENTS, ...FARM_EVENTS, ...CAISSON_EVENTS);
-Object.assign(ENDINGS, TWIN_ENDINGS, MORGUE_ENDINGS, FARM_ENDINGS, CAMPAIGN_ENDINGS);
+RANDOM_EVENTS.push(...TWIN_EVENTS, ...MORGUE_EVENTS, ...FARM_EVENTS, ...CAISSON_EVENTS, ...GEN_EVENTS);
+Object.assign(ENDINGS, TWIN_ENDINGS, MORGUE_ENDINGS, FARM_ENDINGS, CAMPAIGN_ENDINGS, GEN_ENDINGS);
