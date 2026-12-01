@@ -18,6 +18,7 @@ import { CAISSON_RULES, FACTIONS, TAPES } from './caisson.js';
 import { GEN_RULES, ROLES, ROOMS_GEN, SEASON_OBJECTIVES } from './generations.js';
 import { DONOR_TABLES, PROVENANCES, TOUCH_MODES, TOUCH_SLOT_REACTIONS, CRISIS_RULES, CRISIS_PROMPTS, GRAFT_RULES, KNOWLEDGE_NODES, ARCHIVES } from './meta.js';
 import { EXCURSIONS } from './excursions.js';
+import { createRun, sanitizeRun, moveRun, waitRun, searchRun, haggleOpen, haggleAct, gestureOpen, gestureReady, gestureInput, safeInput, applyPlay, immediateScene, stealthRating } from './excursion-play.js';
 import { TWIN_ACTIONS, TWIN_KEYS, TWIN_RULES } from './twins.js';
 import { NPC_TOPICS, DIALOGUE_RULES, DIALOGUE_TOPICS, createDialogueState, dialogueStage, sanitizeDialogue } from './dialogue.js';
 import { DONOR_FRAGMENTS, IDENTITY_RULES, IDENTITY_STANCES, createIdentityState, sanitizeIdentity } from './identity.js';
@@ -1764,7 +1765,7 @@ export function sanitizeState(input) {
   state.knowledge = sanitizeKnowledge(input.knowledge);
   state.touch = { day: finiteInteger(input.touch?.day, -1, -1, 100000), done: (Array.isArray(input.touch?.done) ? input.touch.done : []).filter((id) => SLOT_DEFS.some((s) => s.id === id)) };
   state.excursions = { done: (Array.isArray(input.excursions?.done) ? input.excursions.done : []).filter((id) => EXCURSIONS.some((e) => e.id === id)), active: null };
-  if (isRecord(input.excursions?.active) && EXCURSIONS.some((e) => e.id === input.excursions.active.id)) { const ex = EXCURSIONS.find((e) => e.id === input.excursions.active.id); if (ex.nodes[input.excursions.active.node]) state.excursions.active = { id: ex.id, node: input.excursions.active.node, log: [] }; }
+  if (isRecord(input.excursions?.active) && EXCURSIONS.some((e) => e.id === input.excursions.active.id)) { const ex = EXCURSIONS.find((e) => e.id === input.excursions.active.id); const run = sanitizeRun(ex, input.excursions.active.run, excursionEnv(state, ex)); const node = ex.nodes[input.excursions.active.node] ? input.excursions.active.node : null; if (node) run.phase = 'scene'; else if (run.phase === 'scene') run.phase = 'explore'; state.excursions.active = { id: ex.id, node, run }; }
   state.archivesFound = (Array.isArray(input.archivesFound) ? input.archivesFound : []).filter((id) => ARCHIVES.some((a) => a.id === id));
   state.grafts = sanitizeGrafts(input.grafts);
   if (state.creature && Object.keys(state.grafts).length) state.creature.parts = state.creature.parts.map((part) => (state.grafts[part.slotId] ? { ...part, ...state.grafts[part.slotId] } : part));
@@ -3026,11 +3027,93 @@ export function availableExcursions(state) {
   return EXCURSIONS.filter((ex) => ex.acts.includes(state.act || 1));
 }
 
+export function excursionEnv(state, ex) {
+  return { random: (salt) => stateRandom(state, 'exc:' + ex.id + ':' + salt), stat: (key) => (state.creature ? getStatValue(state, key) : 0), research: state.research };
+}
+
+function enterScene(state, ex, scene) {
+  const active = state.excursions.active;
+  active.node = scene;
+  active.run.phase = 'scene';
+}
+
 export function startExcursion(state, id) {
   const availability = excursionAvailability(state, id);
   if (!availability.available) return { ok: false, reason: availability.reason };
-  state.excursions.active = { id, node: 'start', log: [] };
-  return { ok: true, excursion: EXCURSIONS.find((e) => e.id === id) };
+  const ex = EXCURSIONS.find((e) => e.id === id);
+  state.excursions.active = { id, node: null, run: createRun(ex, excursionEnv(state, ex)) };
+  const scene = immediateScene(ex, state.excursions.active.run);
+  if (scene) enterScene(state, ex, scene);
+  return { ok: true, excursion: ex };
+}
+
+function completeExcursion(state, ex) {
+  const run = state.excursions.active.run;
+  state.excursions.done.push(ex.id);
+  state.excursions.active = null;
+  state.stats.actions += 1;
+  if (ex.withSubject && state.creature) applyEffects(state, { fatigue: 12, perception: 1, mobility: 0.5 });
+  const rating = stealthRating(run);
+  if (rating === 'Fantôme') applyEffects(state, { suspicion: -2 });
+  state.stats.excursionGhost = (state.stats.excursionGhost || 0) + (rating === 'Fantôme' ? 1 : 0);
+  addLog(state, 'Sortie : ' + ex.title + ' — terminée (' + rating + ').', 'mission');
+  const timeResult = advanceTime(state, ex.time + (run.turn > 80 ? 1 : 0));
+  checkMilestones(state);
+  return { rating, ...timeResult };
+}
+
+function failExcursion(state, ex, effects) {
+  state.excursions.done.push(ex.id);
+  state.excursions.active = null;
+  applyEffects(state, effects);
+  addLog(state, 'Sortie : ' + ex.title + ' — repéré, retraite précipitée.', 'danger');
+  return advanceTime(state, ex.time);
+}
+
+const PLAY_EFFECT_KEYS = new Set(['credits', 'research', 'suspicion', 'ethics', 'stabilizer', 'antiseptic', 'stress', 'trust', 'empathy', 'attachment', 'fear', 'obedience']);
+
+// Action sur le plan d’une sortie : move (arg = direction), wait, sneak, search,
+// haggle-open, haggle (arg = low|mid|accept|leave), gesture-open, gesture-ready, gesture (arg), safe (arg = chiffre|clear).
+export function excursionAction(state, action, arg) {
+  const active = state.excursions?.active;
+  if (!active) return { ok: false, reason: 'Aucune sortie en cours.' };
+  const ex = EXCURSIONS.find((e) => e.id === active.id);
+  const run = active.run;
+  if (active.node) return { ok: false, reason: 'Une scène est en cours.' };
+  const env = excursionEnv(state, ex);
+  let result;
+  switch (action) {
+    case 'move': result = moveRun(ex, run, arg, env); break;
+    case 'wait': result = waitRun(ex, run, env); break;
+    case 'sneak': run.sneak = !run.sneak; return { ok: true, sneak: run.sneak };
+    case 'search': result = searchRun(ex, run, env); break;
+    case 'haggle-open': return haggleOpen(ex, run, env);
+    case 'haggle': result = haggleAct(ex, run, arg, env); break;
+    case 'gesture-open': return gestureOpen(ex, run);
+    case 'gesture-ready': return gestureReady(run);
+    case 'gesture': result = gestureInput(ex, run, arg); break;
+    case 'safe': result = safeInput(ex, run, arg, env); break;
+    default: return { ok: false, reason: 'Action inconnue.' };
+  }
+  if (!result.ok) return result;
+  if (result.effects && action === 'haggle' && result.effects.credits && state.credits < -result.effects.credits) { run.haggle.done = false; run.haggle.deal = false; return { ok: false, reason: 'Budget insuffisant.' }; }
+  const texts = [];
+  if (result.text) texts.push(result.text);
+  if (result.search) {
+    const s = result.search;
+    texts.push(s.text);
+    if (s.explicit && state.settings?.explicit) texts.push(s.explicit);
+    if (s.effects) applyEffects(state, s.effects);
+    if (s.archive) { const a = findArchive(state, s.archive); if (a) texts.push('Archive : ' + a.title + '.'); }
+    if (s.flag === 'battery' && run.battery !== null) run.battery = Math.min(70, run.battery + 40);
+  }
+  if (result.effects) { const fx = {}; for (const [k, v] of Object.entries(result.effects)) if (PLAY_EFFECT_KEYS.has(k)) fx[k] = v; applyEffects(state, fx); }
+  for (const e of result.events || []) { if (e.text) texts.push(e.text); if (e.effects && e.type !== 'spotted') applyEffects(state, e.effects); }
+  const spotted = (result.events || []).find((e) => e.type === 'spotted');
+  if (spotted) { const t = failExcursion(state, ex, spotted.effects); return { ok: true, spotted: true, texts, ended: true, ...t }; }
+  if (result.exit) { const t = completeExcursion(state, ex); return { ok: true, texts, ended: true, completed: true, ...t }; }
+  if (result.scene) enterScene(state, ex, result.scene);
+  return { ok: true, texts, scene: result.scene || null, ...result, events: undefined };
 }
 
 export function excursionChoiceAvailability(state, choice) {
@@ -3047,28 +3130,23 @@ export function chooseExcursion(state, choiceId) {
   const check = excursionChoiceAvailability(state, choice);
   if (!check.available) return { ok: false, reason: check.reason };
   if (choice.costs) payCosts(state, choice.costs);
+  const run = active.run;
   let outcome = choice;
   let passed = true;
   if (choice.check) {
-    const value = choice.check.stat === 'research' ? state.research : getStatValue(state, choice.check.stat);
+    const value = (choice.check.stat === 'research' ? state.research : getStatValue(state, choice.check.stat)) + (run.bonus[choice.check.stat] || 0);
     passed = value + stateRandom(state, 'excursion:' + ex.id + choiceId) * 12 >= choice.check.min;
     if (!passed && choice.fail) outcome = choice.fail;
   }
   if (outcome.effects) applyEffects(state, outcome.effects);
+  if (outcome.play) applyPlay(run, outcome.play);
   if (passed && choice.archive) findArchive(state, choice.archive);
   if (ex.withSubject && outcome === choice && (choice.effects?.trust || 0) > 0) state.stats.compassionateActions += 1;
-  if (outcome.end || choice.end && !outcome.next) {
-    state.excursions.done.push(ex.id);
-    state.excursions.active = null;
-    state.stats.actions += 1;
-    if (ex.withSubject) applyEffects(state, { fatigue: 12, perception: 1, mobility: 0.5 });
-    addLog(state, 'Sortie : ' + ex.title + ' — terminée.', 'mission');
-    const timeResult = advanceTime(state, ex.time);
-    checkMilestones(state);
-    return { ok: true, text: outcome.text || '', passed, ended: true, ...timeResult };
-  }
-  active.node = outcome.next || choice.next;
-  return { ok: true, text: outcome.text || '', passed, ended: false };
+  run.log.push(choice.label); run.log = run.log.slice(-8);
+  active.node = null;
+  if (outcome.end || (choice.end && !outcome.next)) { run.phase = 'exit'; run.target = null; }
+  else { run.phase = 'explore'; run.target = outcome.next || choice.next; const scene = immediateScene(ex, run); if (scene) enterScene(state, ex, scene); }
+  return { ok: true, text: outcome.text || '', passed, ended: false, exitPhase: run.phase === 'exit' };
 }
 
 export function abandonExcursion(state) {
