@@ -54,6 +54,7 @@ const PRECACHE_URLS = [
   './src/dialogue.js',
   './src/cinematics.js',
   './src/gamepad.js',
+  './src/campaign.js',
   './src/app.js'
 ].map(appUrl);
 

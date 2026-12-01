@@ -245,6 +245,7 @@ export function createGameState(options = {}) {
     milestones: [],
     identity: createIdentityState(),
     dialogue: createDialogueState(),
+    legacy: sanitizeLegacy(options.legacy),
     settings,
     ui: {
       activeTab: 'habitat',
@@ -272,6 +273,9 @@ export function createGameState(options = {}) {
   };
 
   addLog(state, 'Protocole ouvert. Neuf modules biologiques doivent être sélectionnés.', 'system');
+  if (state.legacy.research) state.research = round(state.research + state.legacy.research, 1);
+  if (state.legacy.ethics) state.ethics = round(state.ethics + state.legacy.ethics, 1);
+  if (Object.keys(state.legacy).length) addLog(state, 'Héritage du prologue appliqué : ' + summarizeEffects(state.legacy) + '.', 'system');
   return state;
 }
 
@@ -494,6 +498,9 @@ export function finalizeSurgery(state, creatureName) {
   state.dailySummary = buildDailySummary(state, 'Premier réveil');
   state.ui.tutorialOpen = Boolean(state.settings.tutorial);
   state.ui.tutorialIndex = 0;
+  const bornEffects = {};
+  for (const key of ['trust', 'empathy']) if (state.legacy?.[key]) bornEffects[key] = state.legacy[key];
+  if (Object.keys(bornEffects).length) applyEffects(state, bornEffects);
   addLog(state, `${state.creature.name} ouvre les yeux. Le jour 1 commence.`, 'major');
   checkMilestones(state);
   return { ok: true, creature: state.creature };
@@ -1630,6 +1637,7 @@ export function sanitizeState(input) {
     recordsSection: RECORD_SECTIONS.has(uiSource.recordsSection) ? uiSource.recordsSection : base.ui.recordsSection
   };
   state.dialogue = sanitizeDialogue(input.dialogue);
+  state.legacy = sanitizeLegacy(input.legacy);
   state.identity = sanitizeIdentity(input.identity, SLOT_DEFS.map((slot) => slot.id));
   state.log = sanitizeLog(input.log, base.log);
   state.dailySummary = state.creature && input.dailySummary
@@ -1851,4 +1859,15 @@ export function dialogueReply(state, topicId, nodeId, replyId) {
   const timeResult = advanceTime(state, DIALOGUE_RULES.time);
   checkMilestones(state);
   return { ok: true, closed: true, close: reply.close || '', reply, ...timeResult };
+}
+
+const LEGACY_KEYS = { research: [0, 30], ethics: [-10, 10], trust: [0, 10], empathy: [0, 10] };
+export function sanitizeLegacy(input) {
+  const out = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  for (const [key, [min, max]] of Object.entries(LEGACY_KEYS)) {
+    const value = Number(input[key]);
+    if (Number.isFinite(value) && value !== 0) out[key] = clamp(value, min, max);
+  }
+  return out;
 }

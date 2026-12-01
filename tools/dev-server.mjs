@@ -33,6 +33,7 @@ const PUBLIC_FILES = Object.freeze({
   '/src/dialogue.js': 'src/dialogue.js',
   '/src/cinematics.js': 'src/cinematics.js',
   '/src/gamepad.js': 'src/gamepad.js',
+  '/src/campaign.js': 'src/campaign.js',
   '/src/app.js': 'src/app.js'
 });
 

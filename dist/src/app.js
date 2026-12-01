@@ -1,4 +1,6 @@
+import { ACTS, PROLOGUE, ENDING_CONSEQUENCES, loadCampaign, saveCampaign, prologueModifiers, prologueTally, recordActResult } from './campaign.js';
 import { initGamepad, toggleFullscreen } from './gamepad.js';
+import { ENDINGS } from './data.js';
 import { CINEMATICS, endingCinematic } from './cinematics.js';
 import { DIALOGUE_TOPICS, DIALOGUE_RULES } from './dialogue.js';
 import { availableDialogueTopics, dialogueAvailability, beginDialogue, dialogueReply, dialogueLine } from './logic.js';
@@ -76,6 +78,8 @@ const app = document.querySelector('#app');
 const modalRoot = document.querySelector('#modal-root');
 const INTRO_SEEN_KEY = 'lazarus-assembly-intro-seen-v1';
 let activeCinematic = null;
+let activePrologue = null;
+let campaignCache = loadCampaign();
 let activeDialogue = null;
 let finalNightShown = false;
 
@@ -311,7 +315,7 @@ function render() {
   applySettings();
 
   if (!state) {
-    app.innerHTML = route === 'setup' ? renderSetup() : renderTitle();
+    app.innerHTML = route === 'setup' ? renderSetup() : route === 'campaign' ? renderCampaign() : renderTitle();
   } else if (state.phase === 'assembly') {
     app.innerHTML = renderAssembly();
   } else if (state.phase === 'surgery') {
@@ -319,6 +323,7 @@ function render() {
   } else if (state.phase === 'raising') {
     app.innerHTML = renderGame();
   } else if (state.phase === 'ending') {
+    if (recordActResult(campaignCache, state).recorded) saveCampaign(campaignCache);
     app.innerHTML = renderEnding();
   } else {
     app.innerHTML = renderTitle();
@@ -347,6 +352,7 @@ function renderTitle() {
       <p class="title-pitch">Assemblez un revenant à partir de neuf modules, déclenchez son éveil, puis accompagnez quatorze jours de survie clandestine. Chaque choix façonne son corps, son intelligence et ce qu’il pense de vous.</p>
       <div class="title-actions">
         <button class="button primary large" data-action="show-setup"><span>NOUVEAU PROTOCOLE</span></button>
+        <button class="button secondary large" data-action="show-campaign"><span>CAMPAGNE</span></button>
         <button class="button secondary large" data-action="continue-game" ${disabledAttributes(continuationAvailability)}><span>CONTINUER</span>${continuation ? tabArt('records', 'inline-art') : '<small class="continue-unavailable">AUCUNE SAUVEGARDE</small>'}</button>
       </div>
       <button class="text-button" data-action="open-help">Comment fonctionne le protocole ?</button>
@@ -361,6 +367,41 @@ function renderTitle() {
     <footer class="title-footer"><span>VERSION ${escapeHtml(GAME_VERSION)}</span><span>SAUVEGARDE LOCALE · JOUABLE HORS LIGNE</span><span>SCIENCE ENTIÈREMENT FICTIONNELLE</span></footer>
   </main>`;
 }
+
+function renderCampaign() {
+  const c = campaignCache;
+  const outcome = PROLOGUE.outcomes.find((o) => o.id === c.prologue.outcome);
+  const mods = prologueModifiers(c);
+  const actResults = (act) => c.results.filter((r) => r.act === act);
+  return `<main class="campaign-screen">
+    ${gameArt(ART.core.title, 'campaign-art', { eager: true, width: 1600, height: 900 })}
+    <section class="campaign-panel">
+      <button class="back-button" data-action="go-title">Retour</button>
+      <p class="eyebrow">CAMPAGNE // LES CINQ CORPS</p>
+      <h1>Le dossier ORPHÉE</h1>
+      <p>Chaque acte se joue en quatorze jours. Vos fins et votre héritage se transmettent d’un corps à l’autre.</p>
+      <article class="campaign-card prologue panel"><div><small>PROLOGUE</small><h2>La Main</h2><p>${outcome ? escapeHtml('Choix : ' + outcome.label + '. Héritage : ' + summarizeEffects(mods) + '.') : 'Trois nuits avec une main réanimée. Votre décision fixe l’héritage de départ de la campagne.'}</p></div><button class="button ${outcome ? 'secondary' : 'primary'}" data-action="start-prologue">${outcome ? 'REJOUER' : 'JOUER LE PROLOGUE'}</button></article>
+      ${ACTS.map((act) => { const results = actResults(act.id); const last = results.at(-1); return `<article class="campaign-card panel ${act.playable ? '' : 'locked'}"><div><small>${escapeHtml(act.place.toUpperCase())}</small><h2>${escapeHtml(act.title)}</h2><p>${escapeHtml(act.pitch)}</p>${last ? `<p class="campaign-result">Dernière fin : <b>${escapeHtml((ENDING_TITLE[last.ending] || last.ending))}</b> (${escapeHtml(last.name)}, jour ${last.day}) · ${results.length} partie(s)<br><em>${escapeHtml(ENDING_CONSEQUENCES[last.ending])}</em></p>` : ''}</div>${act.playable ? '<button class="button primary" data-action="show-setup">JOUER</button>' : '<span class="campaign-lock">EN PRODUCTION</span>'}</article>`; }).join('')}
+    </section>
+  </main>`;
+}
+
+function renderPrologueModal() {
+  const explicit = explicitEnabled(state || settingsCache);
+  const { step, choices, lastText } = activePrologue;
+  if (step < PROLOGUE.steps.length) {
+    const data = PROLOGUE.steps[step];
+    const content = `<header class="modal-header"><p class="eyebrow">PROLOGUE // ${escapeHtml(data.kicker)}</p><h2 id="modal-title">La Main</h2>${lastText ? `<p class="dialogue-close">${escapeHtml(lastText)}</p>` : ''}<p class="dialogue-line">${escapeHtml(explicit && data.explicit ? data.explicit : data.text)}</p></header><div class="dialogue-replies">${data.choices.map((choice, index) => `<button data-action="prologue-choice" data-choice="${choice.id}"><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(choice.label)}</strong></div></button>`).join('')}</div>`;
+    return modalFrame(content, { size: 'medium', closable: false });
+  }
+  const tally = prologueTally(choices);
+  const lean = Object.entries(tally).sort((a, b) => b[1] - a[1])[0][0];
+  const leanText = { bond: 'Vous l’avez traitée comme quelqu’un.', research: 'Vous l’avez traitée comme une donnée.', control: 'Vous l’avez traitée comme une menace.' }[lean];
+  const content = `<header class="modal-header danger"><p class="eyebrow">PROLOGUE // DÉCISION</p><h2 id="modal-title">Que faire de la main ?</h2>${lastText ? `<p class="dialogue-close">${escapeHtml(lastText)}</p>` : ''}<p>${escapeHtml(leanText)} Le NEX ne tiendra plus longtemps.</p></header><div class="dialogue-replies">${PROLOGUE.outcomes.map((o, index) => `<button data-action="prologue-outcome" data-outcome="${o.id}"><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(o.label)}</strong><small>Héritage : ${escapeHtml(summarizeEffects(o.modifiers))}</small></div></button>`).join('')}</div>`;
+  return modalFrame(content, { size: 'medium', closable: false });
+}
+
+const ENDING_TITLE = Object.fromEntries(Object.entries(ENDINGS).map(([id, e]) => [id, e.title.replace(/^Fin — /, '')]));
 
 function renderSetup() {
   return `<main class="setup-screen">
@@ -833,6 +874,7 @@ function renderModalLayer() {
   let markup = '';
   let modalKey = '';
   if (activeCinematic) markup = renderCinematic();
+  else if (activePrologue) markup = renderPrologueModal();
   else if (activeDialogue) markup = renderDialogueModal();
   else if (activeModal === 'settings') markup = renderSettingsModal();
   else if (activeModal === 'help') markup = renderHelpModal();
@@ -844,7 +886,8 @@ function renderModalLayer() {
   else if (state?.pendingEvent) markup = renderEventModal();
   else if (state?.ui?.tutorialOpen) markup = renderTutorialModal();
 
-  if (activeCinematic) modalKey = `cine:${activeCinematic.data.id}:${activeCinematic.index}`;
+  if (!activeCinematic && activePrologue) modalKey = `prologue:${activePrologue.step}`;
+  else if (activeCinematic) modalKey = `cine:${activeCinematic.data.id}:${activeCinematic.index}`;
   else if (activeDialogue) modalKey = `dlg:${activeDialogue.topicId}:${activeDialogue.nodeId}:${activeDialogue.closeText ? 'end' : 'open'}`;
   else if (activeModal) modalKey = activeModal;
   else if (transientMissionResult) modalKey = `mission:${transientMissionResult.mission.uid}`;
@@ -1043,7 +1086,7 @@ async function handleAction(element, event) {
       const seed = document.querySelector('#game-seed')?.value.trim();
       const difficulty = form.querySelector('[name="difficulty"]:checked')?.value || 'standard';
       if (!operator || !lab) return toast('Renseignez l’opérateur et le laboratoire.', 'danger');
-      state = createGameState({ operatorName: operator, labName: lab, seed: seed || undefined, difficulty, settings: settingsCache });
+      state = createGameState({ operatorName: operator, labName: lab, seed: seed || undefined, difficulty, settings: settingsCache, legacy: prologueModifiers(loadCampaign()) });
       persist();
       playCinematic(CINEMATICS.assembly);
       render();
@@ -1207,6 +1250,40 @@ async function handleAction(element, event) {
       render();
       toast(`Identité : ${result.stance.title}.`, 'success');
       audio.success();
+      break;
+    }
+    case 'show-campaign':
+      campaignCache = loadCampaign();
+      route = 'campaign';
+      render();
+      break;
+    case 'start-prologue':
+      activePrologue = { step: 0, choices: [], lastText: '' };
+      playCinematic(PROLOGUE.cinematic, { force: true });
+      render();
+      break;
+    case 'prologue-choice': {
+      if (!activePrologue) return;
+      const data = PROLOGUE.steps[activePrologue.step];
+      const choice = data?.choices.find((c) => c.id === element.dataset.choice);
+      if (!choice) return;
+      activePrologue.choices.push({ step: data.id, choice: choice.id });
+      activePrologue.lastText = choice.text;
+      activePrologue.step += 1;
+      audio.click();
+      render();
+      break;
+    }
+    case 'prologue-outcome': {
+      if (!activePrologue) return;
+      const outcome = PROLOGUE.outcomes.find((o) => o.id === element.dataset.outcome);
+      if (!outcome) return;
+      campaignCache.prologue = { done: true, choices: activePrologue.choices, outcome: outcome.id };
+      saveCampaign(campaignCache);
+      activePrologue = null;
+      const explicit = explicitEnabled(state || settingsCache);
+      playCinematic({ id: 'prologue-end', title: 'Prologue — Fin', shots: [{ art: ['core', 'setup'], kicker: 'PROLOGUE // FIN', lines: [explicit && outcome.explicit ? outcome.explicit : outcome.text, 'Héritage de campagne : ' + summarizeEffects(outcome.modifiers) + '.'], sfx: 'success' }] }, { force: true });
+      render();
       break;
     }
     case 'toggle-fullscreen':
