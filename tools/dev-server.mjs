@@ -1,9 +1,13 @@
 import http from 'node:http';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { ART_FILE_PATHS } from '../src/art.js';
+import { ART_FILE_PATHS, SPRITE_FILE_INDEX } from '../src/art.js';
+
+const index = JSON.parse(readFileSync(new URL(SPRITE_FILE_INDEX), 'utf8'));
+const spriteFiles = ['assets/art/v5/sprite-files.json', ...index.files];
 
 export const DEFAULT_HOST = '127.0.0.1';
 
@@ -21,13 +25,45 @@ const PUBLIC_FILES = Object.freeze({
   '/CREDITS.md': 'CREDITS.md',
   '/COMMERCIAL_RELEASE.md': 'COMMERCIAL_RELEASE.md',
   '/assets/icon.svg': 'assets/icon.svg',
-  ...Object.fromEntries(ART_FILE_PATHS.map((file) => [`/${file}`, file])),
+  ...Object.fromEntries([...ART_FILE_PATHS, ...spriteFiles].map((file) => [`/${file}`, file])),
   '/src/styles.css': 'src/styles.css',
   '/src/art.js': 'src/art.js',
+  '/src/sprite-art.js': 'src/sprite-art.js',
+  '/src/module-art.js': 'src/module-art.js',
+  '/src/interaction-fx.js': 'src/interaction-fx.js',
+  '/src/interaction-fx.css': 'src/interaction-fx.css',
+  '/src/module-art.css': 'src/module-art.css',
+  '/src/act-art.js': 'src/act-art.js',
+  '/src/surface-art.js': 'src/surface-art.js',
+  '/src/act-art.css': 'src/act-art.css',
+  '/src/ui-plate-art.js': 'src/ui-plate-art.js',
+  '/src/story-art.js': 'src/story-art.js',
+  '/src/scene-dressing.js': 'src/scene-dressing.js',
+  '/src/tactical-art.js': 'src/tactical-art.js',
   '/src/data.js': 'src/data.js',
   '/src/logic.js': 'src/logic.js',
   '/src/audio.js': 'src/audio.js',
   '/src/visuals.js': 'src/visuals.js',
+  '/src/explicit.js': 'src/explicit.js',
+  '/src/identity.js': 'src/identity.js',
+  '/src/dialogue.js': 'src/dialogue.js',
+  '/src/cinematics.js': 'src/cinematics.js',
+  '/src/gamepad.js': 'src/gamepad.js',
+  '/src/campaign.js': 'src/campaign.js',
+  '/src/barks.js': 'src/barks.js',
+  '/src/twins.js': 'src/twins.js',
+  '/src/morgue.js': 'src/morgue.js',
+  '/src/farm.js': 'src/farm.js',
+  '/src/caisson.js': 'src/caisson.js',
+  '/src/generations.js': 'src/generations.js',
+  '/src/excursions.js': 'src/excursions.js',
+  '/src/excursion-play.js': 'src/excursion-play.js',
+  '/src/meta.js': 'src/meta.js',
+  '/src/i18n.js': 'src/i18n.js',
+  '/src/boot-locale.js': 'src/boot-locale.js',
+  '/src/locales/en.js': 'src/locales/en.js',
+  '/src/locales/en-ui.js': 'src/locales/en-ui.js',
+  '/src/l10n-dom.js': 'src/l10n-dom.js',
   '/src/app.js': 'src/app.js'
 });
 
@@ -43,6 +79,7 @@ const MIME_TYPES = Object.freeze({
   '.svg': 'image/svg+xml; charset=utf-8',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.png': 'image/png'
 });
 
@@ -98,7 +135,7 @@ export function createDevServer(options = {}) {
       const target = path.join(root, ...publicFile.split('/'));
       const data = await readFile(target);
       const extension = path.extname(publicFile).toLowerCase();
-      const isVersionedArt = /^assets\/art\/v\d+\//.test(publicFile);
+      const isVersionedArt = /^assets\/art\/[vx]\d+\//.test(publicFile);
       res.writeHead(200, {
         'Content-Type': MIME_TYPES[extension] || 'application/octet-stream',
         'Content-Length': data.length,

@@ -1,0 +1,40 @@
+/* Enregistreur du moniteur NEX. Chaque trait représente une des douze mesures. */
+.nex-trace {
+  position: absolute;
+  inset: auto 1rem 1rem auto;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: .25rem .65rem;
+  margin: 0;
+  padding: .42rem .65rem;
+  color: #c7d9c5;
+  background: #101617ed;
+  border: 1px solid #59675c;
+  font: 600 .62rem var(--font-mono);
+  pointer-events: none;
+}
+.nex-trace figcaption { grid-column: 1 / -1; }
+.nex-trace-bars { display: flex; align-items: end; gap: 2px; height: 17px; }
+.nex-trace-bars i { width: 4px; height: 1px; background: #677269; }
+.nex-trace-bars .captured { height: max(2px, var(--measure)); background: #8fa390; transform-origin: bottom; }
+.nex-trace-bars .weak { background: #ba6f68; }
+.nex-trace-bars .precise { background: #c7d9c5; }
+.nex-trace strong { font: inherit; font-variant-numeric: tabular-nums; }
+.xmeter:is(.cue-noise, .cue-alert) .xbar { outline: 1px solid #c4aa72; outline-offset: 2px; }
+.xmeter.cue-alert .xbar { outline-color: #ba6f68; outline-style: double; }
+.xt.cue-search { outline: 2px dashed #c7d9c5; outline-offset: -3px; z-index: 2; }
+@keyframes nex-measure { from { transform: scaleY(.12); } to { transform: scaleY(1); } }
+@keyframes nex-meter { from { outline-offset: 0; } to { outline-offset: 2px; } }
+@keyframes nex-search { from { outline-offset: -8px; } to { outline-offset: -3px; } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduced-motion) .nex-trace.capture .captured:not(:has(~ .captured)) { animation: nex-measure 350ms ease-out; }
+  html:not(.reduced-motion) .xmeter:is(.cue-noise, .cue-alert) .xbar { animation: nex-meter 320ms ease-out; }
+  html:not(.reduced-motion) .xt.cue-search { animation: nex-search 340ms ease-out; }
+}
+@media (forced-colors: active) {
+  .nex-trace-bars i { background: GrayText; }
+  .nex-trace-bars i.captured { background: CanvasText; }
+  .xt.cue-search, .xmeter:is(.cue-alert, .cue-noise) .xbar { outline-color: Highlight; }
+}

@@ -1,5 +1,143 @@
 # Changelog
 
+## 1.19.0 — Illustrations de campagne et retours visuels
+
+- Les 25 personnages et animaux de la Surface, leurs accessoires, les pions et les faisceaux accompagnent les déplacements, les événements et les six sorties tactiques.
+- Le catalogue d’assemblage et l’écran de greffe affichent les vues des neuf emplacements. Les visiteurs, les sujets, les salles de Générations, les savoirs et les succès disposent de leurs illustrations.
+- Chaque événement et chacune des 35 fins jouables possède une illustration attitrée. Les 35 fins et quatre nœuds de sortie disposent également de leur variante adulte.
+- L’introduction comporte six plans dans chaque édition. Au CHU Saint-Aubert, sélectionner une salle sur le plan affiche son décor.
+- Les mesures NEX, le bruit, les fouilles et la progression de l’alerte disposent de retours visibles, y compris en mode de mouvement réduit.
+
+[État de la couverture de la bible](docs/art/couverture.md)
+
+## 1.18.0 — Sorties jouables
+
+- les 6 sorties deviennent des **missions d’infiltration au tour par tour** sur un plan : rondes, cônes de vision, jauge d’alerte, bruit, planchers qui grincent, portes de voisins, cachettes, fouilles, et sujet qui vous suit ;
+- une **mécanique propre à chaque sortie** : marchandage avec un revendeur, filature dans le noir, relève de garde, salut des revenants à reproduire, lampe qui s’épuise et coffre à combinaison ;
+- scènes narratives réécrites pour s’emboîter avec le plan (choix qui changent la discrétion, le bruit, les gardes) ; bilan de discrétion ;
+- clavier, manette et lecteur d’écran ; anglais ; axe sans violation ; 118 tests, dont un joueur automatique qui termine chaque sortie.
+
+## 1.17.0 — Systèmes transverses et sorties hors du labo
+
+- **donneurs procéduraux** (prénom, âge, métier, cause, trait) et **provenance** légale, grise ou criminelle, avec effets sur le prix, l’éthique et la suspicion ;
+- **toucher** (examiner, rassurer, soigner localement) zone par zone ; **crises** sous forme de séquences de gestes non punitives (touches 1 à 4, sans minuteur en mouvement réduit) ;
+- **greffe secondaire** au cabinet : un remplacement par emplacement, avec risque de rejet ;
+- **méta-progression** : arbre de savoir (12 nœuds), 20 archives LAZARE, 30 succès, codex des donneurs, écran Campagne enrichi ; difficulté **Autopsie** (Nouvelle partie+) ;
+- **6 sorties scénarisées** jouables hors du laboratoire (chambre de Lucas, marché des quais, cimetière, archives de l’hôpital, pont de la Lys, maison Halden) ;
+- variantes explicites et anglaises ; 113 tests ;
+- docs/bible/10 (prompts de sprites et d’illustrations pour Codex) et 11 (prompts musicaux pour Google Flow Music).
+
+## 1.16.0 — Mode Générations
+
+- **bac à sable sans fin**, débloqué après une fin de campagne : saisons de 28 jours avec 3 objectifs (parmi 8) et récompenses ; événements renouvelés et suspicion allégée à chaque saison ;
+- **communauté** de 2 à 6 sujets : changement de sujet actif, besoins simulés pour tous, nouveaux sujets assemblés au bloc avec la culture du laboratoire ;
+- **rôles** (soigneur, éclaireur, gardien, enseignant) et **culture transmise** ;
+- **12 salles** (dortoir, bloc, serre, citerne, infirmerie, classe, musique, bibliothèque, stase, radio, atelier de prothèses, sortie dérobée) ; laboratoire hérité de la campagne (serre, citerne et radio) ;
+- **vieillissement** dès 60 jours et prothèses ; **ossuaire** ; 8 événements de saison ; 2 fins (La lignée, La sortie dérobée) ;
+- en-tête « Saison » ; variantes explicites et anglaises complètes ; outil tools/simulate-generations.mjs ; 102 tests ; axe sans violation ;
+- docs/GAME_SUMMARY.md : résumé complet du jeu et liste de ce qui manque.
+
+## 1.15.0 — Acte V « Le Caisson » et fins de campagne
+
+- **acte V jouable**, débloqué après une fin de l’acte IV : reconstruction de L-7, le premier revenant de 1996 ; cinématique d’ouverture (la caserne Valmy, les écrans cathodiques, le caisson n° 7) ;
+- **convergence des factions** : une négociation par jour avec la Cellule Hermès, la Fondation Asclépios, les Veilleurs (selon votre éthique) ou les Revenants libres (s’ils existent dans votre campagne) ; relations et effets propres ; Hermès resserre l’étau chaque nuit ;
+- **bandes de 1996** : 5 enregistrements à écouter avec L-7 (une par jour) ; elles révèlent Karl Wendt, sa fille Anna et la mort du technicien Ferral ;
+- 6 événements, dont **la Nuit du Caisson**, forcée au jour 13 (elle remplace la dernière nuit) ; visites d’Anselme, de Sœur Agathe et de Gendre ;
+- **7 fins de campagne** : Le Registre des noms, La Cité dessous, Asclépios, Halden renaît, Opération Valmy, L-7, Le Chirurgien. Elles dépendent des **drapeaux de toute la campagne** : retour de Lazarus, revenants libres, transfert d’Ilse, total des meurtres ;
+- l’écran Campagne signale la campagne achevée et invite à rejouer les actes ;
+- variantes explicites et anglaises complètes ; 95 tests ; axe sans violation ; Chrome sur ordinateur et mobile, FR et EN.
+
+## 1.14.0 — Acte IV « La Ferme »
+
+- **acte IV jouable**, débloqué après une fin de l’acte III ; cinématique d’ouverture (la route enneigée, Élise au portail, la chambre froide, « À vous de trouver vos morts ») ;
+- **sources autour de la ferme** à la place de la ville : coopérative (payante), chasse, abattoir (tissus animaux : agressivité), cimetière communal (profanation), et **l’auto-stoppeur** (meurtre possible mais jamais requis, confirmation explicite, éthique -15) ; une visite par jour et par source, prévision de réussite, sujet accompagné (butin ×1,3) ;
+- **hiver** : -12 d’énergie par nuit et rumeurs du canton ; couper du bois (+24, +8 avec le sujet) ; sans énergie, le froid abîme les tissus ;
+- **personnages** : Élise (2 scènes et une relation), Jean Delorme (sa dette), Ilse Halden enfin démasquée ;
+- 7 événements, dont **la demande d’Ilse**, forcée au jour 11 (transfert de son cerveau dans le sujet) ; 6 fins (La Ferme refuge, Élise et lui, Halden renaît, La Bête, Le Cimetière, Les Gendarmes), avec variantes explicites, anglaises, épilogues et conséquences ;
+- 88 tests ; axe sans violation ; Chrome sur ordinateur et mobile, FR et EN ; traduction améliorée des listes et des ratios.
+
+## 1.13.0 — Acte III « La Morgue »
+
+- **acte III jouable**, débloqué après une fin de l’acte II ; cinématique d’ouverture (l’incendie du Sous-sol 17, le badge, les 48 tiroirs) ;
+- **système Surface** : plan de nuit du CHU (9 salles reliées), rondes horaires de 3 membres du personnel (agent de sécurité, infirmière de nuit, Dr Sorel), prévision de détection, déguisements récupérés à la buanderie (blouse, uniforme d’entretien, usure à l’emploi), sujet accompagné (butin ×1,4, détection +15), jauge d’alerte et incidents de sécurité. Les sorties en ville sont remplacées par l’hôpital ;
+- le plan est un graphique de données calculé (SVG), doublé d’une liste de boutons accessible ; aucun nouvel asset bitmap ;
+- **personnages** : Dr Nadia Sorel (2 scènes et une jauge de relation), Commandant Gendre (Cellule Hermès), et **retour de Lazarus** si l’acte I s’est terminé avec bienveillance ;
+- 6 événements (la ronde de trois heures, la famille en larmes, Sorel ouvre le tiroir, un corps se réveille, l’interne curieux, le badge révoqué) et 6 fins (Les Noms rendus, La Complice, Le Tiroir, Par les toits, Les Revenants, La Légiste parle), toutes avec leurs variantes explicites, anglaises, épilogues et conséquences ;
+- équilibrage par simulation (ACT=3) ; 82 tests ; axe sans violation ; Chrome sur ordinateur et mobile, FR et EN.
+
+## 1.12.0 — Acte II « Les Jumeaux » et anglais complet
+
+### Acte II jouable
+- débloqué dans l’écran Campagne après une fin de l’acte I ; cinématique d’ouverture en 4 plans ;
+- **lot jumelé** : vous assemblez le premier sujet, le second est composé à partir des modules voisins du même accident ; deux noms à l’éveil ;
+- deux corps qui se dégradent en parallèle ; **changement de sujet actif** ; **imitation** (30 % des gains d’aptitude se transmettent, violence comprise) ; **jalousie** quand l’attention est trop inégale ; jauges **Lien** et **Rivalité** ;
+- 5 actions dédiées (enseignement mutuel, soin mutuel, chant à deux, mise en compétition, commande à Vasquez) ;
+- 6 événements propres (le même chant, une seule couchette, le miroir partagé, l’imitation de la violence, la querelle, **un seul stabilisant**, forcé au jour 10) avec leurs variantes explicites ;
+- mort d’un jumeau sans fin de partie ; 6 fins propres (Inséparables, Chœur, Fugue à deux, Duo conditionné, Rapport, Survivant), avec épilogues et conséquences de campagne ;
+- équilibrage par simulation : avance d’ORPHÉE, kit de départ, sorties à deux (récompenses ×1,5) ; aucun nouvel asset (alias d’illustrations).
+
+### Anglais
+- traduction de toute l’interface et de tous les textes narratifs (dialogues, visites, barks, cinématiques, prologue, identités, Mode Explicite, journal) par une table de 1 260 chaînes appliquée au DOM ; nombres et noms normalisés, repli par segments ;
+- outils de maintenance tools/l10n/ (collecte par navigation automatisée et extraction statique).
+
+### Qualité
+- 74 tests ; contrôle Chrome sur ordinateur et mobile (FR et EN) ; axe WCAG A/AA sans violation.
+
+## 1.11.0 — Voie coercitive et anglais (bêta)
+
+- **voie coercitive viable** : un sujet conditionné réussit ses sorties grâce à son obéissance ; nouvelles améliorations Cage de contention et Collier GPS, avec un coût moral. Fins « Conditionné » en Protocole : 8 % → 22 % ;
+- **anglais (bêta)** : tout le contenu de data.js est traduit (modules, actions, missions, événements, fins, tutoriel…), avec un sélecteur de langue dans les Paramètres et une reconstruction des sauvegardes dans la langue active ;
+- docs/LOCALIZATION.md : état et étapes suivantes ; 62 tests.
+
+## 1.10.0 — Campagne, prologue, visites et barks
+
+- écran **Campagne « Les Cinq Corps »** : prologue, acte I jouable, actes II à V annoncés ; dernière fin, nombre de parties et conséquence narrative de chaque acte ;
+- **prologue « La Main »** jouable : cinématique de 4 plans, 3 nuits de choix, 3 décisions finales qui fixent un héritage appliqué aux nouvelles parties ;
+- méta-sauvegarde séparée (lazarus-assembly-campaign-v1), nettoyée à l’import ;
+- **visites de PNJ** : Mme Ferrand (2 nœuds, révélation sur Lucas) et Vasquez (offre payante, provenance) ; jauges de relation sauvegardées ; réponses payantes vérifiées ;
+- **barks** : répliques courtes selon 8 contextes et 3 stades d’expression, variantes explicites ;
+- 58 tests et parcours Chrome sur ordinateur et mobile.
+
+## 1.9.0 — Audit et finition
+
+- audit complet (AUDIT.md) : 540 campagnes simulées, axe-core WCAG A/AA sur 10 écrans (0 violation), Chrome sur ordinateur et mobile, poids de chargement ;
+- **équilibrage** : la décroissance quotidienne de la suspicion passe de 1,5 à 3. En Protocole, un joueur attentif atteint le jour 14 dans 90 % des cas (20 % avant) ;
+- outil d’équilibrage npm run sim ;
+- prise en charge manette (focus, validation, retour, onglets, paramètres) et plein écran (F) ;
+- aide des commandes mise à jour ; 52 tests.
+
+## 1.8.0 — Dialogues et cinématiques
+
+- introduction cinématique au premier lancement (6 plans), rejouable depuis l’écran titre ;
+- cinématiques d’ouverture du protocole, d’éveil, de dernière nuit et d’épilogue pour les 8 fins, avec variantes explicites ;
+- conversations ramifiées : 10 sujets, 3 stades d’expression, 15 nœuds, effets et conclusions écrites ;
+- réglage « Cinématiques », navigation clavier (Espace, flèche droite, Entrée, Échap) et mouvement réduit ;
+- 6 nouveaux tests (51 au total) et contrôle Chrome sur ordinateur et mobile ;
+- bible : docs/bible/09_DIALOGUES_CINEMATICS.md (scripts des actes II à V, dialogues des PNJ, barks, interactions, séquences à QTE).
+
+## Non publié — Bible étendue
+
+- ajout de docs/bible/ (9 documents) : lore du NEX, campagne « Les Cinq Corps » en 5 actes, 10 PNJ, systèmes de méta-progression, Deuxième sujet, Surface, Générations, catalogue de contenu (40 modules, 68 événements, 28 missions, 22 améliorations, 60 succès), prompts artistiques standard et explicites, audio, jalons M1 à M10.
+
+## 1.7.0 — Identités résiduelles
+
+- nouvelle section Dossier → Identités : enquête quotidienne sur les neuf donneurs, ordre déterministe par graine, coûts et durée réels ;
+- neuf fragments de vie et souvenirs résiduels, stress croissant à chaque souvenir contradictoire ;
+- décision irréversible sur la propriété de l’identité (mosaïque, nom rendu, effacement) après quatre donneurs ;
+- variantes Mode Explicite pour chaque fragment et orientation ;
+- sauvegarde, migration des anciennes sauvegardes et nettoyage des imports ; cache hors ligne 1.7.0 ;
+- 6 nouveaux tests (45 au total) et parcours Chrome desktop/mobile sans erreur ni débordement ;
+- pré-analyse de classification d’âge (AGE_RATING.md).
+
+## 1.6.0 — Mode Explicite optionnel (18+)
+
+- nouveau réglage « Mode Explicite (18+) », désactivé par défaut, avec confirmation d’âge à l’activation et persistance dans les paramètres et sauvegardes ;
+- variantes crues pour les 12 événements et 36 choix, les 12 missions, les 8 conclusions, les 5 étapes de réanimation et les 5 niveaux de lecture tissulaire ;
+- règles, coûts et équilibrage strictement inchangés ; filtre colorimétrique sur les illustrations existantes, sans nouvel asset ni dégradé CSS ;
+- module src/explicit.js ajouté au cache hors ligne 1.6.0 et au serveur local ;
+- 4 nouveaux tests (39 au total) : valeur par défaut, couverture complète, invariance des règles, publication ;
+- bible mise à jour (section 14) et suivi PROGRESS.xlsx ajouté.
+
 ## 1.5.0 — Surfaces OpenAI et zéro décor CSS procédural
 
 - ajout de neuf bitmaps OpenAI modulaires sous `assets/art/v4` : atmosphère d’écran, panneau neutre, panneau actif, vignette, cache latéral, cache inférieur, impulsion d’éveil, calibration et biosignal ;

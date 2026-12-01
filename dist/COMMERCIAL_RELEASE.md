@@ -31,3 +31,9 @@ Ce document est une liste de contrôle de production, pas un avis juridique. Le 
 6. Archiver les notes de version, la provenance artistique, les résultats QA et les sommes de contrôle de l'artefact livré.
 
 La CI GitHub reproduit automatiquement `npm ci` puis `npm run qa` sous Node.js 20 à chaque pull request et envoi sur `main`.
+
+
+## Mode Explicite (1.6.0)
+
+- [ ] Revoir la classification d’âge (PEGI/ESRB/USK) en tenant compte du Mode Explicite optionnel (violence et gore textuels, 18+). Pré-analyse : AGE_RATING.md.
+- [ ] Vérifier que la confirmation d’âge intégrée suffit pour chaque plateforme de distribution visée.

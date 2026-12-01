@@ -12,7 +12,19 @@ import {
   SLOT_DEFS,
   UPGRADES
 } from './data.js';
+import { MORGUE_RULES, ROOMS, GUARDS, DISGUISES, SURFACE_OUTFITS } from './morgue.js';
+import { FARM_RULES, SOURCES } from './farm.js';
+import { CAISSON_RULES, FACTIONS, TAPES } from './caisson.js';
+import { GEN_RULES, ROLES, ROOMS_GEN, SEASON_OBJECTIVES } from './generations.js';
+import { DONOR_TABLES, PROVENANCES, TOUCH_MODES, TOUCH_SLOT_REACTIONS, CRISIS_RULES, CRISIS_PROMPTS, GRAFT_RULES, KNOWLEDGE_NODES, ARCHIVES } from './meta.js';
+import { EXCURSIONS } from './excursions.js';
+import { createRun, sanitizeRun, moveRun, waitRun, searchRun, haggleOpen, haggleAct, gestureOpen, gestureReady, gestureInput, safeInput, applyPlay, immediateScene, stealthRating } from './excursion-play.js';
+import { TWIN_ACTIONS, TWIN_KEYS, TWIN_RULES } from './twins.js';
+import { NPC_TOPICS, DIALOGUE_RULES, DIALOGUE_TOPICS, createDialogueState, dialogueStage, sanitizeDialogue } from './dialogue.js';
+import { DONOR_FRAGMENTS, IDENTITY_RULES, IDENTITY_STANCES, createIdentityState, sanitizeIdentity } from './identity.js';
 
+// Équilibrage 1.9.0 (npm run sim) : 1,5 → 3 par jour ; voir AUDIT.md.
+export const SUSPICION_DAILY_DECAY = 3;
 export const SAVE_KEY = 'lazarus-assembly-save-v1';
 export const SAVE_BACKUP_KEY = 'lazarus-assembly-save-backup-v1';
 export const SETTINGS_KEY = 'lazarus-assembly-settings-v1';
@@ -27,7 +39,7 @@ const ACTION_IDS = new Set(Object.values(ACTIONS).flat().map((action) => action.
 const DAILY_ACTION_EFFECT_MULTIPLIERS = [1, 0.75, 0.5, 0.35, 0.25];
 const GAME_PHASES = new Set(['assembly', 'surgery', 'raising', 'ending']);
 const TAB_IDS = new Set(['habitat', 'clinic', 'training', 'city', 'workshop', 'records']);
-const RECORD_SECTIONS = new Set(['overview', 'anatomy', 'journal', 'saves', 'conclusion']);
+const RECORD_SECTIONS = new Set(['overview', 'anatomy', 'identity', 'journal', 'saves', 'conclusion']);
 const MISSION_TIERS = new Set(['exceptional', 'success', 'partial', 'failure']);
 const LOG_TYPES = new Set(['info', 'system', 'major', 'action', 'event', 'milestone', 'danger', 'day', 'mission', 'upgrade']);
 const MILESTONE_IDS = new Set(['walk', 'word', 'empathy', 'stable', 'bond']);
@@ -125,7 +137,11 @@ export function generatePartMarket(seed = Date.now(), budget = Infinity) {
       const quality = clamp(blueprint.quality + qualityShift, 35, 98);
       const integrity = clamp(blueprint.integrity + integrityShift, 35, 99);
       const priceVariation = 0.86 + seededRandom(local + 71) * 0.3;
-      const price = Math.max(55, Math.round((blueprint.price * priceVariation + quality * 0.35 + freshness * 0.18) / 5) * 5);
+      const pick = (list, salt) => list[Math.floor(seededRandom(local + salt) * list.length)];
+      const provenanceRoll = seededRandom(local + 97);
+      const provenance = provenanceRoll < 0.3 ? 'legal' : provenanceRoll < 0.78 ? 'grey' : 'criminal';
+      const donor = { first: pick(DONOR_TABLES.first, 101), age: 18 + Math.floor(seededRandom(local + 103) * 62), job: pick(DONOR_TABLES.jobs, 107), cause: pick(DONOR_TABLES.causes, 109), trait: pick(DONOR_TABLES.traits, 113) };
+      const price = Math.max(55, Math.round(((blueprint.price * priceVariation + quality * 0.35 + freshness * 0.18) * PROVENANCES[provenance].priceFactor) / 5) * 5);
       return {
         ...clone(blueprint),
         id: `${slot.id}-${rootSeed.toString(36)}-${index}`,
@@ -135,6 +151,8 @@ export function generatePartMarket(seed = Date.now(), budget = Infinity) {
         integrity: round(integrity),
         freshness: round(freshness),
         price,
+        provenance,
+        donor,
         batch: `NEX/${String(slotIndex + 1).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`
       };
     });
@@ -151,14 +169,16 @@ function defaultSettings() {
     reducedMotion: false,
     largeText: false,
     highContrast: false,
-    tutorial: true
+    tutorial: true,
+    cinematics: true,
+    explicit: false
   };
 }
 
 function normalizedSettings(input = {}) {
   const defaults = defaultSettings();
   const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
-  for (const key of ['audio', 'ambient', 'reducedMotion', 'largeText', 'highContrast', 'tutorial']) {
+  for (const key of ['audio', 'ambient', 'reducedMotion', 'largeText', 'highContrast', 'tutorial', 'cinematics', 'explicit']) {
     if (typeof source[key] === 'boolean') defaults[key] = source[key];
   }
   const volume = Number(source.volume);
@@ -212,7 +232,7 @@ export function createGameState(options = {}) {
     suspicion: 6,
     power: 94,
     ethics: 0,
-    inventory: startingInventory,
+    inventory: Number(options.act) === 2 ? Object.fromEntries(Object.entries(startingInventory).map(([k, v]) => [k, v + (TWIN_RULES.startingBonus[k] || 0)])) : startingInventory,
     upgrades,
     market: generatePartMarket(seed, difficulty.startingCredits),
     selectedParts,
@@ -237,9 +257,25 @@ export function createGameState(options = {}) {
     campaignReady: false,
     dailySummary: null,
     milestones: [],
+    identity: createIdentityState(),
+    dialogue: createDialogueState(),
+    legacy: sanitizeLegacy(options.legacy),
+    knowledge: sanitizeKnowledge(options.knowledge),
+    touch: { day: -1, done: [] },
+    grafts: {},
+    excursions: { done: [], active: null },
+    archivesFound: [],
+    act: [2, 3, 4, 5, 6].includes(Number(options.act)) ? Number(options.act) : 1,
+    community: null,
+    caisson: Number(options.act) === 5 ? createCaissonState() : null,
+    farm: Number(options.act) === 4 ? createFarmState() : null,
+    flags: sanitizeFlags(options.flags),
+    surface: Number(options.act) === 3 ? createSurfaceState() : null,
+    twin: null,
     settings,
     ui: {
       activeTab: 'habitat',
+      subjectOutfit: 'anonyme',
       selectedSlot: 'brain',
       selectedMission: null,
       tutorialIndex: 0,
@@ -264,6 +300,11 @@ export function createGameState(options = {}) {
   };
 
   addLog(state, 'Protocole ouvert. Neuf modules biologiques doivent être sélectionnés.', 'system');
+  for (const [k, v] of Object.entries(knowledgeEffect(state, 'startInventory') || {})) state.inventory[k] = (state.inventory[k] || 0) + v;
+  if (knowledgeEffect(state, 'startSuspicion')) state.suspicion = clamp(state.suspicion + knowledgeEffect(state, 'startSuspicion'));
+  if (state.legacy.research) state.research = round(state.research + state.legacy.research, 1);
+  if (state.legacy.ethics) state.ethics = round(state.ethics + state.legacy.ethics, 1);
+  if (Object.keys(state.legacy).length) addLog(state, 'Héritage du prologue appliqué : ' + summarizeEffects(state.legacy) + '.', 'system');
   return state;
 }
 
@@ -385,6 +426,8 @@ export function commitAssembly(state) {
     assistanceUsed: false,
     complete: false
   };
+  const provenanceFx = getSelectedPartObjects(state).reduce((acc, part) => { const pv = PROVENANCES[part.provenance]; if (pv) { acc.ethics += pv.ethics; acc.suspicion += pv.suspicion; } return acc; }, { ethics: 0, suspicion: 0 });
+  if (provenanceFx.ethics || provenanceFx.suspicion) applyEffects(state, { ethics: round(provenanceFx.ethics, 1), suspicion: round(provenanceFx.suspicion, 1) });
   addLog(state, `Assemblage engagé : compatibilité projetée ${round(availability.compatibility)} %.`, 'major');
   return { ok: true, cost: availability.cost, compatibility: availability.compatibility };
 }
@@ -398,6 +441,7 @@ export function recordSurgeryPass(state, score, assisted = false) {
   if (state.phase !== 'surgery' || state.surgery.complete) {
     return { ok: false, reason: 'Le protocole chirurgical est déjà terminé.' };
   }
+  if (assisted && difficultyProfile(state).noAssist) return { ok: false, reason: 'Difficulté Autopsie : aucune assistance.' };
   const finalScore = round(clamp(assisted ? Math.min(Number(score), 74) : score, 0, 100), 1);
   state.surgery.scores.push(finalScore);
   state.surgery.assistanceUsed ||= Boolean(assisted);
@@ -471,13 +515,40 @@ export function createCreature(parts, compatibility, surgeryQuality, name = 'Laz
   };
 }
 
-export function finalizeSurgery(state, creatureName) {
+export function finalizeSurgery(state, creatureName, twinName) {
   if (state.phase !== 'surgery') return { ok: false, reason: 'Aucune réanimation en cours.' };
   if (!state.surgery.complete) return { ok: false, reason: 'Toutes les calibrations doivent être terminées.' };
   const parts = getSelectedPartObjects(state);
-  const compatibility = calculateCompatibility(parts);
-  const quality = state.surgery.quality || compatibility;
+  const compatibility = clamp(calculateCompatibility(parts) + (knowledgeEffect(state, 'compatibility') || 0));
+  const quality = clamp((state.surgery.quality || compatibility) + (knowledgeEffect(state, 'surgeryQuality') || 0));
   state.creature = createCreature(parts, compatibility, quality, creatureName);
+  const knowFx = {};
+  for (const key of ['trust', 'empathy']) if (knowledgeEffect(state, key)) knowFx[key] = knowledgeEffect(state, key);
+  if (Object.keys(knowFx).length) applyEffects(state, knowFx);
+  if (state.act === 6) {
+    state.creature.genBorn = state.day;
+    state.creature.maxTissue = 100;
+    state.community = createCommunity(state);
+    state.credits = round(state.credits + GEN_RULES.startingCredits, 1);
+    addLog(state, 'Générations : la saison 1 commence. Le registre de la communauté est ouvert.', 'major');
+  }
+  if (state.act === 5) {
+    state.credits = round(state.credits + CAISSON_RULES.awakeningGrant, 1);
+    addLog(state, 'Le moniteur du Caisson affiche une nouvelle ligne : SUJET RÉPARÉ — JOUR 1.', 'system');
+  }
+  if (state.act === 4) {
+    state.credits = round(state.credits + FARM_RULES.awakeningGrant, 1);
+    addLog(state, 'Delorme encaisse le loyer de l’hiver. Il vous reste ' + Math.round(state.credits) + ' crédits.', 'system');
+  }
+  if (state.act === 3) {
+    state.credits = round(state.credits + MORGUE_RULES.awakeningGrant, 1);
+    addLog(state, 'Le Dr Sorel ne vous a pas encore remarqué. ORPHÉE verse ' + MORGUE_RULES.awakeningGrant + ' crédits pour « frais de service ».', 'system');
+  }
+  if (state.act === 2) {
+    state.twin = createTwin(state, quality, twinName);
+    state.credits = round(state.credits + TWIN_RULES.awakeningGrant, 1);
+    addLog(state, 'ORPHÉE verse une avance de ' + TWIN_RULES.awakeningGrant + ' crédits pour l’entretien du second sujet.', 'system');
+  }
   state.phase = 'raising';
   state.day = 1;
   state.hour = 6;
@@ -486,12 +557,17 @@ export function finalizeSurgery(state, creatureName) {
   state.dailySummary = buildDailySummary(state, 'Premier réveil');
   state.ui.tutorialOpen = Boolean(state.settings.tutorial);
   state.ui.tutorialIndex = 0;
+  const bornEffects = {};
+  for (const key of ['trust', 'empathy']) if (state.legacy?.[key]) bornEffects[key] = state.legacy[key];
+  if (Object.keys(bornEffects).length) applyEffects(state, bornEffects);
   addLog(state, `${state.creature.name} ouvre les yeux. Le jour 1 commence.`, 'major');
   checkMilestones(state);
   return { ok: true, creature: state.creature };
 }
 
 export function getStatValue(state, key) {
+  if (typeof key === 'string' && key.startsWith('other:')) return withOther(state, () => getStatValue(state, key.slice(6)), 0);
+  if (TWIN_KEYS.has(key)) return Number(state.twin?.[key] || 0);
   if (STATE_KEYS.has(key)) return Number(state[key] || 0);
   if (INVENTORY_KEYS.has(key)) return Number(state.inventory?.[key] || 0);
   if (NEED_KEYS.has(key)) return Number(state.creature?.needs?.[key] || 0);
@@ -501,6 +577,8 @@ export function getStatValue(state, key) {
 }
 
 function setStatValue(state, key, value) {
+  if (typeof key === 'string' && key.startsWith('other:')) { withOther(state, () => setStatValue(state, key.slice(6), value)); return; }
+  if (TWIN_KEYS.has(key)) { if (state.twin) state.twin[key] = round(clamp(value), 1); return; }
   if (STATE_KEYS.has(key)) {
     if (key === 'suspicion' || key === 'power') state[key] = clamp(value);
     else state[key] = round(Math.max(key === 'ethics' ? -100 : 0, value), 1);
@@ -660,15 +738,16 @@ export function performAction(state, actionId) {
   if ((action.tags || []).includes('relation') || (action.effects?.ethics || 0) > 0) state.stats.compassionateActions += 1;
   if ((action.tags || []).includes('contrôle') || (action.effects?.ethics || 0) < 0) state.stats.coerciveActions += 1;
   addLog(state, `${action.title} — ${summarizeEffects(effects) || 'aucun changement notable'}.`, 'action');
+  if (twinAlive(state)) applyTwinImitation(state, effects);
   const timeResult = advanceTime(state, Number(action.time || 0));
   checkMilestones(state);
   return { ok: true, action, effects, effectMultiplier, repetition, ...timeResult };
 }
 
-function decayCreature(state, hours) {
+function decayCreature(state, hours, options = {}) {
   if (!state.creature || hours <= 0) return;
   const creature = state.creature;
-  const decayScale = difficultyProfile(state).decayMultiplier;
+  const decayScale = difficultyProfile(state).decayMultiplier * (knowledgeEffect(state, 'decay') || 1);
   const scaledHours = hours * decayScale;
   const coldReduction = 1 - (state.upgrades?.coldUnit || 0) * 0.12;
   const filterReduction = 1 - (state.upgrades?.filterPump || 0) * 0.14;
@@ -687,7 +766,7 @@ function decayCreature(state, hours) {
     + (creature.needs.fatigue > 80 ? 0.4 : 0);
   const audioCalm = state.upgrades?.audioRig ? 0.08 : 0;
   creature.needs.stress = clamp(creature.needs.stress + scaledHours * (ambientStress - audioCalm));
-  state.power = clamp(state.power - scaledHours * (0.34 + (state.upgrades?.coldUnit || 0) * 0.07));
+  if (!options.skipLab) state.power = clamp(state.power - scaledHours * (0.34 + (state.upgrades?.coldUnit || 0) * 0.07));
 }
 
 export function advanceTime(state, hours = 0) {
@@ -697,6 +776,8 @@ export function advanceTime(state, hours = 0) {
     const untilMidnight = Math.max(0.001, 24 - state.hour);
     const chunk = Math.min(remaining, untilMidnight, SIMULATION_SUBSTEP_HOURS);
     decayCreature(state, chunk);
+    if (state.community) for (const member of state.community.members) withCreature(state, member, () => decayCreature(state, chunk, { skipLab: true }));
+    if (twinAlive(state)) withOther(state, () => decayCreature(state, chunk, { skipLab: true }));
     state.hour = round(state.hour + chunk, 2);
     remaining = round(remaining - chunk, 3);
 
@@ -721,16 +802,35 @@ export function processNewDay(state) {
 
   state.dailyActionUsage = { day: state.day, counts: {} };
   state.power = clamp(state.power + 9 + generatorLevel * 12);
-  state.suspicion = clamp(state.suspicion - 1.5 - maskingLevel * 2.2 - isolationLevel * 0.6);
+  state.suspicion = clamp(state.suspicion - SUSPICION_DAILY_DECAY - maskingLevel * 2.2 - isolationLevel * 0.6);
   state.creature.needs.fatigue = clamp(state.creature.needs.fatigue - 13);
+  if (knowledgeEffect(state, 'dailySuspicion')) state.suspicion = clamp(state.suspicion + knowledgeEffect(state, 'dailySuspicion'));
   state.creature.needs.stress = clamp(state.creature.needs.stress - (state.upgrades?.audioRig ? 3 : 1));
   state.missions = generateDailyMissions(state);
+  if (twinAlive(state)) processTwinDay(state);
+  if (state.caisson) {
+    state.caisson.negotiated = false;
+    applyEffects(state, { suspicion: CAISSON_RULES.hermesDailyPressure * difficultyProfile(state).suspicionMultiplier });
+  }
+  if (state.farm) {
+    state.farm.visited = {};
+    state.farm.wood = false;
+    applyEffects(state, { power: -FARM_RULES.winterPowerDrain, suspicion: FARM_RULES.dailySuspicion * difficultyProfile(state).suspicionMultiplier });
+    if (state.power <= 0) { applyEffects(state, { tissue: -10, stress: 8, infection: 4 }); addLog(state, 'Plus d’énergie : le froid gagne la grange et les tissus souffrent.', 'danger'); }
+  }
+  if (state.surface) {
+    state.surface.alert = clamp(state.surface.alert - MORGUE_RULES.alertDailyDecay);
+    state.surface.visited = {};
+    // Un hôpital en activité : le personnel remarque toujours un peu plus (rumeurs, registres).
+    applyEffects(state, { suspicion: MORGUE_RULES.dailySuspicion * difficultyProfile(state).suspicionMultiplier });
+  }
   state.dailySummary = buildDailySummary(state, `Début du jour ${state.day}`);
 
   const stable = state.creature.needs.tissue >= 45 && state.creature.needs.infection <= 45 && state.creature.needs.stress <= 70;
   if (stable) state.stats.daysStable += 1;
 
-  if (state.day >= CAMPAIGN_DAYS) {
+  if (state.community) processCommunityDay(state);
+  if (state.day >= CAMPAIGN_DAYS && state.act !== 6) {
     state.campaignReady = true;
     state.pendingEvent = null;
     addLog(state, 'Le quatorzième jour est atteint. Le protocole exige une conclusion.', 'major');
@@ -773,6 +873,8 @@ export function missionAvailability(state, missionOrId, approachOrId = 'careful'
     ? APPROACHES.find((item) => item.id === approachOrId)
     : approachOrId;
   if (!mission) return { available: false, reason: 'Mission introuvable.' };
+  if (state.act === 3) return { available: false, reason: 'À l’acte III, l’hôpital est votre seul terrain : utilisez le plan de nuit.' };
+  if (state.act === 4) return { available: false, reason: 'À l’acte IV, il n’y a plus de ville : utilisez les sources autour de la ferme.' };
   if (!approach) return { available: false, reason: 'Approche inconnue.' };
   if (state.phase !== 'raising') return { available: false, reason: 'Aucune sortie n’est possible maintenant.' };
   if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
@@ -788,14 +890,20 @@ function missionSkillScore(state, mission, approach) {
   if (approach.operatorOnly) return 38 + state.research * 0.08;
   const creature = state.creature;
   const skills = mission.skills || [];
-  const values = skills.map((key) => getStatValue(state, key));
+  const disciplined = creature.attributes.obedience >= creature.personality.trust + 15;
+  // Un sujet conditionné exécute les consignes : l'obéissance compense une aptitude faible.
+  const values = skills.map((key) => (disciplined ? Math.max(getStatValue(state, key), creature.attributes.obedience * 0.75) : getStatValue(state, key)));
   const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 30;
   const biasBonus = (approach.skillBias || []).reduce((sum, key) => {
     if (!skills.includes(key)) return sum;
     return sum + getStatValue(state, key) * 0.08;
   }, 0);
   const condition = creature.needs.tissue * 0.08 + creature.needs.nutrition * 0.035 + creature.needs.hydration * 0.035;
-  const emotional = creature.personality.trust * 0.04 + creature.attributes.obedience * 0.03 - creature.needs.stress * 0.055;
+  // Voie coercitive (1.11.0) : un sujet conditionné réussit par la discipline plutôt que par la confiance.
+  const conditioned = creature.attributes.obedience >= creature.personality.trust + 15;
+  const emotional = conditioned
+    ? creature.attributes.obedience * 0.075 - creature.needs.stress * 0.035
+    : creature.personality.trust * 0.04 + creature.attributes.obedience * 0.03 - creature.needs.stress * 0.055;
   return average + biasBonus + condition + emotional;
 }
 
@@ -854,7 +962,9 @@ export function resolveMission(state, missionId, approachId = 'careful') {
   else if (score >= 39) tier = 'partial';
 
   const tierMultiplier = { exceptional: 1.28, success: 1, partial: 0.55, failure: 0.12 }[tier];
-  const rewardMultiplier = tierMultiplier * Number(approach.rewardMod || 1);
+  // Acte II : deux paires de bras en sortie, deux corps à nourrir (TWIN_RULES.rewardMultiplier).
+  const scoutBonus = state.community && !approach.operatorOnly && state.community.roles[state.creature.id] === 'scout' ? 1.2 : 1;
+  const rewardMultiplier = scoutBonus * tierMultiplier * Number(approach.rewardMod || 1) * (twinAlive(state) && !approach.operatorOnly ? TWIN_RULES.rewardMultiplier : 1);
   const rewards = {};
   for (const [key, range] of Object.entries(mission.rewards || {})) {
     const rolled = rollReward(state, range, `reward:${mission.uid}:${key}`);
@@ -865,14 +975,15 @@ export function resolveMission(state, missionId, approachId = 'careful') {
 
   const isolation = 1 - (state.upgrades?.soundproofing || 0) * 0.15;
   const masking = 1 - (state.upgrades?.cameraBlind || 0) * 0.16;
-  const tierSuspicion = tier === 'failure' ? 1.55 : tier === 'partial' ? 1.15 : tier === 'exceptional' ? 0.72 : 1;
-  const suspicionGain = Number(mission.suspicion || 0)
+  const tierSuspicion = tier === 'failure' ? (state.upgrades?.gpsCollar ? 1.2 : 1.55) : tier === 'partial' ? 1.15 : tier === 'exceptional' ? 0.72 : 1;
+  const suspicionGain = (knowledgeEffect(state, 'missionSuspicion') || 1) * Number(mission.suspicion || 0)
     * Number(approach.suspicionMod || 1)
     * tierSuspicion
     * isolation
     * masking
     * difficultyProfile(state).suspicionMultiplier;
   applyEffects(state, { suspicion: suspicionGain });
+  if (tier !== 'failure' && stateRandom(state, 'archive-drop:' + state.day) < 0.1) findArchive(state);
 
   if (!approach.operatorOnly) {
     const harm = tier === 'failure' ? { tissue: -12, infection: 5 } : tier === 'partial' ? { tissue: -4, infection: 2 } : tier === 'exceptional' ? { trust: 4, stress: -2 } : { trust: 2 };
@@ -917,12 +1028,20 @@ export function buyUpgrade(state, upgradeId) {
   if (!availability.available) return { ok: false, reason: availability.reason };
   payCosts(state, availability.cost);
   state.upgrades[upgrade.id] = availability.level + 1;
+  if (upgrade.onInstall && state.creature) applyEffects(state, upgrade.onInstall);
+  else if (upgrade.onInstall?.ethics) state.ethics = round(state.ethics + upgrade.onInstall.ethics, 1);
+  if (upgrade.coercive) state.stats.coerciveActions += 1;
   addLog(state, `${upgrade.title} installé — niveau ${state.upgrades[upgrade.id]}.`, 'upgrade');
   return { ok: true, upgrade, level: state.upgrades[upgrade.id], cost: availability.cost };
 }
 
 export function eventIsEligible(state, event) {
   if (!event || state.eventsSeen.includes(event.id)) return false;
+  if (event.act && (state.act || 1) !== event.act) return false;
+  if ((state.act === 5 || state.act === 6) && event.id === 'final_audit') return false;
+  if (event.requiresMemorial && !(state.community?.memorial?.length)) return false;
+  if (event.requiresMembers && (state.community?.members?.length || 0) < event.requiresMembers) return false;
+  if (event.act === 2 && !twinAlive(state)) return false;
   if (state.day < Number(event.minDay || 1)) return false;
   if (event.minSuspicion != null && state.suspicion < Number(event.minSuspicion)) return false;
   if (event.minInfection != null && getStatValue(state, 'infection') < Number(event.minInfection)) return false;
@@ -948,9 +1067,15 @@ export function eventIsEligible(state, event) {
 }
 
 export function chooseDailyEvent(state) {
-  if (state.phase !== 'raising' || state.pendingEvent || state.day >= CAMPAIGN_DAYS) return null;
+  if (state.phase !== 'raising' || state.pendingEvent || (state.day >= CAMPAIGN_DAYS && state.act !== 6)) return null;
   const eligible = RANDOM_EVENTS.filter((event) => eventIsEligible(state, event));
   if (!eligible.length) return null;
+  const forcedNight = eligible.find((event) => event.id === 'caisson_night');
+  if (forcedNight) return clone(forcedNight);
+  const forcedIlse = eligible.find((event) => event.id === 'ilse_transfer');
+  if (forcedIlse) return clone(forcedIlse);
+  const forcedDilemma = eligible.find((event) => event.id === 'one_stabilizer');
+  if (forcedDilemma && state.day >= TWIN_RULES.forcedDilemmaDay) return clone(forcedDilemma);
   const finalAudit = eligible.find((event) => event.id === 'final_audit');
   if (state.day === CAMPAIGN_DAYS - 1 && finalAudit) return clone(finalAudit);
   const baseChance = state.day <= 2 ? 0.5 : 0.72;
@@ -967,6 +1092,8 @@ export function eventChoiceAvailability(state, eventOrId, choiceOrId) {
   if (!event || !choice) return { available: false, reason: 'Choix introuvable.' };
   if (state.pendingEvent?.id !== event.id) return { available: false, reason: 'Cet événement n’est plus actif.' };
   if (!canAfford(state, choice.costs)) return { available: false, reason: costReason(state, choice.costs) };
+  if (choice.requiresRelation && !relationMet(state, choice.requiresRelation)) return { available: false, reason: 'Relation insuffisante.' };
+  if (choice.requiresFlag && !flagActive(state, choice.requiresFlag)) return { available: false, reason: 'Condition non remplie.' };
   return { available: true, reason: '' };
 }
 
@@ -977,6 +1104,10 @@ export function resolveEventChoice(state, choiceId) {
   if (!availability.available) return { ok: false, reason: availability.reason };
   payCosts(state, choice.costs);
   const effects = applyEffects(state, choice.effects);
+  applyRelations(state, choice.relation);
+  if (state.community && choice.culture) addCulture(state, choice.culture);
+  if (state.community && choice.killOldest) killOldest(state);
+  if (choice.flag) { state.flags ||= {}; state.flags[choice.flag] = true; }
   state.eventsSeen.push(event.id);
   state.eventHistory.unshift({ day: state.day, hour: state.hour, eventId: event.id, title: event.title, choiceId, choiceLabel: choice.label, effects: clone(effects) });
   state.pendingEvent = null;
@@ -1010,10 +1141,13 @@ export function checkMilestones(state) {
 export function evaluateFailure(state) {
   if (state.phase !== 'raising' || !state.creature || state.ending) return state.ending;
   let endingId = null;
+  if (state.twin) resolveTwinDeaths(state);
+  if (state.community) resolveCommunityDeaths(state);
   const reinforcedDoorLevel = Math.floor(clamp(state.upgrades?.reinforcedDoor || 0, 0, 2));
-  const escapeThreshold = 82 + reinforcedDoorLevel * 7;
+  const cageLevel = Math.floor(clamp(state.upgrades?.restraintCage || 0, 0, 2));
+  const escapeThreshold = 82 + reinforcedDoorLevel * 7 + cageLevel * 6 + (knowledgeEffect(state, 'escapeThreshold') || 0);
   if (state.creature.needs.tissue <= 0 || state.creature.needs.infection >= 100) endingId = 'collapse';
-  else if (state.suspicion >= 100) endingId = 'raid';
+  else if (state.suspicion >= 100) endingId = state.community?.rooms?.escape ? 'generations_flight' : 'raid';
   else if (
     state.day >= 4
     && state.creature.personality.aggression >= escapeThreshold
@@ -1032,6 +1166,10 @@ export function evaluateFailure(state) {
 
 export function campaignOptions(state) {
   if (!state.creature || state.day < CAMPAIGN_DAYS) return [];
+  if (state.act === 2) return twinCampaignOptions(state);
+  if (state.act === 3) return morgueCampaignOptions(state);
+  if (state.act === 4) return farmCampaignOptions(state);
+  if (state.act === 5) return caissonCampaignOptions(state);
   const c = state.creature;
   const effectiveActions = Number(state.stats.effectiveActions ?? state.stats.actions ?? 0);
   const personScore = c.attributes.cognition * 0.27 + c.attributes.empathy * 0.25 + c.personality.trust * 0.22 + c.attributes.mobility * 0.12 + state.ethics * 0.14;
@@ -1194,8 +1332,10 @@ export function humanizeStat(key) {
     nutrition: 'Nutrition', hydration: 'Hydratation', tissue: 'Intégrité', infection: 'Complications', stress: 'Stress', fatigue: 'Fatigue',
     strength: 'Force', mobility: 'Mobilité', cognition: 'Cognition', perception: 'Perception', obedience: 'Obéissance', empathy: 'Empathie',
     aggression: 'Agressivité', curiosity: 'Curiosité', attachment: 'Attachement', fear: 'Peur', trust: 'Confiance',
+    bond: 'Lien des jumeaux', rivalry: 'Rivalité', imitation: 'Imitation',
     exceptional: 'réussite exceptionnelle', success: 'réussite', partial: 'résultat partiel', failure: 'échec'
   };
+  if (String(key).startsWith('other:')) return (labels[key.slice(6)] || key.slice(6)) + ' (jumeau)';
   return labels[key] || String(key).replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase());
 }
 
@@ -1599,14 +1739,6 @@ export function sanitizeState(input) {
     .filter((id) => EVENT_IDS.has(id)))]
     .slice(0, EVENT_IDS.size);
   state.eventHistory = sanitizeEventHistory(input.eventHistory);
-  state.campaignReady = state.phase === 'raising' && state.day >= CAMPAIGN_DAYS;
-  const importedPendingEvent = state.phase === 'raising' && !state.campaignReady ? sanitizePendingEvent(input.pendingEvent) : null;
-  const finalAudit = RANDOM_EVENTS.find((event) => event.id === 'final_audit');
-  if (state.phase === 'raising' && state.day === CAMPAIGN_DAYS - 1 && !state.eventsSeen.includes('final_audit') && finalAudit) {
-    state.pendingEvent = clone(finalAudit);
-  } else {
-    state.pendingEvent = importedPendingEvent && eventIsEligible(state, importedPendingEvent) ? importedPendingEvent : null;
-  }
   state.milestones = [...new Set((Array.isArray(input.milestones) ? input.milestones : [])
     .filter((id) => MILESTONE_IDS.has(id)))]
     .slice(0, MILESTONE_IDS.size);
@@ -1614,6 +1746,7 @@ export function sanitizeState(input) {
   const uiSource = isRecord(input.ui) ? input.ui : {};
   const selectedMission = safeIdentifier(uiSource.selectedMission);
   state.ui = {
+    subjectOutfit: Object.hasOwn(SURFACE_OUTFITS, uiSource.subjectOutfit) ? uiSource.subjectOutfit : base.ui.subjectOutfit,
     activeTab: TAB_IDS.has(uiSource.activeTab) ? uiSource.activeTab : base.ui.activeTab,
     selectedSlot: SLOT_DEFS.some((slot) => slot.id === uiSource.selectedSlot) ? uiSource.selectedSlot : base.ui.selectedSlot,
     selectedMission: state.missions.some((mission) => mission.uid === selectedMission) ? selectedMission : null,
@@ -1621,6 +1754,37 @@ export function sanitizeState(input) {
     tutorialOpen: Boolean(uiSource.tutorialOpen),
     recordsSection: RECORD_SECTIONS.has(uiSource.recordsSection) ? uiSource.recordsSection : base.ui.recordsSection
   };
+  state.dialogue = sanitizeDialogue(input.dialogue);
+  state.legacy = sanitizeLegacy(input.legacy);
+  state.knowledge = sanitizeKnowledge(input.knowledge);
+  state.touch = { day: finiteInteger(input.touch?.day, -1, -1, 100000), done: (Array.isArray(input.touch?.done) ? input.touch.done : []).filter((id) => SLOT_DEFS.some((s) => s.id === id)) };
+  state.excursions = { done: (Array.isArray(input.excursions?.done) ? input.excursions.done : []).filter((id) => EXCURSIONS.some((e) => e.id === id)), active: null };
+  if (isRecord(input.excursions?.active) && EXCURSIONS.some((e) => e.id === input.excursions.active.id)) { const ex = EXCURSIONS.find((e) => e.id === input.excursions.active.id); const run = sanitizeRun(ex, input.excursions.active.run, excursionEnv(state, ex)); const node = ex.nodes[input.excursions.active.node] ? input.excursions.active.node : null; if (node) run.phase = 'scene'; else if (run.phase === 'scene') run.phase = 'explore'; state.excursions.active = { id: ex.id, node, run }; }
+  state.archivesFound = (Array.isArray(input.archivesFound) ? input.archivesFound : []).filter((id) => ARCHIVES.some((a) => a.id === id));
+  state.grafts = sanitizeGrafts(input.grafts);
+  if (state.creature && Object.keys(state.grafts).length) state.creature.parts = state.creature.parts.map((part) => (state.grafts[part.slotId] ? { ...part, ...state.grafts[part.slotId] } : part));
+  state.act = [2, 3, 4, 5, 6].includes(Number(input.act)) ? Number(input.act) : 1;
+  state.caisson = state.act === 5 ? sanitizeCaisson(input.caisson) : null;
+  if (state.act === 6 && state.creature) {
+    copyGenFields(state.creature, input.creature);
+    state.community = sanitizeCommunity(input.community, state);
+  }
+  state.farm = state.act === 4 ? sanitizeFarm(input.farm) : null;
+  state.flags = sanitizeFlags(input.flags);
+  state.surface = state.act === 3 ? sanitizeSurface(input.surface) : null;
+  state.twin = state.act === 2 && state.creature ? sanitizeTwin(input.twin, state) : null;
+  state.identity = sanitizeIdentity(input.identity, SLOT_DEFS.map((slot) => slot.id));
+  // Eligibility uses the restored act, twin and community.
+  state.campaignReady = state.phase === 'raising' && state.day >= CAMPAIGN_DAYS && state.act !== 6;
+  const importedPendingEvent = state.phase === 'raising' && !state.campaignReady ? sanitizePendingEvent(input.pendingEvent) : null;
+  const finalAudit = RANDOM_EVENTS.find((event) => event.id === 'final_audit');
+  if (importedPendingEvent && eventIsEligible(state, importedPendingEvent)) {
+    state.pendingEvent = importedPendingEvent;
+  } else if (state.phase === 'raising' && state.day === CAMPAIGN_DAYS - 1 && eventIsEligible(state, finalAudit)) {
+    state.pendingEvent = clone(finalAudit);
+  } else {
+    state.pendingEvent = null;
+  }
   state.log = sanitizeLog(input.log, base.log);
   state.dailySummary = state.creature && input.dailySummary
     ? buildDailySummary(state, safeText(input.dailySummary?.title, '', 100))
@@ -1706,4 +1870,1295 @@ export function loadSettings(storage) {
   } catch {
     return defaultSettings();
   }
+}
+
+// --- Extension « Identités résiduelles » -----------------------------------
+
+export function identityOrder(state) {
+  return SLOT_DEFS.map((slot) => slot.id)
+    .map((id) => ({ id, weight: seededRandom(hashString(state.seed + ':identity:' + id)) }))
+    .sort((a, b) => a.weight - b.weight)
+    .map((entry) => entry.id);
+}
+
+export function identityFragments(state) {
+  const identity = state.identity || createIdentityState();
+  const parts = Object.fromEntries(getSelectedPartObjects(state).map((part) => [part.slot || part.slotId, part]));
+  return identity.revealed.map((slotId) => ({
+    slotId,
+    slot: SLOT_DEFS.find((slot) => slot.id === slotId),
+    donorCode: parts[slotId]?.donorCode || '—',
+    ...DONOR_FRAGMENTS[slotId]
+  }));
+}
+
+export function investigationAvailability(state) {
+  state.identity ||= createIdentityState();
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (state.day < IDENTITY_RULES.minDay) return { available: false, reason: 'Les archives des donneurs ne sont accessibles qu’à partir du jour ' + IDENTITY_RULES.minDay + '.' };
+  if (state.identity.revealed.length >= SLOT_DEFS.length) return { available: false, reason: 'Tous les donneurs ont été identifiés.' };
+  if (state.identity.lastDay === state.day) return { available: false, reason: 'Une seule enquête par jour : les recoupements demandent du temps.' };
+  if (!canAfford(state, IDENTITY_RULES.costs)) return { available: false, reason: costReason(state, IDENTITY_RULES.costs) };
+  return { available: true, reason: '' };
+}
+
+export function investigateDonor(state) {
+  const availability = investigationAvailability(state);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const slotId = identityOrder(state).find((id) => !state.identity.revealed.includes(id));
+  payCosts(state, IDENTITY_RULES.costs);
+  const conflict = 1 + state.identity.revealed.length * 0.15;
+  const effects = Object.fromEntries(Object.entries(IDENTITY_RULES.effects).map(([key, value]) => [key, key === 'stress' ? value * conflict : value]));
+  applyEffects(state, effects);
+  state.identity.revealed.push(slotId);
+  state.identity.lastDay = state.day;
+  state.stats.actions += 1;
+  const fragment = DONOR_FRAGMENTS[slotId];
+  addLog(state, 'Identité résiduelle — ' + fragment.title + ' : ' + fragment.memory, 'event');
+  const timeResult = advanceTime(state, IDENTITY_RULES.time);
+  checkMilestones(state);
+  return { ok: true, slotId, fragment, effects, ...timeResult };
+}
+
+export function identityStanceAvailability(state) {
+  const identity = state.identity || createIdentityState();
+  if (identity.stance) return { available: false, reason: 'La question de son identité a déjà été tranchée.' };
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (identity.revealed.length < IDENTITY_RULES.stanceThreshold) return { available: false, reason: 'Il faut identifier au moins ' + IDENTITY_RULES.stanceThreshold + ' donneurs (' + identity.revealed.length + '/' + IDENTITY_RULES.stanceThreshold + ').' };
+  return { available: true, reason: '' };
+}
+
+export function chooseIdentityStance(state, stanceId) {
+  const stance = IDENTITY_STANCES[stanceId];
+  if (!stance) return { ok: false, reason: 'Orientation inconnue.' };
+  const availability = identityStanceAvailability(state);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  applyEffects(state, stance.effects);
+  state.identity.stance = stance.id;
+  if ((stance.effects.ethics || 0) > 0) state.stats.compassionateActions += 1;
+  if ((stance.effects.ethics || 0) < 0) state.stats.coerciveActions += 1;
+  addLog(state, 'Identité — ' + stance.title + '. ' + stance.text, 'event');
+  checkMilestones(state);
+  return { ok: true, stance };
+}
+
+// --- Conversations ramifiées ------------------------------------------------
+
+function topicEligible(state, topic) {
+  if ((state.dialogue?.seen || []).includes(topic.id)) return false;
+  if (topic.requires?.minDay && state.day < topic.requires.minDay) return false;
+  for (const [key, min] of Object.entries(topic.requires || {})) {
+    if (key === 'minDay') continue;
+    if (getStatValue(state, key) < min) return false;
+  }
+  if (topic.requiresAny && !topic.requiresAny.some((req) => Object.entries(req).every(([key, min]) => getStatValue(state, key) >= min))) return false;
+  if (topic.requiresIdentity && (state.identity?.revealed?.length || 0) < topic.requiresIdentity) return false;
+  if (topic.act && (state.act || 1) !== topic.act) return false;
+  if (topic.requiresFlag && !flagActive(state, topic.requiresFlag)) return false;
+  if (topic.requiresRelation && !relationMet(state, topic.requiresRelation)) return false;
+  return true;
+}
+
+export function availableDialogueTopics(state) {
+  if (!state.creature) return [];
+  return DIALOGUE_TOPICS.filter((topic) => topicEligible(state, topic));
+}
+
+export function availableNpcVisits(state) {
+  if (!state.creature || state.phase !== 'raising') return [];
+  return NPC_TOPICS.filter((topic) => topicEligible(state, topic));
+}
+
+function findTopic(id) {
+  return DIALOGUE_TOPICS.find((item) => item.id === id) || NPC_TOPICS.find((item) => item.id === id);
+}
+
+export function replyAvailability(state, reply) {
+  if (reply?.costs && !canAfford(state, reply.costs)) return { available: false, reason: costReason(state, reply.costs) };
+  return { available: true, reason: '' };
+}
+
+export function dialogueAvailability(state) {
+  state.dialogue ||= createDialogueState();
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  const wait = DIALOGUE_RULES.cooldownHours - (absoluteHour(state) - state.dialogue.lastHour);
+  if (wait > 0) return { available: false, reason: 'Il a besoin de silence. Nouvelle conversation dans ' + formatDuration(wait) + '.' };
+  if (!availableDialogueTopics(state).length && !availableNpcVisits(state).length) return { available: false, reason: 'Aucun nouveau sujet de conversation pour l’instant : faites-le progresser.' };
+  return { available: true, reason: '' };
+}
+
+export function dialogueLine(state, node) {
+  const stage = dialogueStage(getStatValue(state, 'cognition'));
+  const name = state.creature?.name || 'Lazarus';
+  const pick = (text) => String(text || '').replaceAll('{name}', name);
+  return { stage, text: pick(node.line[stage.id] || node.line.speech), explicit: node.explicit ? pick(node.explicit) : '' };
+}
+
+export function beginDialogue(state, topicId) {
+  const availability = dialogueAvailability(state);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const topic = [...availableDialogueTopics(state), ...availableNpcVisits(state)].find((item) => item.id === topicId);
+  if (!topic) return { ok: false, reason: 'Ce sujet de conversation n’est pas disponible.' };
+  state.dialogue.seen.push(topic.id);
+  state.dialogue.lastHour = absoluteHour(state);
+  return { ok: true, topic, nodeId: 'start' };
+}
+
+export function dialogueReply(state, topicId, nodeId, replyId) {
+  const topic = findTopic(topicId);
+  const node = topic?.nodes?.[nodeId];
+  const reply = node?.replies?.find((item) => item.id === replyId);
+  if (!reply) return { ok: false, reason: 'Réplique inconnue.' };
+  if (!state.dialogue?.seen?.includes(topicId)) return { ok: false, reason: 'Conversation non ouverte.' };
+  const replyCheck = replyAvailability(state, reply);
+  if (!replyCheck.available) return { ok: false, reason: replyCheck.reason };
+  if (reply.costs) payCosts(state, reply.costs);
+  applyEffects(state, reply.effects || {});
+  applyRelations(state, reply.relation);
+  if ((reply.effects?.ethics || 0) > 0) state.stats.compassionateActions += 1;
+  if ((reply.effects?.ethics || 0) < 0) state.stats.coerciveActions += 1;
+  if (reply.next && topic.nodes[reply.next]) return { ok: true, nextNode: reply.next, reply };
+  state.stats.actions += 1;
+  addLog(state, 'Conversation — ' + topic.title + ' : « ' + reply.text + ' »', 'action');
+  const timeResult = advanceTime(state, DIALOGUE_RULES.time);
+  checkMilestones(state);
+  return { ok: true, closed: true, close: reply.close || '', reply, ...timeResult };
+}
+
+const LEGACY_KEYS = { research: [0, 30], ethics: [-10, 10], trust: [0, 10], empathy: [0, 10] };
+export function sanitizeLegacy(input) {
+  const out = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  for (const [key, [min, max]] of Object.entries(LEGACY_KEYS)) {
+    const value = Number(input[key]);
+    if (Number.isFinite(value) && value !== 0) out[key] = clamp(value, min, max);
+  }
+  return out;
+}
+
+// --- Acte II : les Jumeaux --------------------------------------------------
+
+export function twinAlive(state) {
+  return Boolean(state?.twin?.other && !state.twin.dead);
+}
+
+function withOther(state, fn, fallback) {
+  if (!state?.twin?.other) return fallback;
+  const active = state.creature;
+  state.creature = state.twin.other;
+  try { return fn(); } finally { state.creature = active; }
+}
+
+function twinPartSelection(state) {
+  return Object.fromEntries(SLOT_DEFS.map((slot) => {
+    const list = state.market?.[slot.id] || [];
+    const chosen = list.findIndex((part) => part.id === state.selectedParts?.[slot.id]);
+    const pick = list[(chosen + 1 + list.length) % list.length] || list[0];
+    return [slot.id, pick?.id || null];
+  }));
+}
+
+function createTwin(state, quality, name) {
+  const partIds = twinPartSelection(state);
+  const parts = SLOT_DEFS.map((slot) => (state.market[slot.id] || []).find((part) => part.id === partIds[slot.id])).filter(Boolean);
+  const compatibility = calculateCompatibility(parts);
+  const other = createCreature(parts, compatibility, quality, String(name || '').trim() || TWIN_RULES.defaultNames[1]);
+  other.id = other.id + '-b';
+  addLog(state, other.name + ' s’éveille sur la seconde table. Les deux sujets se regardent avant de vous regarder.', 'major');
+  return { other, partIds, bond: 30, rivalry: 10, imitation: 0, attention: {}, dead: null, deadName: '' };
+}
+
+export function switchTwin(state) {
+  if (!twinAlive(state)) return { ok: false, reason: 'Aucun second sujet disponible.' };
+  if (state.pendingEvent) return { ok: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  const active = state.creature;
+  state.creature = state.twin.other;
+  state.twin.other = active;
+  return { ok: true, creature: state.creature };
+}
+
+function noteAttention(state, amount = 1) {
+  if (!twinAlive(state)) return;
+  const id = state.creature.id;
+  state.twin.attention[id] = (state.twin.attention[id] || 0) + amount;
+}
+
+const IMITABLE = ['strength', 'mobility', 'cognition', 'perception', 'obedience', 'empathy', 'aggression'];
+function applyTwinImitation(state, effects) {
+  noteAttention(state, 1);
+  const share = TWIN_RULES.imitationShare * (1 + (state.twin.imitation || 0) / 200);
+  const copied = {};
+  for (const key of IMITABLE) if ((effects?.[key] || 0) > 0) copied['other:' + key] = effects[key] * share;
+  if (Object.keys(copied).length) {
+    applyEffects(state, copied);
+    state.twin.imitation = clamp((state.twin.imitation || 0) + 1);
+  }
+}
+
+function processTwinDay(state) {
+  const a = state.twin.attention[state.creature.id] || 0;
+  const b = state.twin.attention[state.twin.other.id] || 0;
+  const total = a + b;
+  if (total >= 3) {
+    const gap = Math.abs(a - b) / total;
+    if (gap > TWIN_RULES.jealousyGap) {
+      const neglectedIsOther = a > b;
+      const prefix = neglectedIsOther ? 'other:' : '';
+      applyEffects(state, { [prefix + 'stress']: 8, [prefix + 'aggression']: 3, [prefix + 'trust']: -3, rivalry: 6 });
+      const name = neglectedIsOther ? state.twin.other.name : state.creature.name;
+      addLog(state, name + ' a été délaissé hier. La jalousie monte entre les jumeaux.', 'danger');
+    } else {
+      applyEffects(state, { bond: 3, rivalry: -2 });
+    }
+  }
+  state.twin.attention = {};
+}
+
+function creatureDead(creature) {
+  return creature.needs.tissue <= 0 || creature.needs.infection >= 100;
+}
+
+function resolveTwinDeaths(state) {
+  if (!twinAlive(state)) return;
+  const otherDead = creatureDead(state.twin.other);
+  const activeDead = creatureDead(state.creature);
+  if (otherDead && activeDead) return;
+  if (activeDead) switchTwin(state);
+  if (activeDead || otherDead) {
+    state.twin.dead = state.twin.other.id;
+    state.twin.deadName = state.twin.other.name;
+    addLog(state, state.twin.other.name + ' est mort. ' + state.creature.name + ' reste seul, et ne quitte plus la table vide.', 'danger');
+    applyEffects(state, { stress: 25, trust: -8, attachment: 6 });
+  }
+}
+
+export function twinActionAvailability(state, actionOrId) {
+  const action = typeof actionOrId === 'string' ? TWIN_ACTIONS.find((item) => item.id === actionOrId) : actionOrId;
+  if (!action) return { available: false, reason: 'Action inconnue.' };
+  if (!state.twin || (!action.solo && !twinAlive(state))) return { available: false, reason: 'Il faut deux sujets vivants.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (action.minDay && state.day < action.minDay) return { available: false, reason: 'Disponible à partir du jour ' + action.minDay + '.' };
+  const usage = ensureDailyActionUsage(state);
+  if ((usage.counts[action.id] || 0) >= 1) return { available: false, reason: 'Une fois par jour.' };
+  if (!canAfford(state, action.costs)) return { available: false, reason: costReason(state, action.costs) };
+  return { available: true, reason: '' };
+}
+
+export function performTwinAction(state, actionId) {
+  const action = TWIN_ACTIONS.find((item) => item.id === actionId);
+  const availability = twinActionAvailability(state, action);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  payCosts(state, action.costs);
+  const both = {};
+  for (const [key, value] of Object.entries(action.effects)) { both[key] = value; if (!action.solo && twinAlive(state)) both['other:' + key] = value; }
+  const applied = applyEffects(state, { ...both, ...(action.twin || {}), ...(action.ethics ? { ethics: action.ethics } : {}) });
+  ensureDailyActionUsage(state).counts[action.id] = 1;
+  state.stats.actions += 1;
+  if ((action.ethics || 0) < 0) state.stats.coerciveActions += 1; else state.stats.compassionateActions += 1;
+  addLog(state, action.solo ? action.title + '.' : action.title + ' — ' + state.creature.name + ' et ' + state.twin.other.name + '.', 'action');
+  const timeResult = advanceTime(state, action.time);
+  checkMilestones(state);
+  return { ok: true, action, applied, ...timeResult };
+}
+
+function avg(state, group, key) {
+  const a = Number(state.creature?.[group]?.[key] || 0);
+  if (!twinAlive(state)) return a;
+  return (a + Number(state.twin.other[group][key] || 0)) / 2;
+}
+
+function twinCampaignOptions(state) {
+  const alive = twinAlive(state);
+  const t = state.twin || {};
+  const ethicsPos = Math.max(0, state.ethics); const ethicsNeg = Math.max(0, -state.ethics);
+  const defs = [
+    { id: 'twins_inseparable', score: (t.bond || 0) * 0.4 + avg(state, 'personality', 'trust') * 0.3 + avg(state, 'needs', 'tissue') * 0.15 + ethicsPos * 0.15, threshold: 46, needsBoth: true, reason: 'Lien fort entre les jumeaux, confiance et santé.' },
+    { id: 'twins_choir', score: avg(state, 'attributes', 'empathy') * 0.3 + (t.bond || 0) * 0.3 + avg(state, 'attributes', 'cognition') * 0.25 + (100 - avg(state, 'needs', 'stress')) * 0.15, threshold: 44, needsBoth: true, reason: 'Empathie, cognition et lien : ils chantent ensemble.' },
+    { id: 'twins_flight', score: avg(state, 'attributes', 'mobility') * 0.3 + avg(state, 'attributes', 'cognition') * 0.2 + (t.bond || 0) * 0.2 + (100 - state.suspicion) * 0.3, threshold: 46, needsBoth: true, reason: 'Autonomie à deux et faible exposition.' },
+    { id: 'twins_conditioned', score: avg(state, 'attributes', 'obedience') * 0.4 + avg(state, 'attributes', 'strength') * 0.25 + ethicsNeg * 0.2 + (t.rivalry || 0) * 0.15, threshold: 42, reason: 'Obéissance et force obtenues par le conditionnement.' },
+    { id: 'twins_report', score: state.research * 0.4 + (state.creature?.surgeryQuality || 0) * 0.2 + Number(state.stats.effectiveActions || 0) * 0.15 + ethicsNeg * 0.25, threshold: 38, reason: 'Étude comparative complète, valeur pour Asclépios.' },
+    { id: 'twins_survivor', score: state.creature.personality.trust * 0.4 + state.creature.personality.attachment * 0.3 + state.creature.needs.tissue * 0.3, threshold: 0, needsDeath: true, reason: 'L’un des jumeaux est mort ; l’autre reste.' }
+  ];
+  const usable = defs.filter((d) => (!d.needsBoth || alive) && (!d.needsDeath || !alive));
+  const qualified = usable.some((d) => d.score >= d.threshold);
+  const fallbackId = qualified ? null : usable.reduce((best, d) => (d.score / (d.threshold || 1) > best.score / (best.threshold || 1) ? d : best), usable[0]).id;
+  return defs.map((d) => {
+    const allowed = usable.includes(d);
+    const available = allowed && (d.score >= d.threshold || d.id === fallbackId);
+    return {
+      ...clone(ENDINGS[d.id]), id: d.id, score: round(d.score, 1), available, fallback: d.id === fallbackId,
+      reason: !allowed ? (d.needsBoth ? 'Exige deux sujets vivants.' : 'Exige la mort de l’un des jumeaux.') : d.score >= d.threshold ? d.reason : d.id === fallbackId ? d.reason + ' Aucun arc n’a franchi son seuil ; cette orientation reste la plus aboutie.' : d.reason + ' Score requis ' + d.threshold + ', actuel ' + round(d.score) + '.'
+    };
+  });
+}
+
+function sanitizeTwin(input, state) {
+  if (!isRecord(input)) return null;
+  const partIds = isRecord(input.partIds) ? Object.fromEntries(SLOT_DEFS.map((slot) => [slot.id, safeIdentifier(input.partIds[slot.id])])) : twinPartSelection(state);
+  const other = sanitizeCreature(input.other, partIds, state.market);
+  if (!other) return null;
+  other.id = safeIdentifier(input.other?.id) || other.id + '-b';
+  const attention = {};
+  for (const [id, value] of Object.entries(isRecord(input.attention) ? input.attention : {})) {
+    if ([state.creature.id, other.id].includes(id)) attention[id] = finiteInteger(value, 0, 0, 1000);
+  }
+  return {
+    other, partIds,
+    bond: round(finiteNumber(input.bond, 30, 0, 100), 1),
+    rivalry: round(finiteNumber(input.rivalry, 10, 0, 100), 1),
+    imitation: round(finiteNumber(input.imitation, 0, 0, 100), 1),
+    attention,
+    dead: input.dead ? other.id : null,
+    deadName: safeText(input.deadName, '', 28)
+  };
+}
+
+// --- Relations, drapeaux de campagne -----------------------------------------
+
+export function relationOf(state, npc) {
+  return Number(state.dialogue?.relations?.[npc] || 0);
+}
+
+function relationMet(state, requirements = {}) {
+  return Object.entries(requirements).every(([npc, min]) => (min >= 0 ? relationOf(state, npc) >= min : relationOf(state, npc) <= min));
+}
+
+function applyRelations(state, deltas) {
+  if (!deltas) return;
+  state.dialogue ||= createDialogueState();
+  state.dialogue.relations ||= {};
+  for (const [npc, delta] of Object.entries(deltas)) state.dialogue.relations[npc] = clamp((state.dialogue.relations[npc] || 0) + delta, -100, 100);
+}
+
+const FLAG_KEYS = ['lazarusAlly', 'ilseAccepted', 'revenantsExist', 'haldenReborn', 'surgeon'];
+function sanitizeFlags(input) {
+  const out = {};
+  if (isRecord(input)) for (const key of FLAG_KEYS) if (input[key] === true) out[key] = true;
+  return out;
+}
+
+// --- Acte III : Surface (CHU de nuit) ---------------------------------------
+
+export function createSurfaceState() {
+  return { alert: 0, disguises: {}, visited: {}, incidents: 0 };
+}
+
+function sanitizeSurface(input) {
+  const base = createSurfaceState();
+  if (!isRecord(input)) return base;
+  base.alert = round(finiteNumber(input.alert, 0, 0, 100), 1);
+  base.incidents = finiteInteger(input.incidents, 0, 0, 1000);
+  for (const id of Object.keys(DISGUISES)) { const wear = Number(input.disguises?.[id]); if (Number.isFinite(wear) && wear > 0) base.disguises[id] = clamp(wear); }
+  for (const room of ROOMS) if (input.visited?.[room.id] === true) base.visited[room.id] = true;
+  return base;
+}
+
+export function guardPositions(hour) {
+  const h = ((Number(hour) % 24) + 24) % 24;
+  return GUARDS.map((guard) => {
+    let room = guard.route[guard.route.length - 1][1];
+    for (const [start, id] of guard.route) if (h >= start) room = id;
+    return { id: guard.id, name: guard.name, room };
+  });
+}
+
+export function roomDistance(from, to) {
+  if (from === to) return 0;
+  const seen = new Set([from]); let frontier = [from]; let depth = 0;
+  while (frontier.length) {
+    depth += 1;
+    const next = [];
+    for (const id of frontier) for (const link of ROOMS.find((r) => r.id === id)?.links || []) {
+      if (link === to) return depth;
+      if (!seen.has(link)) { seen.add(link); next.push(link); }
+    }
+    frontier = next;
+  }
+  return Infinity;
+}
+
+export function surfaceForecast(state, roomId, options = {}) {
+  const room = ROOMS.find((r) => r.id === roomId);
+  if (!room || room.base) return null;
+  const travel = 0.5 + roomDistance('morgue', roomId) * 0.25;
+  const arrival = (state.hour + travel) % 24;
+  const guards = guardPositions(arrival);
+  let detection = Number(room.risk || 0);
+  for (const g of guards) {
+    if (g.room === roomId) detection += g.id === 'sorel' ? 22 : 35;
+    else if ((ROOMS.find((r) => r.id === roomId)?.links || []).includes(g.room)) detection += 10;
+  }
+  if (options.withSubject) detection += MORGUE_RULES.subjectDetection;
+  const disguise = options.disguise && (state.surface?.disguises?.[options.disguise] || 0) > 0 ? DISGUISES[options.disguise] : null;
+  if (disguise) detection *= disguise.factor;
+  detection *= 1 + (state.surface?.alert || 0) / 200;
+  return { room, travel: round(travel * 2, 2), arrival: round(arrival, 2), guards: guards.filter((g) => g.room === roomId), detection: round(clamp(detection), 0), disguise };
+}
+
+export function surfaceAvailability(state, roomId, options = {}) {
+  if (state.act !== 3 || !state.surface) return { available: false, reason: 'Le plan de nuit n’existe qu’à l’acte III.' };
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  const room = ROOMS.find((r) => r.id === roomId);
+  if (!room || room.base) return { available: false, reason: 'Destination inconnue.' };
+  if (state.surface.visited[roomId]) return { available: false, reason: 'Déjà fouillée cette nuit.' };
+  if (options.withSubject && state.creature.needs.fatigue >= 85) return { available: false, reason: 'Le sujet est trop épuisé.' };
+  if (options.disguise && !(state.surface.disguises[options.disguise] > 0)) return { available: false, reason: 'Déguisement indisponible : passez par la buanderie.' };
+  return { available: true, reason: '' };
+}
+
+export function surfaceVisit(state, roomId, options = {}) {
+  const availability = surfaceAvailability(state, roomId, options);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const forecast = surfaceForecast(state, roomId, options);
+  const room = forecast.room;
+  const detected = stateRandom(state, 'surface:' + state.day + ':' + roomId) * 100 < forecast.detection;
+  const rewards = {};
+  for (const [key, range] of Object.entries(room.loot || {})) {
+    const [min, max] = range;
+    let amount = min + Math.floor(stateRandom(state, 'loot:' + roomId + ':' + key) * (max - min + 1));
+    if (options.withSubject) amount = Math.round(amount * MORGUE_RULES.subjectLootBonus);
+    if (detected) amount = Math.floor(amount / 2);
+    if (amount > 0) rewards[key] = amount;
+  }
+  applyEffects(state, rewards);
+  for (const id of room.disguises || []) if (!detected) state.surface.disguises[id] = 100;
+  if (options.disguise && state.surface.disguises[options.disguise]) {
+    state.surface.disguises[options.disguise] = clamp(state.surface.disguises[options.disguise] - MORGUE_RULES.disguiseWear);
+    if (state.surface.disguises[options.disguise] <= 0) delete state.surface.disguises[options.disguise];
+  }
+  let incident = false;
+  if (detected) {
+    state.surface.alert = clamp(state.surface.alert + MORGUE_RULES.alertPerDetection);
+    applyEffects(state, { suspicion: MORGUE_RULES.detectionSuspicion * difficultyProfile(state).suspicionMultiplier });
+    if (state.surface.alert >= MORGUE_RULES.incidentThreshold) {
+      incident = true;
+      state.surface.alert = 40;
+      state.surface.incidents += 1;
+      applyEffects(state, { suspicion: MORGUE_RULES.incidentSuspicion });
+      addLog(state, 'Incident de sécurité au CHU : la direction ouvre une enquête interne.', 'danger');
+    }
+  }
+  if (options.withSubject) { applyEffects(state, { stress: detected ? 10 : 4, perception: 0.8, mobility: 0.6, trust: detected ? -2 : 1 }); noteAttention(state, 1); }
+  state.surface.visited[roomId] = true;
+  state.stats.actions += 1;
+  if (!detected) state.stats.successfulMissions += 1; else state.stats.failedMissions += 1;
+  addLog(state, room.label + (detected ? ' : repéré. ' : ' : passage discret. ') + (summarizeRewards(rewards) || 'Rien de récupérable') + '.', detected ? 'danger' : 'mission');
+  const timeResult = advanceTime(state, forecast.travel);
+  checkMilestones(state);
+  return { ok: true, room, detected, incident, rewards, forecast, ...timeResult };
+}
+
+function morgueCampaignOptions(state) {
+  const c = state.creature;
+  const sorel = relationOf(state, 'sorel');
+  const alert = state.surface?.alert || 0;
+  const revealed = state.identity?.revealed?.length || 0;
+  const ethicsPos = Math.max(0, state.ethics); const ethicsNeg = Math.max(0, -state.ethics);
+  const defs = [
+    { id: 'morgue_named', score: revealed * 5 + ethicsPos * 0.6 + c.personality.trust * 0.25 + c.attributes.empathy * 0.15, threshold: 45, reason: 'Donneurs identifiés, éthique et confiance.' },
+    { id: 'morgue_accomplice', score: Math.max(0, sorel) * 0.6 + c.personality.trust * 0.2 + (100 - state.suspicion) * 0.2, threshold: 40, needs: sorel >= 20, lock: 'Exige une relation d’au moins 20 avec le Dr Sorel.', reason: 'Le Dr Sorel vous fait confiance.' },
+    { id: 'morgue_drawer', score: state.research * 0.3 + c.attributes.obedience * 0.35 + ethicsNeg * 0.35, threshold: 38, reason: 'Obéissance, recherche et méthodes froides.' },
+    { id: 'morgue_roof', score: c.attributes.mobility * 0.3 + c.attributes.cognition * 0.2 + c.attributes.perception * 0.2 + (100 - alert) * 0.3, threshold: 46, reason: 'Autonomie et faible alerte dans l’hôpital.' },
+    { id: 'morgue_revenants', score: c.personality.trust * 0.3 + c.attributes.empathy * 0.3 + Math.max(0, relationOf(state, 'lazarus')) * 0.8 + c.attributes.cognition * 0.1, threshold: 40, needs: Boolean(state.flags?.lazarusAlly) && relationOf(state, 'lazarus') > 0, lock: 'Exige le retour de Lazarus (fin bienveillante de l’acte I) et son alliance.', reason: 'Lazarus et les Revenants libres.' },
+    { id: 'morgue_denounced', score: Math.max(0, -sorel) * 0.8 + state.suspicion * 0.3, threshold: 40, reason: 'Le Dr Sorel s’est retournée contre vous.' }
+  ];
+  const usable = defs.filter((d) => d.needs !== false);
+  const qualified = usable.some((d) => d.score >= d.threshold && d.id !== 'morgue_denounced');
+  const pool = usable.filter((d) => d.id !== 'morgue_denounced');
+  const fallbackId = qualified ? null : pool.reduce((best, d) => (d.score / d.threshold > best.score / best.threshold ? d : best), pool[0]).id;
+  return defs.map((d) => {
+    const allowed = d.needs !== false;
+    const available = allowed && (d.score >= d.threshold || d.id === fallbackId);
+    return { ...clone(ENDINGS[d.id]), id: d.id, score: round(d.score, 1), available, fallback: d.id === fallbackId,
+      reason: !allowed ? d.lock : d.score >= d.threshold ? d.reason : d.id === fallbackId ? d.reason + ' Aucun arc n’a franchi son seuil ; cette orientation reste la plus aboutie.' : d.reason + ' Score requis ' + d.threshold + ', actuel ' + round(d.score) + '.' };
+  });
+}
+
+// --- Acte IV : la Ferme, en hiver --------------------------------------------
+
+export function createFarmState() {
+  return { visited: {}, murders: 0, animal: 0, wood: false };
+}
+
+function sanitizeFarm(input) {
+  const base = createFarmState();
+  if (!isRecord(input)) return base;
+  base.murders = finiteInteger(input.murders, 0, 0, 100);
+  base.animal = finiteInteger(input.animal, 0, 0, 100);
+  base.wood = input.wood === true;
+  for (const src of SOURCES) if (input.visited?.[src.id] === true) base.visited[src.id] = true;
+  return base;
+}
+
+export function sourceForecast(state, sourceId, options = {}) {
+  const src = SOURCES.find((s) => s.id === sourceId);
+  if (!src || !state.creature) return null;
+  let success = 100 - src.risk * difficultyProfile(state).suspicionMultiplier;
+  if (options.withSubject) success += (getStatValue(state, src.subjectSkill || 'strength') - 30) * 0.3 - 6;
+  return { source: src, success: round(clamp(success, 5, 98), 0), time: src.time };
+}
+
+export function sourceAvailability(state, sourceId, options = {}) {
+  if (state.act !== 4 || !state.farm) return { available: false, reason: 'Les sources n’existent qu’à l’acte IV.' };
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  const src = SOURCES.find((s) => s.id === sourceId);
+  if (!src) return { available: false, reason: 'Source inconnue.' };
+  if (src.minDay && state.day < src.minDay) return { available: false, reason: 'Disponible à partir du jour ' + src.minDay + '.' };
+  if (state.farm.visited[src.id]) return { available: false, reason: 'Déjà fait aujourd’hui.' };
+  if (options.withSubject && state.creature.needs.fatigue >= 85) return { available: false, reason: 'Le sujet est trop épuisé.' };
+  if (!canAfford(state, src.costs)) return { available: false, reason: costReason(state, src.costs) };
+  return { available: true, reason: '' };
+}
+
+export function visitSource(state, sourceId, options = {}) {
+  const availability = sourceAvailability(state, sourceId, options);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const forecast = sourceForecast(state, sourceId, options);
+  const src = forecast.source;
+  payCosts(state, src.costs);
+  const success = stateRandom(state, 'source:' + state.day + ':' + src.id) * 100 < forecast.success;
+  const rewards = {};
+  for (const [key, [min, max]] of Object.entries(src.rewards)) {
+    let amount = min + Math.floor(stateRandom(state, 'src-loot:' + src.id + ':' + key) * (max - min + 1));
+    if (options.withSubject) amount = Math.round(amount * 1.3);
+    if (!success) amount = Math.floor(amount / 2);
+    if (amount > 0) rewards[key] = amount;
+  }
+  applyEffects(state, rewards);
+  const fallout = { suspicion: (src.suspicion || 0) * (success ? 1 : 1.75) * difficultyProfile(state).suspicionMultiplier };
+  if (src.ethics) fallout.ethics = src.ethics;
+  applyEffects(state, fallout);
+  if (src.murder) { state.farm.murders += 1; state.stats.coerciveActions += 2; }
+  if ((src.tags || []).includes('animal')) { state.farm.animal += 1; applyEffects(state, { aggression: 1.5 }); }
+  if (options.withSubject) applyEffects(state, { stress: success ? 4 : 10, strength: 0.6, perception: 0.6, trust: success ? 1 : -2, ...(src.murder ? { aggression: 6, empathy: -3, fear: 4 } : {}) });
+  state.farm.visited[src.id] = true;
+  state.stats.actions += 1;
+  if (success) state.stats.successfulMissions += 1; else state.stats.failedMissions += 1;
+  addLog(state, src.title + (success ? ' : retour sans encombre. ' : ' : ça a mal tourné. ') + (summarizeRewards(rewards) || 'Rien de récupérable') + '.', success ? 'mission' : 'danger');
+  const timeResult = advanceTime(state, src.time);
+  checkMilestones(state);
+  return { ok: true, source: src, success, rewards, ...timeResult };
+}
+
+export function woodAvailability(state) {
+  if (state.act !== 4 || !state.farm) return { available: false, reason: 'Uniquement à l’acte IV.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (state.farm.wood) return { available: false, reason: 'Le bois est déjà coupé pour aujourd’hui.' };
+  return { available: true, reason: '' };
+}
+
+export function chopWood(state, withSubject = false) {
+  const availability = woodAvailability(state);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  applyEffects(state, { power: FARM_RULES.woodPower + (withSubject ? 8 : 0) });
+  if (withSubject) applyEffects(state, { strength: 1, fatigue: 18, stress: -3, trust: 1 });
+  state.farm.wood = true;
+  addLog(state, withSubject ? 'Bois coupé avec le sujet. Il manie la hache avec une précision inquiétante.' : 'Bois coupé pour la nuit.', 'action');
+  const timeResult = advanceTime(state, FARM_RULES.woodTime);
+  return { ok: true, ...timeResult };
+}
+
+function farmCampaignOptions(state) {
+  const c = state.creature;
+  const elise = relationOf(state, 'elise');
+  const farm = state.farm || createFarmState();
+  const ethicsPos = Math.max(0, state.ethics); const ethicsNeg = Math.max(0, -state.ethics);
+  const defs = [
+    { id: 'farm_refuge', score: c.personality.trust * 0.3 + c.personality.attachment * 0.2 + (100 - state.suspicion) * 0.25 + ethicsPos * 0.25, threshold: 44, reason: 'Confiance, discrétion et méthodes bienveillantes.' },
+    { id: 'farm_elise', score: Math.max(0, elise) * 0.6 + c.attributes.empathy * 0.2 + c.attributes.mobility * 0.2, threshold: 40, needs: elise >= 25, lock: 'Exige une relation d’au moins 25 avec Élise.', reason: 'Élise et le sujet se sont choisis.' },
+    { id: 'farm_transfer', score: 60, threshold: 0, needs: Boolean(state.flags?.ilseAccepted), lock: 'Exige d’avoir accepté la demande d’Ilse Halden.', reason: 'Le transfert a eu lieu.' },
+    { id: 'farm_beast', score: farm.animal * 6 + c.personality.aggression * 0.5 + c.attributes.strength * 0.15, threshold: 58, needs: farm.animal >= 5 && c.personality.aggression >= 45, lock: 'Exige au moins cinq apports de tissus animaux et une agressivité de 45.', reason: 'Tissus animaux et agressivité.' },
+    { id: 'farm_cemetery', score: state.research * 0.3 + ethicsNeg * 0.4 + farm.murders * 15, threshold: 38, reason: 'Recherche, profanations et méthodes extrêmes.' },
+    { id: 'farm_gendarmes', score: Math.max(0, -elise) * 0.7 + state.suspicion * 0.4, threshold: 45, reason: 'Élise s’est retournée contre vous, ou le canton sait.' }
+  ];
+  const pool = defs.filter((d) => d.needs !== false && d.id !== 'farm_gendarmes');
+  const qualified = pool.some((d) => d.score >= d.threshold);
+  const fallbackId = qualified ? null : pool.reduce((best, d) => (d.score / (d.threshold || 1) > best.score / (best.threshold || 1) ? d : best), pool[0]).id;
+  return defs.map((d) => {
+    const allowed = d.needs !== false;
+    const available = allowed && (d.score >= d.threshold || d.id === fallbackId);
+    return { ...clone(ENDINGS[d.id]), id: d.id, score: round(d.score, 1), available, fallback: d.id === fallbackId,
+      reason: !allowed ? d.lock : d.score >= d.threshold ? d.reason : d.id === fallbackId ? d.reason + ' Aucun arc n’a franchi son seuil ; cette orientation reste la plus aboutie.' : d.reason + ' Score requis ' + d.threshold + ', actuel ' + round(d.score) + '.' };
+  });
+}
+
+// --- Acte V : le Caisson, fins de campagne -----------------------------------
+
+export function flagActive(state, flag) {
+  return Boolean(state.flags?.[flag] || state.caisson?.tapes?.includes(flag));
+}
+
+export function createCaissonState() {
+  return { tapes: [], tapeDay: -1, negotiated: false };
+}
+
+function sanitizeCaisson(input) {
+  const base = createCaissonState();
+  if (!isRecord(input)) return base;
+  const ids = TAPES.map((t) => t.id);
+  base.tapes = ids.filter((id) => Array.isArray(input.tapes) && input.tapes.includes(id)).slice(0, ids.length);
+  base.tapeDay = finiteInteger(input.tapeDay, -1, -1, 10000);
+  base.negotiated = input.negotiated === true;
+  return base;
+}
+
+export function tapeAvailability(state) {
+  if (state.act !== 5 || !state.caisson) return { available: false, reason: 'Uniquement à l’acte V.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (state.caisson.tapes.length >= TAPES.length) return { available: false, reason: 'Toutes les bandes ont été écoutées.' };
+  if (state.caisson.tapeDay === state.day) return { available: false, reason: 'Une bande par jour : L-7 a besoin de temps pour encaisser.' };
+  return { available: true, reason: '' };
+}
+
+export function listenTape(state) {
+  const availability = tapeAvailability(state);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const tape = TAPES[state.caisson.tapes.length];
+  applyEffects(state, tape.effects);
+  state.caisson.tapes.push(tape.id);
+  if (tape.id === 'tape2') findArchive(state, 'a07');
+  if (tape.id === 'tape4') findArchive(state, 'a08');
+  state.caisson.tapeDay = state.day;
+  state.stats.actions += 1;
+  addLog(state, tape.title + ' — ' + tape.text, 'event');
+  const timeResult = advanceTime(state, CAISSON_RULES.tapeTime);
+  checkMilestones(state);
+  return { ok: true, tape, ...timeResult };
+}
+
+export function negotiationAvailability(state, factionId) {
+  if (state.act !== 5 || !state.caisson) return { available: false, reason: 'Uniquement à l’acte V.' };
+  const faction = FACTIONS[factionId];
+  if (!faction) return { available: false, reason: 'Faction inconnue.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (state.caisson.negotiated) return { available: false, reason: 'Une seule négociation par jour.' };
+  if (faction.requiresFlag && !flagActive(state, faction.requiresFlag)) return { available: false, reason: 'Ces interlocuteurs n’existent pas dans votre campagne.' };
+  if (faction.requiresEthics != null && state.ethics < faction.requiresEthics) return { available: false, reason: 'Ils refusent de traiter avec vous : votre éthique est trop basse.' };
+  const costs = Object.fromEntries(Object.entries(faction.effects).filter(([k, v]) => v < 0 && INVENTORY_KEYS.has(k)).map(([k, v]) => [k, -v]));
+  if (!canAfford(state, costs)) return { available: false, reason: costReason(state, costs) };
+  return { available: true, reason: '' };
+}
+
+export function negotiate(state, factionId) {
+  const availability = negotiationAvailability(state, factionId);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const faction = FACTIONS[factionId];
+  applyEffects(state, faction.effects);
+  applyRelations(state, { [factionId]: faction.standing });
+  state.caisson.negotiated = true;
+  state.stats.actions += 1;
+  if ((faction.effects.ethics || 0) < 0) state.stats.coerciveActions += 1;
+  if ((faction.effects.ethics || 0) > 0) state.stats.compassionateActions += 1;
+  addLog(state, faction.name + ' — ' + faction.offer + '.', 'action');
+  const timeResult = advanceTime(state, CAISSON_RULES.negotiationTime);
+  return { ok: true, faction, ...timeResult };
+}
+
+function caissonCampaignOptions(state) {
+  const c = state.creature;
+  const rel = (k) => relationOf(state, k);
+  const ethicsPos = Math.max(0, state.ethics); const ethicsNeg = Math.max(0, -state.ethics);
+  const tapes = state.caisson?.tapes?.length || 0;
+  const revealed = state.identity?.revealed?.length || 0;
+  const defs = [
+    { id: 'campaign_registry', score: Math.max(0, rel('watchers')) * 0.5 + ethicsPos * 0.5 + revealed * 3 + tapes * 2, threshold: 45, reason: 'Les Veilleurs, l’éthique et les noms rendus.' },
+    { id: 'campaign_city', score: Math.max(0, rel('revenants')) * 0.6 + c.personality.trust * 0.3 + c.attributes.empathy * 0.1, threshold: 40, needs: flagActive(state, 'revenantsExist'), lock: 'Exige que des revenants libres existent dans votre campagne.', reason: 'Les Revenants libres vous suivent.' },
+    { id: 'campaign_asclepios', score: Math.max(0, rel('asclepios')) * 0.6 + state.credits / 25 + ethicsNeg * 0.3, threshold: 45, reason: 'Asclépios, l’argent et les compromis.' },
+    { id: 'campaign_halden', score: 55, threshold: 0, needs: flagActive(state, 'haldenReborn'), lock: 'Exige qu’Ilse Halden ait été transférée à l’acte IV.', reason: 'Ilse Halden vit, dans un autre corps.' },
+    { id: 'campaign_l7', score: c.personality.trust * 0.35 + c.attributes.empathy * 0.25 + tapes * 6 + ethicsPos * 0.2, threshold: 50, reason: 'Confiance, empathie et mémoire retrouvée de L-7.' },
+    { id: 'campaign_surgeon', score: 70, threshold: 0, needs: flagActive(state, 'surgeon'), lock: 'Exige au moins ' + CAISSON_RULES.surgeonMurders + ' meurtres au cours de la campagne.', reason: 'Vous avez tué pour obtenir des corps.' },
+    { id: 'campaign_valmy', score: state.suspicion * 0.6 + Math.max(0, -rel('hermes')) * 0.4, threshold: 55, reason: 'Hermès a perdu patience.' }
+  ];
+  const pool = defs.filter((d) => d.needs !== false && d.id !== 'campaign_valmy');
+  const qualified = pool.some((d) => d.score >= d.threshold);
+  const fallbackId = qualified ? null : pool.reduce((best, d) => (d.score / (d.threshold || 1) > best.score / (best.threshold || 1) ? d : best), pool[0]).id;
+  return defs.map((d) => {
+    const allowed = d.needs !== false;
+    const available = allowed && (d.score >= d.threshold || d.id === fallbackId);
+    return { ...clone(ENDINGS[d.id]), id: d.id, score: round(d.score, 1), available, fallback: d.id === fallbackId,
+      reason: !allowed ? d.lock : d.score >= d.threshold ? d.reason : d.id === fallbackId ? d.reason + ' Aucun arc n’a franchi son seuil ; cette orientation reste la plus aboutie.' : d.reason + ' Score requis ' + d.threshold + ', actuel ' + round(d.score) + '.' };
+  });
+}
+
+// --- Mode Générations (acte 6) -------------------------------------------------
+
+function withCreature(state, creature, fn) {
+  const active = state.creature;
+  state.creature = creature;
+  try { return fn(); } finally { state.creature = active; }
+}
+
+export function seasonIndex(state) {
+  return Math.floor((Math.max(1, state.day) - 1) / GEN_RULES.seasonLength) + 1;
+}
+
+function pickObjectives(state) {
+  const pool = SEASON_OBJECTIVES.map((o) => o.id);
+  const picked = [];
+  while (picked.length < 3 && pool.length) picked.push(pool.splice(Math.floor(stateRandom(state, 'objective:' + picked.length) * pool.length), 1)[0]);
+  return picked;
+}
+
+function createCommunity(state) {
+  const community = { members: [], roles: {}, rooms: { ...GEN_RULES.startingRooms }, culture: {}, memorial: [], born: 1, repairDay: -1, season: { index: 1, objectives: [], progress: { membersAdded: 0, roomsBuilt: 0, deaths: 0 } } };
+  state.community = community;
+  community.season.objectives = pickObjectives(state);
+  return community;
+}
+
+function copyGenFields(target, input) {
+  if (!target || !isRecord(input)) return;
+  const id = safeIdentifier(input.id); if (id) target.id = id;
+  target.genBorn = finiteInteger(input.genBorn, 1, 0, 100000);
+  target.maxTissue = round(finiteNumber(input.maxTissue, 100, 10, 100), 1);
+}
+
+function sanitizeFreeCreature(input) {
+  if (!isRecord(input)) return null;
+  const creature = createCreature([], finiteNumber(input.compatibility, 60, 0, 100), finiteNumber(input.surgeryQuality, 60, 0, 100), safeText(input.name, 'Sujet', 28));
+  creature.needs = sanitizeStatBlock(input.needs, creature.needs);
+  creature.attributes = sanitizeStatBlock(input.attributes, creature.attributes);
+  creature.personality = sanitizeStatBlock(input.personality, creature.personality);
+  creature.metabolism = { nutritionDrain: round(finiteNumber(input.metabolism?.nutritionDrain, 2.15, 0.1, 10), 3), hydrationDrain: round(finiteNumber(input.metabolism?.hydrationDrain, 2.45, 0.1, 10), 3) };
+  creature.parts = [];
+  copyGenFields(creature, input);
+  return creature;
+}
+
+function sanitizeCommunity(input, state) {
+  const base = { members: [], roles: {}, rooms: {}, culture: {}, memorial: [], born: 1, repairDay: -1, season: { index: seasonIndex(state), objectives: [], progress: { membersAdded: 0, roomsBuilt: 0, deaths: 0 } } };
+  if (!isRecord(input)) { base.season.objectives = pickObjectives(state); return base; }
+  base.members = (Array.isArray(input.members) ? input.members : []).slice(0, GEN_RULES.maxMembers - 1).map(sanitizeFreeCreature).filter(Boolean);
+  const ids = new Set([state.creature.id, ...base.members.map((m) => m.id)]);
+  for (const [id, role] of Object.entries(isRecord(input.roles) ? input.roles : {})) if (ids.has(id) && Object.hasOwn(ROLES, role)) base.roles[id] = role;
+  for (const room of ROOMS_GEN) { const lv = finiteInteger(input.rooms?.[room.id], 0, 0, room.max); if (lv) base.rooms[room.id] = lv; }
+  for (const key of ['strength', 'mobility', 'cognition', 'perception', 'obedience', 'empathy']) { const v = finiteNumber(input.culture?.[key], 0, 0, GEN_RULES.cultureCap); if (v) base.culture[key] = round(v, 1); }
+  base.memorial = (Array.isArray(input.memorial) ? input.memorial : []).slice(-50).filter(isRecord).map((m) => ({ name: safeText(m.name, 'Sujet', 28), day: finiteInteger(m.day, 0, 0, 100000), age: finiteInteger(m.age, 0, 0, 100000), cause: safeText(m.cause, '', 60) }));
+  base.born = finiteInteger(input.born, 1, 1, 10000);
+  base.repairDay = finiteInteger(input.repairDay, -1, -1, 100000);
+  const season = isRecord(input.season) ? input.season : {};
+  base.season.index = finiteInteger(season.index, seasonIndex(state), 1, 10000);
+  base.season.objectives = (Array.isArray(season.objectives) ? season.objectives : []).filter((id) => SEASON_OBJECTIVES.some((o) => o.id === id)).slice(0, 3);
+  if (!base.season.objectives.length) base.season.objectives = pickObjectives(state);
+  for (const k of ['membersAdded', 'roomsBuilt', 'deaths']) base.season.progress[k] = finiteInteger(season.progress?.[k], 0, 0, 1000);
+  return base;
+}
+
+export function communityMembers(state) {
+  if (!state.community || !state.creature) return [];
+  return [state.creature, ...state.community.members];
+}
+
+export function communityCapacity(state) {
+  return Math.min(GEN_RULES.maxMembers, GEN_RULES.baseCapacity + 2 * (state.community?.rooms?.dorm || 0));
+}
+
+export function addCulture(state, delta) {
+  const c = state.community; if (!c) return;
+  const mult = c.rooms.classroom ? 2 : 1;
+  for (const [k, v] of Object.entries(delta)) c.culture[k] = round(clamp((c.culture[k] || 0) + v * mult, 0, GEN_RULES.cultureCap), 1);
+}
+
+export function setActiveMember(state, memberId) {
+  const c = state.community;
+  if (!c) return { ok: false, reason: 'Uniquement en mode Générations.' };
+  if (state.pendingEvent) return { ok: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  const index = c.members.findIndex((m) => m.id === memberId);
+  if (index < 0) return { ok: false, reason: 'Membre introuvable.' };
+  const next = c.members[index];
+  c.members[index] = state.creature;
+  state.creature = next;
+  return { ok: true, creature: next };
+}
+
+export function setRole(state, memberId, role) {
+  const c = state.community;
+  if (!c || !Object.hasOwn(ROLES, role)) return { ok: false, reason: 'Rôle inconnu.' };
+  if (!communityMembers(state).some((m) => m.id === memberId)) return { ok: false, reason: 'Membre introuvable.' };
+  if (role === 'none') delete c.roles[memberId]; else c.roles[memberId] = role;
+  return { ok: true };
+}
+
+export function roomAvailability(state, roomId) {
+  const c = state.community;
+  const room = ROOMS_GEN.find((x) => x.id === roomId);
+  if (!c || !room) return { available: false, reason: 'Salle inconnue.' };
+  const level = c.rooms[room.id] || 0;
+  if (level >= room.max) return { available: false, reason: 'Niveau maximal atteint.', level };
+  const cost = room.costs[level];
+  if (!canAfford(state, cost)) return { available: false, reason: costReason(state, cost), level, cost };
+  return { available: true, reason: '', level, cost };
+}
+
+export function buildRoom(state, roomId) {
+  const availability = roomAvailability(state, roomId);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  payCosts(state, availability.cost);
+  const room = ROOMS_GEN.find((x) => x.id === roomId);
+  state.community.rooms[room.id] = availability.level + 1;
+  state.community.season.progress.roomsBuilt += 1;
+  addLog(state, room.title + ' construite — niveau ' + state.community.rooms[room.id] + '.', 'upgrade');
+  return { ok: true, room, level: state.community.rooms[room.id] };
+}
+
+export function newMemberAvailability(state) {
+  const c = state.community;
+  if (!c) return { available: false, reason: 'Uniquement en mode Générations.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (!c.rooms.surgery) return { available: false, reason: 'Construisez d’abord un bloc opératoire.' };
+  if (communityMembers(state).length >= communityCapacity(state)) return { available: false, reason: 'Plus de place : agrandissez le dortoir.' };
+  if (!canAfford(state, GEN_RULES.newSubjectCost)) return { available: false, reason: costReason(state, GEN_RULES.newSubjectCost) };
+  return { available: true, reason: '' };
+}
+
+export function addMember(state, name) {
+  const availability = newMemberAvailability(state);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  payCosts(state, GEN_RULES.newSubjectCost);
+  const c = state.community;
+  c.born += 1;
+  const market = generatePartMarket(state.seed + ':gen:' + c.born, Infinity);
+  const parts = SLOT_DEFS.map((slot) => { const list = market[slot.id] || []; return list[Math.floor(stateRandom(state, 'gen-part:' + c.born + slot.id) * list.length)]; }).filter(Boolean);
+  const compatibility = calculateCompatibility(parts);
+  const quality = clamp(55 + 8 * (c.rooms.surgery || 0) + stateRandom(state, 'gen-q:' + c.born) * 15);
+  const creature = createCreature(parts, compatibility, quality, String(name || '').trim() || ('Sujet ' + c.born));
+  creature.id = creature.id + '-g' + c.born;
+  creature.genBorn = state.day;
+  creature.maxTissue = 100;
+  for (const [k, v] of Object.entries(c.culture)) creature.attributes[k] = clamp((creature.attributes[k] || 0) + v);
+  c.members.push(creature);
+  c.season.progress.membersAdded += 1;
+  state.stats.actions += 1;
+  addLog(state, creature.name + ' rejoint la communauté. La culture du laboratoire lui est transmise dès l’éveil.', 'major');
+  const timeResult = advanceTime(state, GEN_RULES.newSubjectTime);
+  return { ok: true, creature, ...timeResult };
+}
+
+export function repairAvailability(state, memberId) {
+  const c = state.community;
+  if (!c?.rooms?.workshop) return { available: false, reason: 'Construisez l’atelier de prothèses.' };
+  if (c.repairDay === state.day) return { available: false, reason: 'Une réparation par jour.' };
+  const m = communityMembers(state).find((x) => x.id === memberId);
+  if (!m) return { available: false, reason: 'Membre introuvable.' };
+  if ((m.maxTissue ?? 100) >= 100) return { available: false, reason: 'Aucune usure à réparer.' };
+  if (!canAfford(state, { scrap: 3, research: 5 })) return { available: false, reason: costReason(state, { scrap: 3, research: 5 }) };
+  return { available: true, reason: '' };
+}
+
+export function repairMember(state, memberId) {
+  const availability = repairAvailability(state, memberId);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  payCosts(state, { scrap: 3, research: 5 });
+  const m = communityMembers(state).find((x) => x.id === memberId);
+  m.maxTissue = clamp((m.maxTissue ?? 100) + 10, 10, 100);
+  state.community.repairDay = state.day;
+  addLog(state, m.name + ' : prothèse posée. Intégrité maximale ' + Math.round(m.maxTissue) + ' %.', 'action');
+  return { ok: true, member: m };
+}
+
+function memberAge(state, m) { return Math.max(0, state.day - (m.genBorn ?? 1)); }
+
+function processCommunityDay(state) {
+  const c = state.community;
+  const all = communityMembers(state);
+  const rooms = c.rooms;
+  const daily = {};
+  if (rooms.greenhouse) daily.nutrients = rooms.greenhouse;
+  if (rooms.cistern) daily.hydrationPacks = rooms.cistern;
+  if (rooms.radio) daily.suspicion = -1;
+  if (rooms.infirmary) daily.antiseptic = 1;
+  if (Object.keys(daily).length) applyEffects(state, daily);
+  for (const m of all) {
+    withCreature(state, m, () => {
+      const fx = {};
+      if (rooms.infirmary) fx.infection = -3;
+      if (rooms.music) fx.stress = -3;
+      if (rooms.library) fx.cognition = 0.4;
+      if (Object.keys(fx).length) applyEffects(state, fx);
+      const age = memberAge(state, m);
+      if (age >= GEN_RULES.agingStartDay && state.day % 7 === 0) m.maxTissue = clamp((m.maxTissue ?? 100) - GEN_RULES.agingPerWeek * (rooms.stasis ? 0.5 : 1), 10, 100);
+      if (m.needs.tissue > (m.maxTissue ?? 100)) m.needs.tissue = m.maxTissue;
+    });
+    const role = c.roles[m.id];
+    if (role === 'carer') for (const other of all) if (other !== m) withCreature(state, other, () => applyEffects(state, { tissue: 2, infection: -2 }));
+    if (role === 'guard') applyEffects(state, { suspicion: -1 });
+    if (role === 'scout') withCreature(state, m, () => applyEffects(state, { fatigue: 5 }));
+    if (role === 'teacher') {
+      const best = ['strength', 'mobility', 'cognition', 'perception', 'empathy'].reduce((a, k) => (m.attributes[k] > m.attributes[a] ? k : a), 'cognition');
+      addCulture(state, { [best]: 0.5 });
+    }
+  }
+  const index = seasonIndex(state);
+  if (index > c.season.index) closeSeason(state, index);
+}
+
+function objectiveMet(state, objective) {
+  const c = state.community; const all = communityMembers(state);
+  const avg = (group, key) => all.reduce((s, m) => s + m[group][key], 0) / Math.max(1, all.length);
+  switch (objective.test) {
+    case 'membersAdded': return c.season.progress.membersAdded >= objective.target;
+    case 'suspicionBelow': return state.suspicion < objective.target;
+    case 'roomsBuilt': return c.season.progress.roomsBuilt >= objective.target;
+    case 'avgCognition': return avg('attributes', 'cognition') >= objective.target;
+    case 'avgTrust': return avg('personality', 'trust') >= objective.target;
+    case 'noDeaths': return c.season.progress.deaths === 0;
+    case 'cultureTotal': return Object.values(c.culture).reduce((a, b) => a + b, 0) >= objective.target;
+    case 'credits': return state.credits >= objective.target;
+    default: return false;
+  }
+}
+
+export function seasonStatus(state) {
+  const c = state.community; if (!c) return [];
+  return c.season.objectives.map((id) => { const o = SEASON_OBJECTIVES.find((x) => x.id === id); return { ...o, met: objectiveMet(state, o) }; });
+}
+
+function closeSeason(state, nextIndex) {
+  const c = state.community;
+  const results = seasonStatus(state);
+  let met = 0;
+  for (const o of results) if (o.met) { met += 1; applyEffects(state, o.reward); }
+  addLog(state, 'Fin de la saison ' + c.season.index + ' : ' + met + '/' + results.length + ' objectifs atteints.', met ? 'milestone' : 'day');
+  // Une saison passe : la ville oublie un peu (bac à sable durable).
+  applyEffects(state, { suspicion: -GEN_RULES.seasonSuspicionRelief });
+  c.season = { index: nextIndex, objectives: [], progress: { membersAdded: 0, roomsBuilt: 0, deaths: 0 } };
+  c.season.objectives = pickObjectives(state);
+  state.eventsSeen = state.eventsSeen.filter((id) => id === 'gen_burial');
+}
+
+function buryMember(state, m, cause) {
+  const c = state.community;
+  c.memorial.push({ name: m.name, day: state.day, age: memberAge(state, m), cause });
+  c.season.progress.deaths += 1;
+  delete c.roles[m.id];
+  addLog(state, m.name + ' est mort (' + cause + '). Son nom entre dans l’ossuaire.', 'danger');
+}
+
+function resolveCommunityDeaths(state) {
+  const c = state.community;
+  const dead = (m) => m.needs.tissue <= 0 || m.needs.infection >= 100;
+  for (const m of [...c.members]) if (dead(m)) { c.members = c.members.filter((x) => x !== m); buryMember(state, m, 'effondrement'); }
+  if (dead(state.creature) && c.members.length) {
+    const old = state.creature;
+    state.creature = c.members.shift();
+    buryMember(state, old, 'effondrement');
+  }
+}
+
+function killOldest(state) {
+  const c = state.community;
+  const all = communityMembers(state);
+  if (all.length < 2) return;
+  const oldest = all.reduce((a, m) => (memberAge(state, m) > memberAge(state, a) ? m : a), all[0]);
+  if (oldest === state.creature) { state.creature = c.members.shift(); } else c.members = c.members.filter((x) => x !== oldest);
+  buryMember(state, oldest, 'à sa demande');
+}
+
+export function endLineage(state) {
+  if (!state.community) return { ok: false, reason: 'Uniquement en mode Générations.' };
+  if (state.day < GEN_RULES.seasonLength) return { ok: false, reason: 'Terminez au moins une saison avant de clore la lignée.' };
+  state.ending = { id: 'generations_legacy', ...clone(ENDINGS.generations_legacy), day: state.day, hour: state.hour };
+  state.phase = 'ending';
+  state.pendingEvent = null;
+  addLog(state, ENDINGS.generations_legacy.title, 'major');
+  return { ok: true, ending: state.ending };
+}
+
+// --- Arbre de savoir ------------------------------------------------------------
+
+const KNOWLEDGE_IDS = new Set(KNOWLEDGE_NODES.map((n) => n.id));
+export function sanitizeKnowledge(input) {
+  return [...new Set((Array.isArray(input) ? input : []).filter((id) => KNOWLEDGE_IDS.has(id)))];
+}
+
+export function knowledgeEffect(state, key) {
+  let value = null;
+  for (const id of state.knowledge || []) {
+    const fx = KNOWLEDGE_NODES.find((n) => n.id === id)?.effect || {};
+    if (!(key in fx)) continue;
+    const v = fx[key];
+    if (typeof v === 'object') value = { ...(value || {}), ...v };
+    else if (['decay', 'missionSuspicion', 'graftRejection'].includes(key)) value = (value ?? 1) * v;
+    else value = (value ?? 0) + v;
+  }
+  return value;
+}
+
+// --- Archives -------------------------------------------------------------------
+
+export function findArchive(state, id) {
+  state.archivesFound ||= [];
+  const candidates = ARCHIVES.map((a) => a.id).filter((a) => !state.archivesFound.includes(a));
+  const target = id && !state.archivesFound.includes(id) ? id : (!id && candidates.length ? candidates[Math.floor(stateRandom(state, 'archive:' + candidates.length) * candidates.length)] : null);
+  if (!target) return null;
+  state.archivesFound.push(target);
+  const archive = ARCHIVES.find((a) => a.id === target);
+  addLog(state, 'Archive LAZARE trouvée : ' + archive.title + '.', 'milestone');
+  return archive;
+}
+
+// --- Toucher ------------------------------------------------------------------------
+
+export function touchAvailability(state, slotId, mode) {
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (!SLOT_DEFS.some((s) => s.id === slotId)) return { available: false, reason: 'Zone inconnue.' };
+  const def = TOUCH_MODES[mode];
+  if (!def) return { available: false, reason: 'Geste inconnu.' };
+  if (state.touch?.day === state.day && state.touch.done.includes(slotId)) return { available: false, reason: 'Déjà touché aujourd’hui.' };
+  if (def.costs && !canAfford(state, def.costs)) return { available: false, reason: costReason(state, def.costs) };
+  return { available: true, reason: '' };
+}
+
+export function touchBody(state, slotId, mode) {
+  const availability = touchAvailability(state, slotId, mode);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const def = TOUCH_MODES[mode];
+  if (def.costs) payCosts(state, def.costs);
+  const effects = applyEffects(state, def.effects);
+  if (state.touch?.day !== state.day) state.touch = { day: state.day, done: [] };
+  state.touch.done.push(slotId);
+  const memory = state.identity?.revealed?.includes(slotId) ? DONOR_FRAGMENTS[slotId]?.memory : '';
+  if ((def.effects.trust || 0) > 0) state.stats.compassionateActions += 1;
+  const timeResult = advanceTime(state, 0.25);
+  return { ok: true, mode: def, reaction: TOUCH_SLOT_REACTIONS[slotId], memory, effects, ...timeResult };
+}
+
+// --- Crises (QTE) ----------------------------------------------------------------
+
+export function crisisAvailability(state) {
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  const c = state.creature;
+  if (c.needs.stress < CRISIS_RULES.minStress && c.personality.aggression < CRISIS_RULES.minAggression) return { available: false, reason: 'Aucune crise en cours (stress ' + CRISIS_RULES.minStress + ' ou agressivité ' + CRISIS_RULES.minAggression + ' requis).' };
+  return { available: true, reason: '' };
+}
+
+export function crisisSequence(state) {
+  const steps = Math.max(3, CRISIS_RULES.steps + (knowledgeEffect(state, 'crisisSteps') || 0));
+  return Array.from({ length: steps }, (_, i) => ({ key: CRISIS_RULES.keys[Math.floor(stateRandom(state, 'crisis-key:' + i) * CRISIS_RULES.keys.length)], prompt: CRISIS_PROMPTS[Math.floor(stateRandom(state, 'crisis-prompt:' + i) * CRISIS_PROMPTS.length)] }));
+}
+
+export function resolveCrisis(state, hits, total) {
+  const availability = crisisAvailability(state);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const ratio = clamp(Number(hits) / Math.max(1, Number(total)), 0, 1);
+  const effects = applyEffects(state, { stress: -(10 + ratio * 25), aggression: -ratio * 8, trust: round(ratio * 5 - (1 - ratio) * 3, 1), fear: round((1 - ratio) * 4, 1) });
+  if (ratio === 1) state.stats.perfectCrisis = true;
+  state.stats.actions += 1;
+  addLog(state, 'Crise contenue (' + Math.round(ratio * 100) + ' % de gestes justes).', ratio >= 0.6 ? 'action' : 'danger');
+  const timeResult = advanceTime(state, CRISIS_RULES.time);
+  return { ok: true, ratio, effects, ...timeResult };
+}
+
+// --- Greffe secondaire ------------------------------------------------------------
+
+const GRAFT_FIELDS = ['label', 'trait', 'description', 'quality', 'integrity', 'freshness', 'profile', 'provenance', 'donorCode'];
+function sanitizeGrafts(input) {
+  const out = {};
+  if (!isRecord(input)) return out;
+  for (const slot of SLOT_DEFS) {
+    const g = input[slot.id];
+    if (!isRecord(g)) continue;
+    out[slot.id] = { label: safeText(g.label, 'Module greffé', 60), trait: safeText(g.trait, '', 60), quality: round(finiteNumber(g.quality, 60, 0, 100)), provenance: Object.hasOwn(PROVENANCES, g.provenance) ? g.provenance : 'grey', grafted: true };
+  }
+  return out;
+}
+
+export function graftOffers(state, slotId) {
+  const market = generatePartMarket(state.seed + ':graft:' + state.day, Infinity);
+  return (market[slotId] || []).slice(0, 3);
+}
+
+export function graftAvailability(state, slotId, partId) {
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (state.grafts?.[slotId]) return { available: false, reason: 'Cet emplacement a déjà été regreffé dans ce protocole.' };
+  const part = graftOffers(state, slotId).find((p) => p.id === partId);
+  if (!part) return { available: false, reason: 'Module indisponible aujourd’hui.' };
+  if (state.creature.needs.tissue < 40) return { available: false, reason: 'Intégrité trop faible pour opérer.' };
+  if (state.credits < part.price) return { available: false, reason: 'Budget insuffisant : ' + Math.ceil(part.price - state.credits) + ' crédits manquants.' };
+  return { available: true, reason: '', part };
+}
+
+export function graftModule(state, slotId, partId) {
+  const availability = graftAvailability(state, slotId, partId);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const part = availability.part;
+  state.credits = round(state.credits - part.price, 1);
+  const old = state.creature.parts.find((p) => p.slotId === slotId);
+  const delta = {};
+  const keys = ['strength', 'mobility', 'cognition', 'perception', 'obedience', 'empathy', 'aggression', 'curiosity', 'attachment', 'fear', 'trust'];
+  for (const key of keys) { const d = Number(part.mods?.[key] || 0) - Number(old?.mods?.[key] || 0); if (d) delta[key] = d; }
+  applyEffects(state, delta);
+  const rejection = (GRAFT_RULES.baseRejection + (100 - part.quality) * 0.2) * (knowledgeEffect(state, 'graftRejection') || 1);
+  const rejected = stateRandom(state, 'graft:' + slotId + state.day) * 100 < rejection;
+  applyEffects(state, { trust: -GRAFT_RULES.trustCost, stress: GRAFT_RULES.stressCost, ...(rejected ? { infection: 20, tissue: -10 } : { tissue: 4 }) });
+  const graft = { label: part.label, trait: part.trait, quality: part.quality, provenance: part.provenance, grafted: true };
+  state.grafts[slotId] = graft;
+  state.creature.parts = state.creature.parts.map((p) => (p.slotId === slotId ? { ...p, ...part, grafted: true } : p));
+  if (state.identity?.revealed?.includes(slotId)) {
+    state.identity.revealed = state.identity.revealed.filter((id) => id !== slotId);
+    addLog(state, 'Le souvenir lié à l’ancien module s’efface avec lui.', 'event');
+  }
+  state.stats.grafts = (state.stats.grafts || 0) + 1;
+  addLog(state, 'Greffe secondaire : ' + part.label + (rejected ? ' — rejet partiel.' : ' — prise réussie.'), rejected ? 'danger' : 'action');
+  const timeResult = advanceTime(state, GRAFT_RULES.time);
+  return { ok: true, part, rejected, rejection: round(rejection), ...timeResult };
+}
+
+// --- Sorties scénarisées --------------------------------------------------------
+
+export function excursionAvailability(state, id) {
+  const ex = EXCURSIONS.find((e) => e.id === id);
+  if (!ex) return { available: false, reason: 'Sortie inconnue.' };
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (!ex.acts.includes(state.act || 1)) return { available: false, reason: 'Pas dans cet acte.' };
+  if (state.excursions?.done?.includes(id)) return { available: false, reason: 'Déjà faite dans cette partie.' };
+  if (state.excursions?.active) return { available: false, reason: 'Une sortie est déjà en cours.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (state.day < ex.minDay) return { available: false, reason: 'Disponible à partir du jour ' + ex.minDay + '.' };
+  if (ex.requiresFlag && !flagActive(state, ex.requiresFlag)) return { available: false, reason: 'Cette piste n’existe pas dans votre campagne.' };
+  if (ex.withSubject && state.creature.needs.fatigue >= 85) return { available: false, reason: 'Le sujet est trop épuisé.' };
+  return { available: true, reason: '' };
+}
+
+export function availableExcursions(state) {
+  return EXCURSIONS.filter((ex) => ex.acts.includes(state.act || 1));
+}
+
+export function excursionEnv(state, ex) {
+  return { random: (salt) => stateRandom(state, 'exc:' + ex.id + ':' + salt), stat: (key) => (state.creature ? getStatValue(state, key) : 0), research: state.research };
+}
+
+function enterScene(state, ex, scene) {
+  const active = state.excursions.active;
+  active.node = scene;
+  active.run.phase = 'scene';
+}
+
+export function startExcursion(state, id) {
+  const availability = excursionAvailability(state, id);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const ex = EXCURSIONS.find((e) => e.id === id);
+  state.excursions.active = { id, node: null, run: createRun(ex, excursionEnv(state, ex)) };
+  const scene = immediateScene(ex, state.excursions.active.run);
+  if (scene) enterScene(state, ex, scene);
+  return { ok: true, excursion: ex };
+}
+
+function completeExcursion(state, ex) {
+  const run = state.excursions.active.run;
+  state.excursions.done.push(ex.id);
+  state.excursions.active = null;
+  state.stats.actions += 1;
+  if (ex.withSubject && state.creature) applyEffects(state, { fatigue: 12, perception: 1, mobility: 0.5 });
+  const rating = stealthRating(run);
+  if (rating === 'Fantôme') applyEffects(state, { suspicion: -2 });
+  state.stats.excursionGhost = (state.stats.excursionGhost || 0) + (rating === 'Fantôme' ? 1 : 0);
+  addLog(state, 'Sortie : ' + ex.title + ' — terminée (' + rating + ').', 'mission');
+  const timeResult = advanceTime(state, ex.time + (run.turn > 80 ? 1 : 0));
+  checkMilestones(state);
+  return { rating, ...timeResult };
+}
+
+function failExcursion(state, ex, effects) {
+  state.excursions.done.push(ex.id);
+  state.excursions.active = null;
+  applyEffects(state, effects);
+  addLog(state, 'Sortie : ' + ex.title + ' — repéré, retraite précipitée.', 'danger');
+  return advanceTime(state, ex.time);
+}
+
+const PLAY_EFFECT_KEYS = new Set(['credits', 'research', 'suspicion', 'ethics', 'stabilizer', 'antiseptic', 'stress', 'trust', 'empathy', 'attachment', 'fear', 'obedience']);
+
+// Action sur le plan d’une sortie : move (arg = direction), wait, sneak, search,
+// haggle-open, haggle (arg = low|mid|accept|leave), gesture-open, gesture-ready, gesture (arg), safe (arg = chiffre|clear).
+export function excursionAction(state, action, arg) {
+  const active = state.excursions?.active;
+  if (!active) return { ok: false, reason: 'Aucune sortie en cours.' };
+  const ex = EXCURSIONS.find((e) => e.id === active.id);
+  const run = active.run;
+  if (active.node) return { ok: false, reason: 'Une scène est en cours.' };
+  const env = excursionEnv(state, ex);
+  let result;
+  switch (action) {
+    case 'move': result = moveRun(ex, run, arg, env); break;
+    case 'wait': result = waitRun(ex, run, env); break;
+    case 'sneak': run.sneak = !run.sneak; return { ok: true, sneak: run.sneak };
+    case 'search': result = searchRun(ex, run, env); break;
+    case 'haggle-open': return haggleOpen(ex, run, env);
+    case 'haggle': result = haggleAct(ex, run, arg, env); break;
+    case 'gesture-open': return gestureOpen(ex, run);
+    case 'gesture-ready': return gestureReady(run);
+    case 'gesture': result = gestureInput(ex, run, arg); break;
+    case 'safe': result = safeInput(ex, run, arg, env); break;
+    default: return { ok: false, reason: 'Action inconnue.' };
+  }
+  if (!result.ok) return result;
+  if (result.effects && action === 'haggle' && result.effects.credits && state.credits < -result.effects.credits) { run.haggle.done = false; run.haggle.deal = false; return { ok: false, reason: 'Budget insuffisant.' }; }
+  const texts = [];
+  if (result.text) texts.push(result.text);
+  if (result.search) {
+    const s = result.search;
+    texts.push(s.text);
+    if (s.explicit && state.settings?.explicit) texts.push(s.explicit);
+    if (s.effects) applyEffects(state, s.effects);
+    if (s.archive) { const a = findArchive(state, s.archive); if (a) texts.push('Archive : ' + a.title + '.'); }
+    if (s.flag === 'battery' && run.battery !== null) run.battery = Math.min(70, run.battery + 40);
+  }
+  if (result.effects) { const fx = {}; for (const [k, v] of Object.entries(result.effects)) if (PLAY_EFFECT_KEYS.has(k)) fx[k] = v; applyEffects(state, fx); }
+  for (const e of result.events || []) { if (e.text) texts.push(e.text); if (e.effects && e.type !== 'spotted') applyEffects(state, e.effects); }
+  const spotted = (result.events || []).find((e) => e.type === 'spotted');
+  if (spotted) { const t = failExcursion(state, ex, spotted.effects); return { ok: true, spotted: true, texts, ended: true, ...t }; }
+  if (result.exit) { const t = completeExcursion(state, ex); return { ok: true, texts, ended: true, completed: true, ...t }; }
+  if (result.scene) enterScene(state, ex, result.scene);
+  return { ok: true, texts, scene: result.scene || null, ...result, events: undefined };
+}
+
+export function excursionChoiceAvailability(state, choice) {
+  if (choice.costs && !canAfford(state, choice.costs)) return { available: false, reason: costReason(state, choice.costs) };
+  return { available: true, reason: '' };
+}
+
+export function chooseExcursion(state, choiceId) {
+  const active = state.excursions?.active;
+  const ex = EXCURSIONS.find((e) => e.id === active?.id);
+  const node = ex?.nodes[active.node];
+  const choice = node?.choices.find((c) => c.id === choiceId);
+  if (!choice) return { ok: false, reason: 'Choix inconnu.' };
+  const check = excursionChoiceAvailability(state, choice);
+  if (!check.available) return { ok: false, reason: check.reason };
+  if (choice.costs) payCosts(state, choice.costs);
+  const run = active.run;
+  let outcome = choice;
+  let passed = true;
+  if (choice.check) {
+    const value = (choice.check.stat === 'research' ? state.research : getStatValue(state, choice.check.stat)) + (run.bonus[choice.check.stat] || 0);
+    passed = value + stateRandom(state, 'excursion:' + ex.id + choiceId) * 12 >= choice.check.min;
+    if (!passed && choice.fail) outcome = choice.fail;
+  }
+  if (outcome.effects) applyEffects(state, outcome.effects);
+  if (outcome.play) applyPlay(run, outcome.play);
+  if (passed && choice.archive) findArchive(state, choice.archive);
+  if (ex.withSubject && outcome === choice && (choice.effects?.trust || 0) > 0) state.stats.compassionateActions += 1;
+  run.log.push(choice.label); run.log = run.log.slice(-8);
+  active.node = null;
+  if (outcome.end || (choice.end && !outcome.next)) { run.phase = 'exit'; run.target = null; }
+  else { run.phase = 'explore'; run.target = outcome.next || choice.next; const scene = immediateScene(ex, run); if (scene) enterScene(state, ex, scene); }
+  return { ok: true, text: outcome.text || '', passed, ended: false, exitPhase: run.phase === 'exit' };
+}
+
+export function abandonExcursion(state) {
+  if (!state.excursions?.active) return { ok: false, reason: 'Aucune sortie en cours.' };
+  const ex = EXCURSIONS.find((e) => e.id === state.excursions.active.id);
+  state.excursions.done.push(ex.id);
+  state.excursions.active = null;
+  addLog(state, 'Sortie abandonnée : ' + ex.title + '.', 'danger');
+  return { ok: true, ...advanceTime(state, Math.ceil(ex.time / 2)) };
 }

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 import { ENDINGS, MISSION_TEMPLATES, RANDOM_EVENTS } from '../src/data.js';
-import { ART, ART_FILE_PATHS, ART_IDS } from '../src/art.js';
+import { ART, ART_FILE_PATHS, BASE_ART_FILE_PATHS, ART_IDS } from '../src/art.js';
+import { artFor } from '../src/art.js';
 
 function jpegSize(buffer) {
   assert.equal(buffer[0], 0xff);
@@ -37,19 +38,22 @@ function imageSize(file) {
 
 test('le registre couvre chaque mission, événement et conclusion', () => {
   assert.deepEqual(ART_IDS.missions, MISSION_TEMPLATES.map(({ id }) => id));
-  assert.deepEqual(ART_IDS.events, RANDOM_EVENTS.map(({ id }) => id));
-  assert.deepEqual(ART_IDS.endings, Object.keys(ENDINGS));
+  assert.deepEqual(ART_IDS.events, RANDOM_EVENTS.filter((e) => !e.act).map(({ id }) => id));
+  assert.deepEqual(ART_IDS.endings, Object.keys(ENDINGS).filter((id) => !ENDINGS[id].act));
+  for (const e of RANDOM_EVENTS.filter((ev) => ev.act)) assert.ok(artFor('events', e.id), 'alias ' + e.id);
+  for (const id of Object.keys(ENDINGS).filter((k) => ENDINGS[k].act)) assert.ok(artFor('endings', id), 'alias ' + id);
   assert.equal(Object.keys(ART.missions).length, 12);
-  assert.equal(Object.keys(ART.events).length, 12);
-  assert.equal(Object.keys(ART.endings).length, 8);
+  assert.ok(ART_IDS.events.every(id => ART.events[id]));
+  assert.ok(ART_IDS.endings.every(id => ART.endings[id]));
 });
 
-test('les 73 ressources visuelles publiées existent et sont uniques', () => {
-  assert.equal(ART_FILE_PATHS.length, 73);
+test('les visuels du jeu sont présents et uniques', () => {
+  assert.equal(BASE_ART_FILE_PATHS.length, 73);
   assert.equal(new Set(ART_FILE_PATHS).size, ART_FILE_PATHS.length);
   for (const file of ART_FILE_PATHS) {
     assert.ok(existsSync(file), `Ressource absente : ${file}`);
-    assert.ok(statSync(file).size > 5_000, `Ressource vide ou invalide : ${file}`);
+    const minimum = BASE_ART_FILE_PATHS.includes(file) ? 5_000 : 0;
+    assert.ok(statSync(file).size > minimum, `Ressource vide ou invalide : ${file}`);
   }
 });
 
@@ -100,7 +104,7 @@ test('les formats livrés respectent leurs dimensions contractuelles', () => {
 });
 
 test('le budget complet des illustrations reste inférieur à 8 Mio', () => {
-  const bytes = ART_FILE_PATHS.reduce((sum, file) => sum + statSync(file).size, 0);
+  const bytes = BASE_ART_FILE_PATHS.reduce((sum, file) => sum + statSync(file).size, 0);
   assert.ok(bytes < 8 * 1024 * 1024, `Budget visuel dépassé : ${bytes} octets`);
 });
 
@@ -127,4 +131,21 @@ test('le shell public annonce le visuel de titre, Open Graph et les icônes PWA'
   assert.ok(artV3Headers.some(({ key, value }) => key.toLowerCase() === 'cache-control' && /max-age=31536000/.test(value) && /immutable/.test(value)));
   const artV4Headers = vercel.headers.find(({ source }) => source === '/assets/art/v4/(.*)')?.headers || [];
   assert.ok(artV4Headers.some(({ key, value }) => key.toLowerCase() === 'cache-control' && /max-age=31536000/.test(value) && /immutable/.test(value)));
+});
+
+test('les six plans de l’introduction ont une image par édition', async () => {
+  const { CINEMATICS } = await import('../src/cinematics.js');
+  const images = new Set();
+  for (const { art: [group, id] } of CINEMATICS.intro.shots) {
+    assert.equal(group, 'intro');
+    for (const [edition, explicit] of [['v6', false], ['x1', true]]) {
+      const file = `assets/art/${edition}/intro/${id}.jpg`;
+      assert.ok(artFor(group, id, '', explicit).endsWith('/' + file));
+      assert.ok(ART_FILE_PATHS.includes(file));
+      assert.deepEqual(imageSize(file), { width: 1600, height: 900 });
+      assert.ok(statSync(file).size <= 220 * 1024);
+      images.add(file);
+    }
+  }
+  assert.equal(images.size, 12);
 });

@@ -1,0 +1,32 @@
+{
+  "id": "farm_dog",
+  "mode": "standard",
+  "cell": {
+    "width": 128,
+    "height": 128
+  },
+  "anchor": {
+    "x": 64,
+    "y": 116
+  },
+  "directions": [
+    "S",
+    "O",
+    "N",
+    "E"
+  ],
+  "animations": {
+    "idle": {
+      "frames": 4,
+      "fps": 6,
+      "sheet": "assets/art/v5/sprites/farm_dog/idle.png",
+      "shadow": "assets/art/v5/sprites/_shadows/farm_dog/idle.png"
+    },
+    "marche": {
+      "frames": 6,
+      "fps": 10,
+      "sheet": "assets/art/v5/sprites/farm_dog/marche.png",
+      "shadow": "assets/art/v5/sprites/_shadows/farm_dog/marche.png"
+    }
+  }
+}

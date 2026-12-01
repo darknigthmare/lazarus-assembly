@@ -1,3 +1,12 @@
+import { STORY_ART, EXPLICIT_STORY_ART, STORY_FILE_PATHS } from './story-art.js';
+import { SURFACE_ART_FILES } from './surface-art.js';
+import { MODULE_ART_PATHS } from './module-art.js';
+import { PLATE_FILE_PATHS } from './ui-plate-art.js';
+import { ACT_ART_FILES, ACT_EXPLICIT_ART_FILES } from './act-art.js';
+import { TACTICAL_ART } from './tactical-art.js';
+export { TACTICAL_ART } from './tactical-art.js';
+export { SPRITE_CATALOG, SPRITE_FILE_INDEX, actorMotion, idleSprite, idleLayers, propSprite } from './sprite-art.js';
+
 const artUrl = (relativePath) => new URL(`../assets/art/v1/${relativePath}.jpg`, import.meta.url).href;
 const artV3Url = (relativePath) => new URL(`../assets/art/v3/${relativePath}.jpg`, import.meta.url).href;
 const artV4Url = (relativePath) => new URL(`../assets/art/v4/${relativePath}.jpg`, import.meta.url).href;
@@ -5,6 +14,13 @@ const artV4Url = (relativePath) => new URL(`../assets/art/v4/${relativePath}.jpg
 const mapArt = (category, ids) => Object.freeze(Object.fromEntries(
   ids.map((id) => [id, artUrl(`${category}/${id}`)])
 ));
+
+const introIds = ['city', 'parcel', 'tape', 'message', 'protocol', 'promise'];
+const introFiles = ['v6', 'x1'].flatMap(edition =>
+  introIds.map(id => `assets/art/${edition}/intro/${id}.jpg`));
+const introArt = edition => Object.freeze(Object.fromEntries(introIds.map(id =>
+  [id, new URL(`../assets/art/${edition}/intro/${id}.jpg`, import.meta.url).href])));
+const explicitIntro = introArt('x1');
 
 export const ART_IDS = Object.freeze({
   core: Object.freeze(['title-subject', 'setup-capsule', 'assembly-stage', 'surgery-stage', 'lab-habitat']),
@@ -14,6 +30,7 @@ export const ART_IDS = Object.freeze({
 });
 
 export const ART = Object.freeze({
+  intro: introArt('v6'),
   core: Object.freeze({
     title: artUrl('core/title-subject'),
     setup: artUrl('core/setup-capsule'),
@@ -62,11 +79,12 @@ export const ART = Object.freeze({
     biosignal: artV4Url('ui/biosignal')
   }),
   missions: mapArt('missions', ART_IDS.missions),
-  events: mapArt('events', ART_IDS.events),
-  endings: mapArt('endings', ART_IDS.endings)
+  events: Object.freeze({ ...mapArt('events', ART_IDS.events), ...STORY_ART.events }),
+  excursions: STORY_ART.excursions,
+  endings: Object.freeze({ ...mapArt('endings', ART_IDS.endings), ...STORY_ART.endings })
 });
 
-export const ART_FILE_PATHS = Object.freeze([
+export const BASE_ART_FILE_PATHS = Object.freeze([
   ...ART_IDS.core.map((id) => `assets/art/v1/core/${id}.jpg`),
   ...ART_IDS.missions.map((id) => `assets/art/v1/missions/${id}.jpg`),
   ...ART_IDS.events.map((id) => `assets/art/v1/events/${id}.jpg`),
@@ -109,6 +127,17 @@ export const ART_FILE_PATHS = Object.freeze([
   'assets/art/v1/screenshots/mobile-title.png'
 ]);
 
-export function artFor(group, id, fallback = '') {
+// Conservé pour les outils qui consultent les substitutions encore nécessaires.
+export const ART_ALIASES = Object.freeze({ events: Object.freeze({}), endings: Object.freeze({}) });
+
+export const ART_FILE_PATHS = Object.freeze([
+  ...BASE_ART_FILE_PATHS, ...SURFACE_ART_FILES, ...introFiles, ...MODULE_ART_PATHS, ...PLATE_FILE_PATHS, ...ACT_ART_FILES,
+  ...ACT_EXPLICIT_ART_FILES, ...STORY_FILE_PATHS,
+  ...Object.values(TACTICAL_ART).flatMap(group => Object.values(group).map(url => 'assets/art/' + url.split('/assets/art/').pop()))
+]);
+
+export function artFor(group, id, fallback = '', explicit = false) {
+  if (explicit && group === 'intro' && Object.hasOwn(explicitIntro, id)) return explicitIntro[id];
+  if (explicit && EXPLICIT_STORY_ART[group]?.[id]) return EXPLICIT_STORY_ART[group][id];
   return ART[group]?.[id] || fallback;
 }

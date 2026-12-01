@@ -1,0 +1,96 @@
+{
+  "id": "subject_uniform",
+  "mode": "explicit",
+  "cell": {
+    "width": 128,
+    "height": 128
+  },
+  "anchor": {
+    "x": 64,
+    "y": 116
+  },
+  "directions": [
+    "S",
+    "SO",
+    "O",
+    "NO",
+    "N",
+    "NE",
+    "E",
+    "SE"
+  ],
+  "animations": {
+    "idle": {
+      "frames": 4,
+      "fps": 6,
+      "sheet": "assets/art/x1/sprites/subject_uniform/idle.png",
+      "shadow": "assets/art/v5/sprites/_shadows/humanoid/idle.png",
+      "cart": "assets/art/v5/sprites/_cart/idle.png",
+      "cartBehind": [
+        "NO",
+        "N",
+        "NE"
+      ]
+    },
+    "marche": {
+      "frames": 8,
+      "fps": 10,
+      "sheet": "assets/art/x1/sprites/subject_uniform/marche.png",
+      "shadow": "assets/art/v5/sprites/_shadows/humanoid/marche.png",
+      "cart": "assets/art/v5/sprites/_cart/marche.png",
+      "cartBehind": [
+        "NO",
+        "N",
+        "NE"
+      ]
+    },
+    "course": {
+      "frames": 8,
+      "fps": 14,
+      "sheet": "assets/art/x1/sprites/subject_uniform/course.png",
+      "shadow": "assets/art/v5/sprites/_shadows/humanoid/course.png",
+      "cart": "assets/art/v5/sprites/_cart/course.png",
+      "cartBehind": [
+        "NO",
+        "N",
+        "NE"
+      ]
+    },
+    "accroupi": {
+      "frames": 4,
+      "fps": 6,
+      "sheet": "assets/art/x1/sprites/subject_uniform/accroupi.png",
+      "shadow": "assets/art/v5/sprites/_shadows/humanoid/accroupi.png",
+      "cart": "assets/art/v5/sprites/_cart/accroupi.png",
+      "cartBehind": [
+        "NO",
+        "N",
+        "NE"
+      ]
+    },
+    "interaction": {
+      "frames": 6,
+      "fps": 8,
+      "sheet": "assets/art/x1/sprites/subject_uniform/interaction.png",
+      "shadow": "assets/art/v5/sprites/_shadows/humanoid/interaction.png",
+      "cart": "assets/art/v5/sprites/_cart/interaction.png",
+      "cartBehind": [
+        "NO",
+        "N",
+        "NE"
+      ]
+    },
+    "panique": {
+      "frames": 6,
+      "fps": 12,
+      "sheet": "assets/art/x1/sprites/subject_uniform/panique.png",
+      "shadow": "assets/art/v5/sprites/_shadows/humanoid/panique.png",
+      "cart": "assets/art/v5/sprites/_cart/panique.png",
+      "cartBehind": [
+        "NO",
+        "N",
+        "NE"
+      ]
+    }
+  }
+}

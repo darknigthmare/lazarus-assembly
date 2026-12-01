@@ -6,6 +6,8 @@ Le projet ne se limite pas à un écran de démonstration : il comprend une camp
 
 La version 1.5.0 remplace les derniers décors procéduraux CSS et le faux biosignal SVG par neuf surfaces, caches et effets bitmap OpenAI modulaires. Le CSS conserve la mise en page, les états, le responsive et l’accessibilité ; seuls les graphiques représentant de vraies données calculées demeurent dynamiques.
 
+> Un **Mode Explicite (18+)** facultatif, désactivé par défaut, propose des descriptions gore sans modifier les règles (voir GAME_DESIGN.md §14).
+
 > Toute la science NEX du jeu est volontairement abstraite, impossible et fictive. Le jeu ne fournit aucune procédure médicale réelle.
 
 ## Boucle de jeu

@@ -1,0 +1,61 @@
+# Variantes narratives du mode explicite
+
+Illustrations réalisées le 1er décembre 2026. Chaque scène livrée a été retouchée individuellement avec OpenAI ImageGen en fournissant son image standard comme référence. La mise en scène et les personnages sont conservés. Les changements portent sur un détail du récit, tel qu’une manche réparée, une marque de passage ou un pansement usé.
+
+Les paires ont été vérifiées côte à côte. L’export JPEG progressif de 1600 × 900 px utilise un cadrage centré commun et un plafond par image de 220 Kio. Les fichiers se trouvent dans `assets/art/x1/`.
+
+## Prompts exacts
+
+Chaque requête reprend le texte commun ci-dessous suivi, avec une espace, de la consigne de sa ligne. La ligne de *raid* précise son texte commun spécifique.
+
+> Edit the provided reference frame for the optional adult narrative art of LAZARUS // ASSEMBLY. Make a small local image edit only. Reproduce the original composition, camera height, lens, horizon, perspective, pose, facial identities, set, lighting direction, proportions and negative space exactly in the same wide 16:9 frame. Do not zoom in, rearrange objects, add text or insignia, or add people. Preserve clinical cinematic charcoal and muted sage tones, sparse amber light and original fine grain. Nothing graphic, no visible open injury or procedure. Local change:
+
+| Variante | Référence dans `assets/art/` | Consigne par image |
+| --- | --- | --- |
+| `endings/campaign_asclepios.jpg` | `v5/endings/campaign_asclepios.jpg` | Insert a restrained dark red-brown trace in a folded clinical dressing behind the pristine room surfaces, and make the visible medical fabric subtly worn. Maintain immaculate public facades. |
+| `endings/campaign_city.jpg` | `v5/endings/campaign_city.jpg` | Add a shallow patch of dirty reflected water on the existing tunnel floor and worn, previously washed dressing cloth on a nearby work surface; do not alter the layout. |
+| `endings/campaign_halden.jpg` | `v5/endings/campaign_halden.jpg` | On a visible composite hand or cuff add fine black healed surgical seam marks and aged fabric. Do not change any person's face, hair or identity. |
+| `endings/campaign_l7.jpg` | `v5/endings/campaign_l7.jpg` | On the elderly adult subject's visible jaw or collarline, emphasize fine dark healed seam marks and age the existing uniform's collar; keep the face calm and undisturbed. |
+| `endings/campaign_registry.jpg` | `v5/endings/campaign_registry.jpg` | Give the topmost existing covered form or tablecloth a frayed corner and a discreet old brown stain, and leave a blank weathered tag tied to its edge. Keep all people and their positions. |
+| `endings/campaign_surgeon.jpg` | `v5/endings/campaign_surgeon.jpg` | Leave a folded, used cloth with a faint brown stain by the existing instruments and wear on the subject's medical sleeve. Keep the adult in the original pose; no intervention in progress. |
+| `endings/campaign_valmy.jpg` | `v5/endings/campaign_valmy.jpg` | Show scorched paint on the existing stasis equipment and dried amber streaks on its glass, with a dark residue at the base. The scene is quiet after the incident. |
+| `endings/collapse.jpg` | `v1/endings/collapse.jpg` | On the existing dark cloth covering the foreground gurney add a discernible patch of old, dull rust-brown seepage and a touch of wear. Keep the whole body veiled and the faraway witness where they are. |
+| `endings/companion.jpg` | `v1/endings/companion.jpg` | The subject on the left sits across from their companion; show a dark, worn, repaired cuff and old healed stitch markings on the visible hand near the tabletop task. Keep their tender interaction and positions intact. |
+| `endings/escape.jpg` | `v1/endings/escape.jpg` | Add a short irregular trail of faint dark rusty marks among the wet footprints on the ground from the open exit where the tiny distant silhouette is walking away. Retain the doorway's outline and the person's exact size. |
+| `endings/farm_beast.jpg` | `v5/endings/farm_beast.jpg` | Where the forest meets the snow, add a short line of uncertain, partly human prints in the foreground and a faint trace of dark rust in the last print. Keep the existing silhouette. |
+| `endings/farm_cemetery.jpg` | `v5/endings/farm_cemetery.jpg` | On the disturbed earth of the existing cemetery graves, add dark damp soil in the ruts and worn cloth strips on the existing inventory book and shovel grip. A small aged blank paper tag is tucked under the book. Keep every grave, the snow and winter dawn exactly where they are. |
+| `endings/farm_elise.jpg` | `v5/endings/farm_elise.jpg` | Leave a single used folded dressing with old rusty spots close to the existing truck seat, map or other foreground evidence, whichever already appears. Preserve the emptied-road feeling. |
+| `endings/farm_gendarmes.jpg` | `v5/endings/farm_gendarmes.jpg` | Add mature aftermath in the original farm scene: a faint rust-coloured stain and dried frost on the entrance runner, frayed cloth where the barn opens, no victims or new figures. |
+| `endings/farm_refuge.jpg` | `v5/endings/farm_refuge.jpg` | Add patches of freshly turned, damp earth and a small worn scrap of darkened burlap at the base of the existing barn or nearest field. Preserve the light of the thaw. |
+| `endings/farm_transfer.jpg` | `v5/endings/farm_transfer.jpg` | Give the adult composite subject a closed, healed hairline seam or a cleanly wrapped faded dressing and put old faint marks on the nearby clinical cloth. Keep the existing scene quiet. |
+| `endings/generations_flight.jpg` | `v5/endings/generations_flight.jpg` | Leave one worn, folded cloth with an old dark rust-coloured stain on the existing trolley or work surface. Keep the sole operator exactly in the original standing pose at the closing door; preserve their clean hands, the empty passage and the cold morning light. |
+| `endings/generations_legacy.jpg` | `v5/endings/generations_legacy.jpg` | At the existing large closed register add a visibly mended ritual binding cloth and two faded blank tags tucked into its binding. Give the nearest adult's cuff a few matching old stitches. Keep the community exactly as shown, with the hands over the book. |
+| `endings/morgue_accomplice.jpg` | `v5/endings/morgue_accomplice.jpg` | Add darkened, washed gauze near the existing instruments or consenting adults; add fine old dry stitch marks on the composite subject if close enough. Change no gesture. |
+| `endings/morgue_denounced.jpg` | `v5/endings/morgue_denounced.jpg` | Add pulled threads and an old brown stain to the existing subject's gown and morgue tile directly below the drawer. No open wound or new figures. |
+| `endings/morgue_drawer.jpg` | `v5/endings/morgue_drawer.jpg` | Add a faint cold-violet mottling to the visible adult subject's skin and worn rusty tracks on the refrigerated drawer edge. Keep the original exposure and proportions. |
+| `endings/morgue_named.jpg` | `v5/endings/morgue_named.jpg` | Put subdued traces of wear, handling and faded brown spotting on an existing folded sheet, and a length of used thread beside the supplied records. Retain the existing drawer arrangement. |
+| `endings/morgue_revenants.jpg` | `v5/endings/morgue_revenants.jpg` | On the foremost adult figure, add healed seams visible around an exposed wrist, old ankle cloth and a tiny plain blank metal tag. Do not alter the group count. |
+| `endings/morgue_roof.jpg` | `v5/endings/morgue_roof.jpg` | On the existing pale garment at the rail, lightly mark its cuff with a dark rusty trace and snag a few fibres on the rough railing. Preserve the empty roof. |
+| `endings/person.jpg` | `v1/endings/person.jpg` | Add an old, closed healed suture line along the visible left seated subject's temple and wrist, faintly mottled healed skin and a repaired anthracite cuff. Preserve the other person's face and both poses. |
+| `endings/raid.jpg` | `v1/endings/raid.jpg` | Texte commun spécifique : `Environmental prop and surface weathering pass for the attached still image of the LAZARUS // ASSEMBLY game, preserve reference image in its exact 16:9 frame.` Local setting continuity only: add old muddy boot prints and shallow damp wear on the original concrete beneath the beams. Preserve every person, all existing field of light, cropping and camera position. No new person or depicted action. |
+| `endings/release.jpg` | `v1/endings/release.jpg` | Mark the inside edge of the near doorway with faint soot and the operator's near cuff with charcoal from burned records. Keep the departing person's distant silhouette and the morning street composition identical. |
+| `endings/research.jpg` | `v1/endings/research.jpg` | Behind the same observation glass add a used folded dressing with a muted dark reddish-brown stain on the existing countertop, subtle rather than bright. Three observer silhouettes and the isolated subject remain in their original positions. |
+| `endings/twins_choir.jpg` | `v5/endings/twins_choir.jpg` | Weather the adult singers' collars and add a small, darkened fabric dressing to each visible neckline; leave their singing posture and framing intact. |
+| `endings/twins_conditioned.jpg` | `v5/endings/twins_conditioned.jpg` | Add matching old dark hand marks to the adult twins' existing cuffs, with worn cloth at corresponding knuckles. Preserve completely their mirrored postures and the empty setting. |
+| `endings/twins_flight.jpg` | `v5/endings/twins_flight.jpg` | On the existing opening or sill add two faint, different-sized, dark rust-brown hand traces, with a few threads left on the rough edge. Keep the detail at its original scale. |
+| `endings/twins_inseparable.jpg` | `v5/endings/twins_inseparable.jpg` | Give the adult twins matching healed seam patterns at a visible cuff and aged dark dressings carefully tied for one another; keep their silhouettes exactly unchanged. |
+| `endings/twins_report.jpg` | `v5/endings/twins_report.jpg` | At the point where the adult subjects are being separated, add a pair of used, creased patient wrist straps and discreet spot stains on their existing clothing or nearby surface. |
+| `endings/twins_survivor.jpg` | `v5/endings/twins_survivor.jpg` | Beside the solitary adult subject, place a single worn empty adult glove with old repairs and a folded dark dressing as a trace of the absent twin. Preserve the loneliness and framing. |
+| `endings/weapon.jpg` | `v1/endings/weapon.jpg` | Add faded dark red-brown staining at the existing standing adult subject's cuffs and restrained healed donor seams to a visible forearm. Preserve the exact stance, small size, clothing and large empty room. No attacker or victim enters the image. |
+| `excursions/cemetery_vigil-grave.jpg` | `v5/excursions/cemetery_vigil-grave.jpg` | Show the soil freshly turned with wet dark earth under the nails of the existing adult if hands are visible, and a few dark soil smudges on the existing cuff or grave rim. |
+| `excursions/lucas_room-room.jpg` | `v5/excursions/lucas_room-room.jpg` | Add a subtle repaired seam in the clothed adult's right trouser leg, a thumb-sized old stain on the cuff, and a small area of wear on the adjacent bed frame. Hold the original adult's pose. |
+| `excursions/night_market-offer.jpg` | `v5/excursions/night_market-offer.jpg` | Inside the existing cooler, show a damp, opaque wrapped medical package and an ordinary ring against the corner of the wrapping, old brown spotting and condensation. No body parts visible. |
+| `excursions/river_bridge-start.jpg` | `v5/excursions/river_bridge-start.jpg` | Show different closed healed seam marks on the visible adult's hands, a small unlettered patient tag and one washed, brown-spotted dressing by the original fire. Retain the existing group. |
+
+**39 variantes livrées.**
+
+La première proposition de *raid* n’a produit aucune image. Son prompt associait le texte commun à la consigne suivante.
+
+> Add restrained old reddish-brown smearing on the illuminated wet floor under the existing middle flashlight beam. Keep the three investigator silhouettes, flashlights, camera and beams exactly as pictured.
+
+Les premiers rendus du marché, du Chœur, du Duo conditionné, du Rapport, de Halden renaît à la ferme et de La Bête ont été écartés après la revue des personnages et des lieux. Les fichiers retenus reprennent les illustrations standard corrigées.
