@@ -14,6 +14,7 @@ import {
 } from './data.js';
 import { MORGUE_RULES, ROOMS, GUARDS, DISGUISES } from './morgue.js';
 import { FARM_RULES, SOURCES } from './farm.js';
+import { CAISSON_RULES, FACTIONS, TAPES } from './caisson.js';
 import { TWIN_ACTIONS, TWIN_KEYS, TWIN_RULES } from './twins.js';
 import { NPC_TOPICS, DIALOGUE_RULES, DIALOGUE_TOPICS, createDialogueState, dialogueStage, sanitizeDialogue } from './dialogue.js';
 import { DONOR_FRAGMENTS, IDENTITY_RULES, IDENTITY_STANCES, createIdentityState, sanitizeIdentity } from './identity.js';
@@ -249,7 +250,8 @@ export function createGameState(options = {}) {
     identity: createIdentityState(),
     dialogue: createDialogueState(),
     legacy: sanitizeLegacy(options.legacy),
-    act: [2, 3, 4].includes(Number(options.act)) ? Number(options.act) : 1,
+    act: [2, 3, 4, 5].includes(Number(options.act)) ? Number(options.act) : 1,
+    caisson: Number(options.act) === 5 ? createCaissonState() : null,
     farm: Number(options.act) === 4 ? createFarmState() : null,
     flags: sanitizeFlags(options.flags),
     surface: Number(options.act) === 3 ? createSurfaceState() : null,
@@ -498,6 +500,10 @@ export function finalizeSurgery(state, creatureName, twinName) {
   const compatibility = calculateCompatibility(parts);
   const quality = state.surgery.quality || compatibility;
   state.creature = createCreature(parts, compatibility, quality, creatureName);
+  if (state.act === 5) {
+    state.credits = round(state.credits + CAISSON_RULES.awakeningGrant, 1);
+    addLog(state, 'Le moniteur du Caisson affiche une nouvelle ligne : SUJET RÉPARÉ — JOUR 1.', 'system');
+  }
   if (state.act === 4) {
     state.credits = round(state.credits + FARM_RULES.awakeningGrant, 1);
     addLog(state, 'Delorme encaisse le loyer de l’hiver. Il vous reste ' + Math.round(state.credits) + ' crédits.', 'system');
@@ -768,6 +774,10 @@ export function processNewDay(state) {
   state.creature.needs.stress = clamp(state.creature.needs.stress - (state.upgrades?.audioRig ? 3 : 1));
   state.missions = generateDailyMissions(state);
   if (twinAlive(state)) processTwinDay(state);
+  if (state.caisson) {
+    state.caisson.negotiated = false;
+    applyEffects(state, { suspicion: CAISSON_RULES.hermesDailyPressure * difficultyProfile(state).suspicionMultiplier });
+  }
   if (state.farm) {
     state.farm.visited = {};
     state.farm.wood = false;
@@ -991,6 +1001,7 @@ export function buyUpgrade(state, upgradeId) {
 export function eventIsEligible(state, event) {
   if (!event || state.eventsSeen.includes(event.id)) return false;
   if (event.act && (state.act || 1) !== event.act) return false;
+  if (state.act === 5 && event.id === 'final_audit') return false;
   if (event.act === 2 && !twinAlive(state)) return false;
   if (state.day < Number(event.minDay || 1)) return false;
   if (event.minSuspicion != null && state.suspicion < Number(event.minSuspicion)) return false;
@@ -1020,6 +1031,8 @@ export function chooseDailyEvent(state) {
   if (state.phase !== 'raising' || state.pendingEvent || state.day >= CAMPAIGN_DAYS) return null;
   const eligible = RANDOM_EVENTS.filter((event) => eventIsEligible(state, event));
   if (!eligible.length) return null;
+  const forcedNight = eligible.find((event) => event.id === 'caisson_night');
+  if (forcedNight) return clone(forcedNight);
   const forcedIlse = eligible.find((event) => event.id === 'ilse_transfer');
   if (forcedIlse) return clone(forcedIlse);
   const forcedDilemma = eligible.find((event) => event.id === 'one_stabilizer');
@@ -1041,6 +1054,7 @@ export function eventChoiceAvailability(state, eventOrId, choiceOrId) {
   if (state.pendingEvent?.id !== event.id) return { available: false, reason: 'Cet événement n’est plus actif.' };
   if (!canAfford(state, choice.costs)) return { available: false, reason: costReason(state, choice.costs) };
   if (choice.requiresRelation && !relationMet(state, choice.requiresRelation)) return { available: false, reason: 'Relation insuffisante.' };
+  if (choice.requiresFlag && !flagActive(state, choice.requiresFlag)) return { available: false, reason: 'Condition non remplie.' };
   return { available: true, reason: '' };
 }
 
@@ -1113,6 +1127,7 @@ export function campaignOptions(state) {
   if (state.act === 2) return twinCampaignOptions(state);
   if (state.act === 3) return morgueCampaignOptions(state);
   if (state.act === 4) return farmCampaignOptions(state);
+  if (state.act === 5) return caissonCampaignOptions(state);
   const c = state.creature;
   const effectiveActions = Number(state.stats.effectiveActions ?? state.stats.actions ?? 0);
   const personScore = c.attributes.cognition * 0.27 + c.attributes.empathy * 0.25 + c.personality.trust * 0.22 + c.attributes.mobility * 0.12 + state.ethics * 0.14;
@@ -1685,7 +1700,7 @@ export function sanitizeState(input) {
   state.campaignReady = state.phase === 'raising' && state.day >= CAMPAIGN_DAYS;
   const importedPendingEvent = state.phase === 'raising' && !state.campaignReady ? sanitizePendingEvent(input.pendingEvent) : null;
   const finalAudit = RANDOM_EVENTS.find((event) => event.id === 'final_audit');
-  if (state.phase === 'raising' && state.day === CAMPAIGN_DAYS - 1 && !state.eventsSeen.includes('final_audit') && finalAudit) {
+  if (state.phase === 'raising' && state.act !== 5 && state.day === CAMPAIGN_DAYS - 1 && !state.eventsSeen.includes('final_audit') && finalAudit) {
     state.pendingEvent = clone(finalAudit);
   } else {
     state.pendingEvent = importedPendingEvent && eventIsEligible(state, importedPendingEvent) ? importedPendingEvent : null;
@@ -1706,7 +1721,8 @@ export function sanitizeState(input) {
   };
   state.dialogue = sanitizeDialogue(input.dialogue);
   state.legacy = sanitizeLegacy(input.legacy);
-  state.act = [2, 3, 4].includes(Number(input.act)) ? Number(input.act) : 1;
+  state.act = [2, 3, 4, 5].includes(Number(input.act)) ? Number(input.act) : 1;
+  state.caisson = state.act === 5 ? sanitizeCaisson(input.caisson) : null;
   state.farm = state.act === 4 ? sanitizeFarm(input.farm) : null;
   state.flags = sanitizeFlags(input.flags);
   state.surface = state.act === 3 ? sanitizeSurface(input.surface) : null;
@@ -1883,7 +1899,7 @@ function topicEligible(state, topic) {
   if (topic.requiresAny && !topic.requiresAny.some((req) => Object.entries(req).every(([key, min]) => getStatValue(state, key) >= min))) return false;
   if (topic.requiresIdentity && (state.identity?.revealed?.length || 0) < topic.requiresIdentity) return false;
   if (topic.act && (state.act || 1) !== topic.act) return false;
-  if (topic.requiresFlag && !state.flags?.[topic.requiresFlag]) return false;
+  if (topic.requiresFlag && !flagActive(state, topic.requiresFlag)) return false;
   if (topic.requiresRelation && !relationMet(state, topic.requiresRelation)) return false;
   return true;
 }
@@ -2160,7 +2176,7 @@ function applyRelations(state, deltas) {
   for (const [npc, delta] of Object.entries(deltas)) state.dialogue.relations[npc] = clamp((state.dialogue.relations[npc] || 0) + delta, -100, 100);
 }
 
-const FLAG_KEYS = ['lazarusAlly', 'ilseAccepted'];
+const FLAG_KEYS = ['lazarusAlly', 'ilseAccepted', 'revenantsExist', 'haldenReborn', 'surgeon'];
 function sanitizeFlags(input) {
   const out = {};
   if (isRecord(input)) for (const key of FLAG_KEYS) if (input[key] === true) out[key] = true;
@@ -2404,6 +2420,102 @@ function farmCampaignOptions(state) {
     { id: 'farm_gendarmes', score: Math.max(0, -elise) * 0.7 + state.suspicion * 0.4, threshold: 45, reason: 'Élise s’est retournée contre vous, ou le canton sait.' }
   ];
   const pool = defs.filter((d) => d.needs !== false && d.id !== 'farm_gendarmes');
+  const qualified = pool.some((d) => d.score >= d.threshold);
+  const fallbackId = qualified ? null : pool.reduce((best, d) => (d.score / (d.threshold || 1) > best.score / (best.threshold || 1) ? d : best), pool[0]).id;
+  return defs.map((d) => {
+    const allowed = d.needs !== false;
+    const available = allowed && (d.score >= d.threshold || d.id === fallbackId);
+    return { ...clone(ENDINGS[d.id]), id: d.id, score: round(d.score, 1), available, fallback: d.id === fallbackId,
+      reason: !allowed ? d.lock : d.score >= d.threshold ? d.reason : d.id === fallbackId ? d.reason + ' Aucun arc n’a franchi son seuil ; cette orientation reste la plus aboutie.' : d.reason + ' Score requis ' + d.threshold + ', actuel ' + round(d.score) + '.' };
+  });
+}
+
+// --- Acte V : le Caisson, fins de campagne -----------------------------------
+
+export function flagActive(state, flag) {
+  return Boolean(state.flags?.[flag] || state.caisson?.tapes?.includes(flag));
+}
+
+export function createCaissonState() {
+  return { tapes: [], tapeDay: -1, negotiated: false };
+}
+
+function sanitizeCaisson(input) {
+  const base = createCaissonState();
+  if (!isRecord(input)) return base;
+  const ids = TAPES.map((t) => t.id);
+  base.tapes = ids.filter((id) => Array.isArray(input.tapes) && input.tapes.includes(id)).slice(0, ids.length);
+  base.tapeDay = finiteInteger(input.tapeDay, -1, -1, 10000);
+  base.negotiated = input.negotiated === true;
+  return base;
+}
+
+export function tapeAvailability(state) {
+  if (state.act !== 5 || !state.caisson) return { available: false, reason: 'Uniquement à l’acte V.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (state.caisson.tapes.length >= TAPES.length) return { available: false, reason: 'Toutes les bandes ont été écoutées.' };
+  if (state.caisson.tapeDay === state.day) return { available: false, reason: 'Une bande par jour : L-7 a besoin de temps pour encaisser.' };
+  return { available: true, reason: '' };
+}
+
+export function listenTape(state) {
+  const availability = tapeAvailability(state);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const tape = TAPES[state.caisson.tapes.length];
+  applyEffects(state, tape.effects);
+  state.caisson.tapes.push(tape.id);
+  state.caisson.tapeDay = state.day;
+  state.stats.actions += 1;
+  addLog(state, tape.title + ' — ' + tape.text, 'event');
+  const timeResult = advanceTime(state, CAISSON_RULES.tapeTime);
+  checkMilestones(state);
+  return { ok: true, tape, ...timeResult };
+}
+
+export function negotiationAvailability(state, factionId) {
+  if (state.act !== 5 || !state.caisson) return { available: false, reason: 'Uniquement à l’acte V.' };
+  const faction = FACTIONS[factionId];
+  if (!faction) return { available: false, reason: 'Faction inconnue.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (state.caisson.negotiated) return { available: false, reason: 'Une seule négociation par jour.' };
+  if (faction.requiresFlag && !flagActive(state, faction.requiresFlag)) return { available: false, reason: 'Ces interlocuteurs n’existent pas dans votre campagne.' };
+  if (faction.requiresEthics != null && state.ethics < faction.requiresEthics) return { available: false, reason: 'Ils refusent de traiter avec vous : votre éthique est trop basse.' };
+  const costs = Object.fromEntries(Object.entries(faction.effects).filter(([k, v]) => v < 0 && INVENTORY_KEYS.has(k)).map(([k, v]) => [k, -v]));
+  if (!canAfford(state, costs)) return { available: false, reason: costReason(state, costs) };
+  return { available: true, reason: '' };
+}
+
+export function negotiate(state, factionId) {
+  const availability = negotiationAvailability(state, factionId);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const faction = FACTIONS[factionId];
+  applyEffects(state, faction.effects);
+  applyRelations(state, { [factionId]: faction.standing });
+  state.caisson.negotiated = true;
+  state.stats.actions += 1;
+  if ((faction.effects.ethics || 0) < 0) state.stats.coerciveActions += 1;
+  if ((faction.effects.ethics || 0) > 0) state.stats.compassionateActions += 1;
+  addLog(state, faction.name + ' — ' + faction.offer + '.', 'action');
+  const timeResult = advanceTime(state, CAISSON_RULES.negotiationTime);
+  return { ok: true, faction, ...timeResult };
+}
+
+function caissonCampaignOptions(state) {
+  const c = state.creature;
+  const rel = (k) => relationOf(state, k);
+  const ethicsPos = Math.max(0, state.ethics); const ethicsNeg = Math.max(0, -state.ethics);
+  const tapes = state.caisson?.tapes?.length || 0;
+  const revealed = state.identity?.revealed?.length || 0;
+  const defs = [
+    { id: 'campaign_registry', score: Math.max(0, rel('watchers')) * 0.5 + ethicsPos * 0.5 + revealed * 3 + tapes * 2, threshold: 45, reason: 'Les Veilleurs, l’éthique et les noms rendus.' },
+    { id: 'campaign_city', score: Math.max(0, rel('revenants')) * 0.6 + c.personality.trust * 0.3 + c.attributes.empathy * 0.1, threshold: 40, needs: flagActive(state, 'revenantsExist'), lock: 'Exige que des revenants libres existent dans votre campagne.', reason: 'Les Revenants libres vous suivent.' },
+    { id: 'campaign_asclepios', score: Math.max(0, rel('asclepios')) * 0.6 + state.credits / 25 + ethicsNeg * 0.3, threshold: 45, reason: 'Asclépios, l’argent et les compromis.' },
+    { id: 'campaign_halden', score: 55, threshold: 0, needs: flagActive(state, 'haldenReborn'), lock: 'Exige qu’Ilse Halden ait été transférée à l’acte IV.', reason: 'Ilse Halden vit, dans un autre corps.' },
+    { id: 'campaign_l7', score: c.personality.trust * 0.35 + c.attributes.empathy * 0.25 + tapes * 6 + ethicsPos * 0.2, threshold: 50, reason: 'Confiance, empathie et mémoire retrouvée de L-7.' },
+    { id: 'campaign_surgeon', score: 70, threshold: 0, needs: flagActive(state, 'surgeon'), lock: 'Exige au moins ' + CAISSON_RULES.surgeonMurders + ' meurtres au cours de la campagne.', reason: 'Vous avez tué pour obtenir des corps.' },
+    { id: 'campaign_valmy', score: state.suspicion * 0.6 + Math.max(0, -rel('hermes')) * 0.4, threshold: 55, reason: 'Hermès a perdu patience.' }
+  ];
+  const pool = defs.filter((d) => d.needs !== false && d.id !== 'campaign_valmy');
   const qualified = pool.some((d) => d.score >= d.threshold);
   const fallbackId = qualified ? null : pool.reduce((best, d) => (d.score / (d.threshold || 1) > best.score / (best.threshold || 1) ? d : best), pool[0]).id;
   return defs.map((d) => {

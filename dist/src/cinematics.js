@@ -1,3 +1,4 @@
+import { CAMPAIGN_EPILOGUES } from './caisson.js';
 import { FARM_EPILOGUES } from './farm.js';
 import { MORGUE_EPILOGUES } from './morgue.js';
 import { ART_ALIASES } from './art.js';
@@ -50,7 +51,7 @@ Object.assign(ENDING_EPILOGUES, {
   twins_survivor: ['Il garde la seconde couchette intacte.', 'Chaque nuit, il chante, en laissant un silence à la place de l’autre voix.']
 });
 
-Object.assign(ENDING_EPILOGUES, MORGUE_EPILOGUES, FARM_EPILOGUES);
+Object.assign(ENDING_EPILOGUES, MORGUE_EPILOGUES, FARM_EPILOGUES, CAMPAIGN_EPILOGUES);
 
 export const ENDING_EPILOGUES_EXPLICIT = {
   collapse: ['Au matin, la peau a glissé des os par plaques et l’odeur a traversé le plafond.', 'Vous découpez ce qui reste pour l’incinérateur, sans pouvoir arrêter vos mains de trembler.'],

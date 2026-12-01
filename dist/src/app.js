@@ -5,6 +5,9 @@ import { EN_UI } from './locales/en-ui.js';
 import { TWIN_ACTIONS, ACT2_CINEMATIC } from './twins.js';
 import { ROOMS, DISGUISES, ACT3_CINEMATIC } from './morgue.js';
 import { SOURCES, ACT4_CINEMATIC, FARM_RULES } from './farm.js';
+import { FACTIONS, TAPES, ACT5_CINEMATIC } from './caisson.js';
+import { tapeAvailability, listenTape, negotiationAvailability, negotiate, flagActive } from './logic.js';
+import { campaignComplete } from './campaign.js';
 import { sourceForecast, sourceAvailability, visitSource, woodAvailability, chopWood } from './logic.js';
 import { guardPositions, surfaceForecast, surfaceAvailability, surfaceVisit, relationOf, summarizeRewards } from './logic.js';
 import { campaignFlags } from './campaign.js';
@@ -407,6 +410,7 @@ function renderCampaign() {
       <button class="back-button" data-action="go-title">Retour</button>
       <p class="eyebrow">CAMPAGNE // LES CINQ CORPS</p>
       <h1>Le dossier ORPHÉE</h1>
+      ${campaignComplete(c) ? `<p class="campaign-complete">CAMPAGNE ACHEVÉE — ${escapeHtml(ENDING_TITLE[campaignComplete(c).ending] || '')}. Rejouez n’importe quel acte pour changer l’histoire.</p>` : ''}
       <p>Chaque acte se joue en quatorze jours. Vos fins et votre héritage se transmettent d’un corps à l’autre.</p>
       <article class="campaign-card prologue panel"><div><small>PROLOGUE</small><h2>La Main</h2><p>${outcome ? escapeHtml('Choix : ' + outcome.label + '. Héritage : ' + summarizeEffects(mods) + '.') : 'Trois nuits avec une main réanimée. Votre décision fixe l’héritage de départ de la campagne.'}</p></div><button class="button ${outcome ? 'secondary' : 'primary'}" data-action="start-prologue">${outcome ? 'REJOUER' : 'JOUER LE PROLOGUE'}</button></article>
       ${ACTS.map((act) => { const results = actResults(act.id); const last = results.at(-1); return `<article class="campaign-card panel ${act.playable ? '' : 'locked'}"><div><small>${escapeHtml(act.place.toUpperCase())}</small><h2>${escapeHtml(act.title)}</h2><p>${escapeHtml(act.pitch)}</p>${last ? `<p class="campaign-result">Dernière fin : <b>${escapeHtml((ENDING_TITLE[last.ending] || last.ending))}</b> (${escapeHtml(last.name)}, jour ${last.day}) · ${results.length} partie(s)<br><em>${escapeHtml(ENDING_CONSEQUENCES[last.ending])}</em></p>` : ''}</div>${act.playable ? (actUnlocked(c, act) ? `<button class="button primary" data-action="start-act" data-act="${act.id}">JOUER</button>` : '<span class="campaign-lock">TERMINEZ L’ACTE I</span>') : '<span class="campaign-lock">EN PRODUCTION</span>'}</article>`; }).join('')}
@@ -429,7 +433,7 @@ function renderPrologueModal() {
   return modalFrame(content, { size: 'medium', closable: false });
 }
 
-const ENDING_TITLE = Object.fromEntries(Object.entries(ENDINGS).map(([id, e]) => [id, e.title.replace(/^Fin — /, '')]));
+const ENDING_TITLE = Object.fromEntries(Object.entries(ENDINGS).map(([id, e]) => [id, e.title.replace(/^(Fin de campagne|Fin|Ending|Campaign ending) — /, '')]));
 
 function renderSetup() {
   return `<main class="setup-screen">
@@ -441,7 +445,7 @@ function renderSetup() {
       <button class="back-button" data-action="go-title">Retour</button>
       <div class="setup-copy">
         <p class="eyebrow">OUVERTURE D’UN DOSSIER CLANDESTIN</p>
-        <h1>${pendingAct === 4 ? 'Acte IV — La Ferme' : pendingAct === 3 ? 'Acte III — La Morgue' : pendingAct === 2 ? 'Acte II — Les Jumeaux' : 'Initialiser le protocole'}</h1>
+        <h1>${pendingAct === 5 ? 'Acte V — Le Caisson' : pendingAct === 4 ? 'Acte IV — La Ferme' : pendingAct === 3 ? 'Acte III — La Morgue' : pendingAct === 2 ? 'Acte II — Les Jumeaux' : 'Initialiser le protocole'}</h1>
         <p>Votre identité n’a qu’une fonction narrative. Le laboratoire et le sujet seront sauvegardés sur cet appareil.</p>
       </div>
       <form id="setup-form" class="setup-form" autocomplete="off">
@@ -488,7 +492,7 @@ function renderAssembly() {
 
     <section class="assembly-layout">
       <aside class="module-sidebar">
-        ${state.act === 4 ? '<p class="twin-banner">FERME DELORME — la chambre froide garde ce qu’ORPHÉE a pu faire livrer avant la neige. Ensuite, il faudra se débrouiller.</p>' : ''}${state.act === 3 ? '<p class="twin-banner">CHU SAINT-AUBERT — les modules proviennent des onze tiroirs non réclamés de la chambre mortuaire.</p>' : ''}${state.act === 2 ? '<p class="twin-banner">LOT JUMELÉ — vous assemblez le premier sujet ; le second sera composé automatiquement à partir des modules voisins du même accident.</p>' : ''}<div class="panel-heading"><p class="eyebrow">ANATOMIE MODULAIRE</p><h2>Neuf décisions</h2><span>${selectedParts.length}/9 acquis</span></div>
+        ${state.act === 5 ? '<p class="twin-banner">LABORATOIRE LAZARE — vous reconstruisez L-7 : chaque module remplace une pièce de 1996 qui a pourri dans le caisson.</p>' : ''}${state.act === 4 ? '<p class="twin-banner">FERME DELORME — la chambre froide garde ce qu’ORPHÉE a pu faire livrer avant la neige. Ensuite, il faudra se débrouiller.</p>' : ''}${state.act === 3 ? '<p class="twin-banner">CHU SAINT-AUBERT — les modules proviennent des onze tiroirs non réclamés de la chambre mortuaire.</p>' : ''}${state.act === 2 ? '<p class="twin-banner">LOT JUMELÉ — vous assemblez le premier sujet ; le second sera composé automatiquement à partir des modules voisins du même accident.</p>' : ''}<div class="panel-heading"><p class="eyebrow">ANATOMIE MODULAIRE</p><h2>Neuf décisions</h2><span>${selectedParts.length}/9 acquis</span></div>
         <nav class="slot-list" aria-label="Modules corporels">
           ${SLOT_DEFS.map((slot, index) => {
             const part = parts[slot.id];
@@ -600,7 +604,7 @@ function renderSurgery() {
           <p class="eyebrow">DERNIÈRE DÉCISION AVANT L’ÉVEIL</p>
           <h1>Donnez-lui un nom.</h1>
           <p>Ce nom sera le premier mot stable du dossier et pourra devenir son premier repère d’identité.</p>
-          <label class="name-field"><span>DÉSIGNATION DU SUJET</span><input id="creature-name" maxlength="28" value="${state.act === 2 ? 'Castor' : 'Lazarus'}" autocomplete="off" /></label>${state.act === 2 ? '<label class="name-field"><span>SECOND SUJET</span><input id="twin-name" maxlength="28" value="Pollux" autocomplete="off" /></label>' : ''}
+          <label class="name-field"><span>DÉSIGNATION DU SUJET</span><input id="creature-name" maxlength="28" value="${state.act === 5 ? 'L-7' : state.act === 4 ? 'Élu' : state.act === 3 ? 'Anonyme' : state.act === 2 ? 'Castor' : 'Lazarus'}" autocomplete="off" /></label>${state.act === 2 ? '<label class="name-field"><span>SECOND SUJET</span><input id="twin-name" maxlength="28" value="Pollux" autocomplete="off" /></label>' : ''}
           <div class="awakening-stats"><span><b>${Math.round(compatibility)}%</b> compatibilité</span><span><b>${Math.round(state.surgery.quality)}%</b> qualité</span><span><b>${state.surgery.assistanceUsed ? 'OUI' : 'NON'}</b> assistance</span></div>
           <button class="button primary danger-pulse large" data-action="finalize-surgery">Déclencher l’éveil</button>
         </section>` : `<section class="calibration-panel panel">
@@ -791,8 +795,13 @@ function renderApproachCard(mission, approach) {
 }
 
 function renderCityTab() {
+  if (state.act === 5) return renderCaissonTab() + renderCityMissions();
   if (state.act === 3) return renderSurfaceTab();
   if (state.act === 4) return renderFarmTab();
+  return renderCityMissions();
+}
+
+function renderCityMissions() {
   const mission = selectedMission();
   const exposure = state.suspicion < 35 ? 'Couverture crédible' : state.suspicion < 70 ? 'Anomalies remarquées' : 'Enquête probable';
   const missionPlan = mission
@@ -1042,6 +1051,21 @@ function renderDialogueModal() {
   return modalFrame(content, { size: 'medium', closable: false });
 }
 
+function renderCaissonTab() {
+  const explicit = explicitEnabled(state);
+  const tape = tapeAvailability(state);
+  const heard = state.caisson.tapes.map((id) => TAPES.find((t) => t.id === id)).filter(Boolean);
+  const factions = Object.entries(FACTIONS).map(([id, f]) => {
+    const availability = negotiationAvailability(state, id);
+    const absent = f.requiresFlag && !flagActive(state, f.requiresFlag);
+    return `<article class="source-card panel ${absent ? 'locked' : ''}"><header><h3>${escapeHtml(f.name)}</h3><span>Relation ${relationOf(state, id)}</span></header><p>${escapeHtml(f.description)}</p><p class="faction-leader">Interlocuteur : ${escapeHtml(f.leader)}</p><div class="action-meta"><span>TEMPS ${formatDuration(2)}</span><small>${escapeHtml(f.offer)} : ${escapeHtml(summarizeEffects(f.effects))}</small></div><button class="button primary compact" data-action="caisson-negotiate" data-id="${id}" ${disabledAttributes(availability)}>NÉGOCIER</button>${availability.available ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</article>`;
+  }).join('');
+  return `${tabHeading('LABORATOIRE LAZARE // CONVERGENCE', 'Tout le monde veut le premier revenant', 'Une négociation par jour, une bande de 1996 par jour. Hermès resserre l’étau chaque nuit. Au jour 13, toutes les factions frappent à la porte.', `<div class="tab-score"><span>Bandes</span><b>${heard.length}/${TAPES.length}</b><small>Hermès ${relationOf(state, 'hermes')} · Veilleurs ${relationOf(state, 'watchers')}</small></div>`)}
+    <section class="farm-wood panel tapes-panel"><div><h3>Bandes de 1996</h3><p>Écouter avec L-7 réveille sa mémoire, au prix de son calme.</p></div><button class="button secondary compact" data-action="caisson-tape" ${disabledAttributes(tape)}>ÉCOUTER LA SUIVANTE</button>${tape.available ? '' : `<small class="unavailable">${escapeHtml(tape.reason)}</small>`}
+      ${heard.length ? `<ol class="tape-list">${heard.map((t) => `<li><b>${escapeHtml(t.title)}</b><p>${escapeHtml(t.text)}</p>${explicit && t.explicit ? `<p class="explicit-note">${escapeHtml(t.explicit)}</p>` : ''}</li>`).join('')}</ol>` : ''}</section>
+    <div class="source-grid">${factions}</div>`;
+}
+
 function renderFarmTab() {
   const explicit = explicitEnabled(state);
   const wood = woodAvailability(state);
@@ -1182,7 +1206,7 @@ async function handleAction(element, event) {
       state = createGameState({ operatorName: operator, labName: lab, seed: seed || undefined, difficulty, settings: settingsCache, legacy: prologueModifiers(loadCampaign()), act: pendingAct, flags: campaignFlags(loadCampaign()) });
       pendingAct = 1;
       persist();
-      playCinematic(state.act === 4 ? ACT4_CINEMATIC : state.act === 3 ? ACT3_CINEMATIC : state.act === 2 ? ACT2_CINEMATIC : CINEMATICS.assembly);
+      playCinematic(state.act === 5 ? ACT5_CINEMATIC : state.act === 4 ? ACT4_CINEMATIC : state.act === 3 ? ACT3_CINEMATIC : state.act === 2 ? ACT2_CINEMATIC : CINEMATICS.assembly);
       render();
       audio.success();
       break;
@@ -1348,7 +1372,7 @@ async function handleAction(element, event) {
       break;
     }
     case 'start-act':
-      pendingAct = [2, 3, 4].includes(Number(element.dataset.act)) ? Number(element.dataset.act) : 1;
+      pendingAct = [2, 3, 4, 5].includes(Number(element.dataset.act)) ? Number(element.dataset.act) : 1;
       route = 'setup';
       render();
       break;
@@ -1384,6 +1408,22 @@ async function handleAction(element, event) {
       const explicit = explicitEnabled(state || settingsCache);
       playCinematic({ id: 'prologue-end', title: 'Prologue — Fin', shots: [{ art: ['core', 'setup'], kicker: 'PROLOGUE // FIN', lines: [explicit && outcome.explicit ? outcome.explicit : outcome.text, 'Héritage de campagne : ' + summarizeEffects(outcome.modifiers) + '.'], sfx: 'success' }] }, { force: true });
       render();
+      break;
+    }
+    case 'caisson-tape': {
+      const result = listenTape(state);
+      if (!result.ok) return toast(result.reason, 'danger');
+      persist();
+      render();
+      toast(result.tape.title, 'info');
+      break;
+    }
+    case 'caisson-negotiate': {
+      const result = negotiate(state, element.dataset.id);
+      if (!result.ok) { audio.error(); return toast(result.reason, 'danger'); }
+      persist();
+      render();
+      toast(result.faction.name + ' — ' + result.faction.offer + '.', 'success');
       break;
     }
     case 'farm-source': {

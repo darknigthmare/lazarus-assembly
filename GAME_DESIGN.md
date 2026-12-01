@@ -349,6 +349,26 @@ Cibles npm run sim (stratégie « contrôle ») : Récit au moins 90 %, Protocol
 - **Fins** : Ferme refuge (confiance, discrétion, éthique), Élise et lui (relation d’au moins 25), Halden renaît (drapeau), La Bête (au moins 5 tissus animaux et une agressivité d’au moins 45), Le Cimetière (recherche, éthique négative, meurtres), Les Gendarmes (Élise hostile ou suspicion forte).
 - **Cibles npm run sim (ACT=4)** : Récit « soin » au moins 95 % ; Protocole « soin » au moins 70 % ; Survie « soin » au moins 25 %. La négligence doit échouer.
 
+## 26. Acte V — Le Caisson et fins de campagne (1.15.0)
+
+- **Déblocage** : au moins une fin de l’acte IV. Le sujet s’appelle L-7 par défaut : chaque module remplace une pièce de 1996.
+- **Drapeaux de campagne** (campaignFlags), calculés à partir de la dernière fin de chaque acte :
+  - lazarusAlly : acte I bienveillant ;
+  - revenantsExist : une fuite ou une libération à l’un des actes I à IV ;
+  - haldenReborn : fin farm_transfer ;
+  - surgeon : au moins 3 meurtres cumulés.
+- **Factions** (une négociation par jour, 2 h) :
+  - Hermès : suspicion -12 et recherche -8 ;
+  - Asclépios : +220 crédits, +1 stabilisant, éthique -4 ;
+  - Veilleurs (éthique d’au moins -10) : éthique +4, vivres ;
+  - Revenants (revenantsExist) : -1 stabilisant, empathie et confiance.
+
+  Chaque négociation fait progresser la relation correspondante. Hermès ajoute +3,5 de suspicion par nuit.
+- **Bandes** : 5, une par jour (1,5 h). La bande 4 débloque le choix « Lui faire écouter la bande 4 » face à Gendre.
+- **Nuit du Caisson** : forcée au jour 13 ; la dernière nuit (final_audit) n’existe pas à l’acte V.
+- **Fins de campagne** : Registre (Veilleurs, éthique, noms, bandes), Cité dessous (revenantsExist et relation avec les Revenants), Asclépios (relation, crédits, éthique négative), Halden renaît (haldenReborn), L-7 (confiance, empathie, bandes), Le Chirurgien (surgeon), Opération Valmy (suspicion, hostilité d’Hermès).
+- **Cibles npm run sim (ACT=5)** : Protocole « soin » au moins 85 % ; Protocole « contrôle » au moins 20 % ; la négligence échoue.
+
 ## 16. Extensions envisagées
 
 ### Mise à jour « Deuxième sujet »

@@ -31,7 +31,8 @@ export const COMPOSED_RULES = [
   [/^(.+) installé\.$/, (x) => x + ' installed.'],
   [/^S’occuper de (.+)$/, (x) => 'Look after ' + x],
   [/^Donneur identifié : (.+)\.$/, (x) => 'Donor identified: ' + x + '.'],
-  [/^Identité : (.+)\.$/, (x) => 'Identity: ' + x + '.']
+  [/^Identité : (.+)\.$/, (x) => 'Identity: ' + x + '.'],
+  [/^CAMPAGNE ACHEVÉE — (.+)\. Rejouez n’importe quel acte pour changer l’histoire\.$/, (x) => 'CAMPAIGN COMPLETE — ' + x + '. Replay any act to change the story.']
 ];
 
 export function translateText(text, dict, names = {}, segmented = true) {

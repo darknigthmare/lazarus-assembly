@@ -1,3 +1,4 @@
+import { CAMPAIGN_ENDING_EXPLICIT } from './caisson.js';
 import { FARM_ENDING_EXPLICIT } from './farm.js';
 import { MORGUE_ENDING_EXPLICIT } from './morgue.js';
 // Mode Explicite — couche narrative optionnelle, désactivée par défaut.
@@ -142,6 +143,33 @@ Object.assign(EXPLICIT_EVENTS, {
     subject_choice: 'Il regarde la vieille femme, son masque, ses mains tavelées. Il secoue la tête.' } }
 });
 
+Object.assign(EXPLICIT_EVENTS, {
+  l7_speaks: { body: 'Sa mâchoire, tenue par du fil de fer rouillé, claque à chaque syllabe ; un liquide ambré coule du coin de sa bouche. « Combien de temps j’ai dormi ? »', choices: {
+    truth: 'Il compte sur des doigts dont deux n’ont plus d’ongles. « Anna a quarante ans, alors. »',
+    soft: 'Il hoche la tête ; le fil de fer de sa mâchoire grince. Il ne vous croit qu’à moitié.',
+    silence: 'Il attend, la bouche entrouverte sur des dents brunies, comme en 1996.' } },
+  gendre_alone: { body: 'Le Commandant Gendre descend l’escalier de service, les mains visibles, une photo de Marc Ferral dans sa poche de poitrine. « Je veux voir celui qui l’a tué. »', choices: {
+    show: 'Gendre reste devant le caisson, devant le corps à moitié décomposé qui flotte. « Il a l’air plus vieux que moi. »',
+    tapes: 'Sur la bande, la nuque de Ferral craque contre le caisson. Gendre écoute jusqu’au bout, les mâchoires serrées.',
+    refuse: '« Alors je reviendrai avec d’autres, et des lance-flammes. »' } },
+  asclepios_offer: { body: 'Victor Anselme pose une mallette sur la paillasse, à côté d’un bocal où flotte une main de 1996. « Le protocole, L-7 et vos archives. »', choices: {
+    accept: 'Il compte les billets à côté du bocal, sans le regarder.',
+    stall: '« Prenez votre temps. Lui, en revanche, pourrit. »',
+    refuse: 'Il referme la mallette et tapote le bocal. « Vous le regretterez, et lui aussi. »' } },
+  watchers_gate: { body: 'Une vingtaine de personnes, des bougies, des photos de disparus. Certaines sont des photos d’autopsie, imprimées depuis une fuite d’archives. Sœur Agathe frappe au grillage.', choices: {
+    open: 'Vous reconnaissez trois visages, et sur l’un d’eux, l’oreille que porte votre sujet. Vous le dites.',
+    names: 'Une liste glissée dans le grillage. Une femme reconnaît le nom de son mari et s’effondre sur le gravier.',
+    ignore: 'Les bougies fondent sur les photos jusqu’au matin.' } },
+  wendt_family: { body: 'Les archives donnent une adresse et une photo d’autopsie de 1996 : le visage de Karl Wendt, avant qu’on le découpe. L-7 vous regarde lire.', choices: {
+    letter: 'Il dicte trois lignes ; une couture de sa main lâche sur le papier. Il signe « Papa » dans une tache brune.',
+    visit: 'Anna vient, de nuit. Elle ne regarde ni les coutures ni l’odeur. Elle regarde la façon dont il tient sa tasse.',
+    hide: 'Il trouve l’adresse dans la corbeille, froissée, et la garde contre sa poitrine ouverte.' } },
+  caisson_night: { body: 'Les projecteurs d’Hermès traversent les soupiraux. Dans le caisson, le liquide ambré a viré au brun. L-7 arrache sa perfusion, et le sang de 1996 coule sur le carrelage : « À qui tu me donnes ? »', choices: {
+    open_gates: 'Les caméras filment tout : les bacs, les sacs, les bocaux, et le premier revenant debout au milieu.',
+    revenants_signal: 'Six silhouettes cousues traversent la cour sous les projecteurs, et personne n’ose tirer.',
+    asclepios_truck: 'On le sangle sur un brancard réfrigéré. Il ne se débat pas. Il vous regarde jusqu’à ce que les portes se ferment.' } }
+});
+
 export const EXPLICIT_ENDINGS = {
   collapse: 'Les coutures cèdent l’une après l’autre. La peau se détache par plaques, le NEX noircit dans les veines greffées, et ce qui reste sur la table n’est plus qu’un assemblage de morts qui se défait.',
   raid: 'Les autorités enfoncent la porte. Ils trouvent les bacs, les sacs, les membres refusés étiquetés. Le sujet est sanglé, les mains encore rouges, et devient la pièce à conviction principale.',
@@ -190,7 +218,7 @@ export const EXPLICIT_SURGERY = {
   pulse: 'Le cœur greffé se contracte, s’arrête, puis repart dans un spasme qui arque tout le corps sur la table.'
 };
 
-Object.assign(EXPLICIT_ENDINGS, MORGUE_ENDING_EXPLICIT, FARM_ENDING_EXPLICIT);
+Object.assign(EXPLICIT_ENDINGS, MORGUE_ENDING_EXPLICIT, FARM_ENDING_EXPLICIT, CAMPAIGN_ENDING_EXPLICIT);
 
 export function explicitEnabled(stateOrSettings) {
   const settings = stateOrSettings?.settings || stateOrSettings;

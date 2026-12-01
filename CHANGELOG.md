@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.15.0 — Acte V « Le Caisson » et fins de campagne
+
+- **acte V jouable**, débloqué après une fin de l’acte IV : reconstruction de L-7, le premier revenant de 1996 ; cinématique d’ouverture (la caserne Valmy, les écrans cathodiques, le caisson n° 7) ;
+- **convergence des factions** : une négociation par jour avec la Cellule Hermès, la Fondation Asclépios, les Veilleurs (selon votre éthique) ou les Revenants libres (s’ils existent dans votre campagne) ; relations et effets propres ; Hermès resserre l’étau chaque nuit ;
+- **bandes de 1996** : 5 enregistrements à écouter avec L-7 (une par jour) ; elles révèlent Karl Wendt, sa fille Anna et la mort du technicien Ferral ;
+- 6 événements, dont **la Nuit du Caisson**, forcée au jour 13 (elle remplace la dernière nuit) ; visites d’Anselme, de Sœur Agathe et de Gendre ;
+- **7 fins de campagne** : Le Registre des noms, La Cité dessous, Asclépios, Halden renaît, Opération Valmy, L-7, Le Chirurgien. Elles dépendent des **drapeaux de toute la campagne** : retour de Lazarus, revenants libres, transfert d’Ilse, total des meurtres ;
+- l’écran Campagne signale la campagne achevée et invite à rejouer les actes ;
+- variantes explicites et anglaises complètes ; 95 tests ; axe sans violation ; Chrome sur ordinateur et mobile, FR et EN.
+
 ## 1.14.0 — Acte IV « La Ferme »
 
 - **acte IV jouable**, débloqué après une fin de l’acte III ; cinématique d’ouverture (la route enneigée, Élise au portail, la chambre froide, « À vous de trouver vos morts ») ;

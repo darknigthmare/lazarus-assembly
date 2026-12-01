@@ -1,6 +1,7 @@
 import { TWIN_CONSEQUENCES } from './twins.js';
 import { MORGUE_CONSEQUENCES } from './morgue.js';
 import { FARM_CONSEQUENCES } from './farm.js';
+import { CAMPAIGN_EPILOGUES, CAISSON_RULES } from './caisson.js';
 // Méta-progression de campagne « Les Cinq Corps » (docs/bible/02_STORY.md, 04_SYSTEMS.md §1).
 // Stockage séparé de la sauvegarde de partie : il survit aux nouveaux protocoles.
 
@@ -11,7 +12,7 @@ export const ACTS = [
   { id: 2, title: 'Acte II — Les Jumeaux', place: 'Sous-sol 17 réaménagé', pitch: 'Deux sujets issus du même accident, qui partagent les mêmes souvenirs. Débloqué après une fin de l’acte I.', playable: true, requiresAct: 1 },
   { id: 3, title: 'Acte III — La Morgue', place: 'CHU Saint-Aubert', pitch: 'Un sujet fait de corps que personne n’a réclamés, au cœur d’un hôpital en activité. Débloqué après une fin de l’acte II.', playable: true, requiresAct: 2 },
   { id: 4, title: 'Acte IV — La Ferme', place: 'Ferme Delorme', pitch: 'Plus de marché. Trouver soi-même ses morts, en plein hiver. Débloqué après une fin de l’acte III.', playable: true, requiresAct: 3 },
-  { id: 5, title: 'Acte V — Le Caisson', place: 'Laboratoire LAZARE', pitch: 'Réparer le premier revenant, conservé depuis 1996.', playable: false }
+  { id: 5, title: 'Acte V — Le Caisson', place: 'Laboratoire LAZARE', pitch: 'Réparer le premier revenant, conservé depuis 1996. Toutes les factions convergent. Débloqué après une fin de l’acte IV.', playable: true, requiresAct: 4 }
 ];
 
 // Prologue « La Main » : trois nuits d'observation, puis une décision.
@@ -57,7 +58,8 @@ export const ENDING_CONSEQUENCES = {
   research: 'Le protocole circule. Asclépios a une avance et vous doit une faveur.',
   ...TWIN_CONSEQUENCES,
   ...MORGUE_CONSEQUENCES,
-  ...FARM_CONSEQUENCES
+  ...FARM_CONSEQUENCES,
+  ...Object.fromEntries(Object.entries(CAMPAIGN_EPILOGUES).map(([id, lines]) => [id, lines.join(' ')]))
 };
 
 export function createCampaign() {
@@ -73,7 +75,7 @@ export function sanitizeCampaign(input) {
   base.prologue.outcome = PROLOGUE.outcomes.some((o) => o.id === p.outcome) ? p.outcome : null;
   base.prologue.done = Boolean(base.prologue.outcome);
   base.results = (Array.isArray(input.results) ? input.results : []).filter((r) => r && typeof r.id === 'string' && typeof r.ending === 'string' && Object.hasOwn(ENDING_CONSEQUENCES, r.ending)).slice(-50).map((r) => ({
-    id: r.id.slice(0, 80), act: [2, 3, 4].includes(Number(r.act)) ? Number(r.act) : 1, ending: r.ending, name: String(r.name || '').slice(0, 28), day: Math.max(0, Math.min(99, Number(r.day) || 0)), ethics: Math.max(-100, Math.min(100, Number(r.ethics) || 0))
+    id: r.id.slice(0, 80), act: [2, 3, 4, 5].includes(Number(r.act)) ? Number(r.act) : 1, murders: Math.max(0, Math.min(99, Number(r.murders) || 0)), ending: r.ending, name: String(r.name || '').slice(0, 28), day: Math.max(0, Math.min(99, Number(r.day) || 0)), ethics: Math.max(-100, Math.min(100, Number(r.ethics) || 0))
   }));
   return base;
 }
@@ -104,7 +106,7 @@ export function recordActResult(campaign, state) {
   if (!state?.ending?.id || !Object.hasOwn(ENDING_CONSEQUENCES, state.ending.id)) return { recorded: false, campaign };
   const id = String(state.createdAt || '') + ':' + String(state.seed || '');
   if (campaign.results.some((r) => r.id === id)) return { recorded: false, campaign };
-  campaign.results.push({ id, act: [2, 3, 4].includes(state.act) ? state.act : 1, ending: state.ending.id, name: state.creature?.name || '', day: state.day, ethics: Math.round(state.ethics || 0) });
+  campaign.results.push({ id, act: [2, 3, 4, 5].includes(state.act) ? state.act : 1, murders: Number(state.farm?.murders || 0), ending: state.ending.id, name: state.creature?.name || '', day: state.day, ethics: Math.round(state.ethics || 0) });
   return { recorded: true, campaign };
 }
 
@@ -115,7 +117,19 @@ export function actUnlocked(campaign, act) {
 }
 
 const BENEVOLENT_ACT1 = new Set(['person', 'companion', 'escape', 'release']);
+const FREE_REVENANT_ENDINGS = new Set(['escape', 'release', 'twins_flight', 'morgue_roof', 'morgue_revenants', 'farm_elise', 'farm_beast']);
 export function campaignFlags(campaign) {
-  const act1 = campaign.results.filter((r) => r.act === 1).at(-1);
-  return act1 && BENEVOLENT_ACT1.has(act1.ending) ? { lazarusAlly: true } : {};
+  const flags = {};
+  const last = (act) => campaign.results.filter((r) => r.act === act).at(-1);
+  const act1 = last(1);
+  if (act1 && BENEVOLENT_ACT1.has(act1.ending)) flags.lazarusAlly = true;
+  if ([1, 2, 3, 4].some((act) => FREE_REVENANT_ENDINGS.has(last(act)?.ending))) flags.revenantsExist = true;
+  if (last(4)?.ending === 'farm_transfer') flags.haldenReborn = true;
+  const murders = [1, 2, 3, 4].reduce((sum, act) => sum + (last(act)?.murders || 0), 0);
+  if (murders >= CAISSON_RULES.surgeonMurders) flags.surgeon = true;
+  return flags;
+}
+
+export function campaignComplete(campaign) {
+  return campaign.results.filter((r) => r.act === 5).at(-1) || null;
 }

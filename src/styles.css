@@ -1148,3 +1148,12 @@ html.high-contrast .surface-room rect { stroke:#fff; }
 .source-card.murder { border-color:#ba6f68; }
 .ethics-cost { color:#ba6f68; }
 .farm-wood .surface-check { font-size:.65rem; }
+
+/* Acte V — Caisson */
+.tapes-panel { display:grid; grid-template-columns:1fr auto; }
+.tape-list { grid-column:1 / -1; margin:8px 0 0; padding-left:18px; display:grid; gap:8px; font-size:.66rem; }
+.tape-list p { margin:2px 0 0; }
+.faction-leader { color:#c4aa72; }
+.source-card.locked { opacity:.55; }
+.campaign-complete { padding:10px 12px; border-left:3px solid #c4aa72; background:rgba(196,170,114,.08); font-family:var(--mono, monospace); font-size:.62rem; letter-spacing:.06em; }
+.source-card .action-meta small { font-size:.6rem; display:block; }
