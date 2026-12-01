@@ -325,6 +325,16 @@ Cibles npm run sim (stratégie « contrôle ») : Récit au moins 90 %, Protocol
 - **Fins** : Inséparables, Chœur, Fugue à deux, Duo conditionné, Rapport, Survivant, ainsi que les échecs Effondrement et Raid.
 - **Cibles npm run sim (ACT=2)** : Récit, stratégie « soin », au moins 90 % ; Protocole « soin », au moins 45 % ; Protocole « contrôle », au moins 60 % ; une stratégie de négligence doit échouer.
 
+## 24. Acte III — La Morgue (1.13.0)
+
+- **Déblocage** : au moins une fin de l’acte II. Si la dernière fin de l’acte I était bienveillante (personne, compagnon, fuite, dehors), le drapeau lazarusAlly fait revenir Lazarus.
+- **Surface** : 9 salles reliées par des couloirs. Chaque salle se fouille une fois par nuit, en un aller-retour de 0,5 h plus 0,25 h par salle traversée.
+- **Détection** : le risque de base de la salle, +35 si un agent ou l’infirmière est présent (+22 pour Sorel), +10 s’il est dans une salle voisine, +15 si le sujet vous accompagne. Un déguisement multiplie le total par 0,6 (blouse) ou 0,5 (uniforme), et l’alerte en cours par (1 + alerte/200).
+- **Repéré** : butin divisé par deux, alerte +30 et suspicion +6. À 100 d’alerte, un incident ajoute +15 de suspicion et ramène l’alerte à 40. L’alerte baisse de 20 par jour, et la suspicion monte de +1 par jour (rumeurs de l’hôpital).
+- **Déguisements** : obtenus à la buanderie sans être repéré, ils perdent 20 % d’usure à chaque emploi.
+- **Relations** : Sorel (-100 à 100) ouvre la fin La Complice (relation de 20 ou plus) ou La Légiste parle (relation très négative). La relation avec Lazarus ouvre la fin Les Revenants.
+- **Cibles npm run sim (ACT=3)** : Récit « soin » au moins 85 % ; Protocole « soin » au moins 60 % ; Survie « soin » au moins 30 %. La négligence doit échouer.
+
 ## 16. Extensions envisagées
 
 ### Mise à jour « Deuxième sujet »

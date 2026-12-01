@@ -1104,3 +1104,35 @@ html.explicit-mode .cinematic-art { filter:sepia(.7) hue-rotate(-40deg) saturate
 .duo-actions h3 { font-size:.8rem; margin:0 0 8px; }
 .duo-actions .action-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:10px; }
 @media (max-width:640px) { .duo-actions .action-grid { grid-template-columns:1fr; } }
+
+/* Acte III — Surface (plan de données calculé) */
+.surface-layout { display:grid; grid-template-columns:minmax(0, 1.6fr) minmax(280px, 1fr); gap:14px; }
+@media (max-width:900px) { .surface-layout { grid-template-columns:1fr; } }
+.surface-map { padding:12px; }
+.surface-plan { width:100%; height:auto; display:block; }
+.surface-edge { stroke:#3c4a47; stroke-width:3; }
+.surface-room rect { fill:#0e1415; stroke:#4b5a56; stroke-width:1.5; }
+.surface-room text { fill:#c7d9c5; font-size:9.5px; text-anchor:middle; font-family:var(--mono, monospace); pointer-events:none; }
+.surface-room { cursor:pointer; }
+.surface-room.base rect { stroke:#c4aa72; }
+.surface-room.watched rect { stroke:#ba6f68; stroke-width:2.5; }
+.surface-room.visited rect { fill:#151a1b; opacity:.6; }
+.surface-room.selected rect { stroke:#e8f0e6; stroke-width:3; }
+.surface-room:focus-visible rect { stroke:#fff; stroke-width:3; }
+.surface-guard circle { stroke:#060809; stroke-width:2; }
+.surface-guard.night_guard circle, .dot.night_guard { fill:#ba6f68; background:#ba6f68; }
+.surface-guard.nurse circle, .dot.nurse { fill:#8fa390; background:#8fa390; }
+.surface-guard.sorel circle, .dot.sorel { fill:#c4aa72; background:#c4aa72; }
+.surface-legend { display:flex; gap:16px; list-style:none; padding:6px 0 0; margin:0; font-size:.6rem; color:var(--faint); }
+.surface-legend .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
+.surface-detail { padding:16px; display:grid; gap:8px; align-content:start; }
+.surface-detail p { font-size:.7rem; }
+.surface-stats { display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:.62rem; color:var(--faint); }
+.surface-stats b { color:var(--text); display:block; font-size:.75rem; }
+.surface-loot { color:#c4aa72; }
+.surface-options { display:grid; gap:8px; font-size:.65rem; }
+.surface-options select { margin-left:8px; background:#0b1011; color:inherit; border:1px solid var(--line); padding:6px; min-height:36px; }
+.surface-check { display:flex; gap:8px; align-items:center; min-height:36px; }
+html.high-contrast .surface-room rect { stroke:#fff; }
+.surface-room-list { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.surface-room-list .active { border-color:#e8f0e6; }

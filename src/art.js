@@ -111,8 +111,8 @@ export const ART_FILE_PATHS = Object.freeze([
 
 // Contenu de l’acte II illustré par des images existantes (aucun nouvel asset) : alias explicites.
 export const ART_ALIASES = Object.freeze({
-  events: Object.freeze({ twin_song: 'old_song', twin_bed: 'night_noise', twin_mirror: 'mirror', twin_violence: 'door_test', twin_quarrel: 'gift', one_stabilizer: 'fever' }),
-  endings: Object.freeze({ twins_inseparable: 'companion', twins_choir: 'person', twins_flight: 'escape', twins_conditioned: 'weapon', twins_report: 'research', twins_survivor: 'collapse' })
+  events: Object.freeze({ twin_song: 'old_song', twin_bed: 'night_noise', twin_mirror: 'mirror', twin_violence: 'door_test', twin_quarrel: 'gift', one_stabilizer: 'fever', night_round: 'night_noise', grieving_family: 'neighbor', sorel_drawer: 'investigation', residual_waking: 'fever', curious_intern: 'memory_fragment', badge_revoked: 'final_audit' }),
+  endings: Object.freeze({ twins_inseparable: 'companion', twins_choir: 'person', twins_flight: 'escape', twins_conditioned: 'weapon', twins_report: 'research', twins_survivor: 'collapse', morgue_named: 'person', morgue_accomplice: 'companion', morgue_drawer: 'research', morgue_roof: 'release', morgue_revenants: 'escape', morgue_denounced: 'raid' })
 });
 
 export function artFor(group, id, fallback = '') {

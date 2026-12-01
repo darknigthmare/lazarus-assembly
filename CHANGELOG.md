@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.13.0 — Acte III « La Morgue »
+
+- **acte III jouable**, débloqué après une fin de l’acte II ; cinématique d’ouverture (l’incendie du Sous-sol 17, le badge, les 48 tiroirs) ;
+- **système Surface** : plan de nuit du CHU (9 salles reliées), rondes horaires de 3 membres du personnel (agent de sécurité, infirmière de nuit, Dr Sorel), prévision de détection, déguisements récupérés à la buanderie (blouse, uniforme d’entretien, usure à l’emploi), sujet accompagné (butin ×1,4, détection +15), jauge d’alerte et incidents de sécurité. Les sorties en ville sont remplacées par l’hôpital ;
+- le plan est un graphique de données calculé (SVG), doublé d’une liste de boutons accessible ; aucun nouvel asset bitmap ;
+- **personnages** : Dr Nadia Sorel (2 scènes et une jauge de relation), Commandant Gendre (Cellule Hermès), et **retour de Lazarus** si l’acte I s’est terminé avec bienveillance ;
+- 6 événements (la ronde de trois heures, la famille en larmes, Sorel ouvre le tiroir, un corps se réveille, l’interne curieux, le badge révoqué) et 6 fins (Les Noms rendus, La Complice, Le Tiroir, Par les toits, Les Revenants, La Légiste parle), toutes avec leurs variantes explicites, anglaises, épilogues et conséquences ;
+- équilibrage par simulation (ACT=3) ; 82 tests ; axe sans violation ; Chrome sur ordinateur et mobile, FR et EN.
+
 ## 1.12.0 — Acte II « Les Jumeaux » et anglais complet
 
 ### Acte II jouable

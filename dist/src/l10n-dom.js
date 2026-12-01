@@ -2,7 +2,7 @@
 // Les nombres et les noms propres de la partie sont normalisés en jetons ({n}, {name}…)
 // pour qu’une même entrée couvre toutes les valeurs dynamiques.
 
-const SKIP = new Set(['SCRIPT', 'STYLE', 'INPUT', 'TEXTAREA', 'OPTION']);
+const SKIP = new Set(['SCRIPT', 'STYLE', 'INPUT', 'TEXTAREA']);
 const ATTRS = ['aria-label', 'title', 'placeholder', 'alt'];
 const NUMBER = /-?\d+(?:[.,]\d+)?/g;
 

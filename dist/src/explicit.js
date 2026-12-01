@@ -1,3 +1,4 @@
+import { MORGUE_ENDING_EXPLICIT } from './morgue.js';
 // Mode Explicite — couche narrative optionnelle, désactivée par défaut.
 // Elle ne modifie aucune règle : seules les descriptions changent.
 // La biologie NEX reste fictive ; aucun texte ne décrit une procédure réelle.
@@ -82,6 +83,33 @@ Object.assign(EXPLICIT_EVENTS, {
     harvest: 'Vous prélevez sur l’autre, encore conscient, assez de tissu pour réparer le premier. Il ne crie pas. Il fixe son jumeau.' } }
 });
 
+Object.assign(EXPLICIT_EVENTS, {
+  night_round: { body: 'Une lampe torche balaie la porte vitrée. Le sujet est debout entre deux tiroirs ouverts, un sac mortuaire déchiré à ses pieds, les mains poisseuses de fluide de conservation.', choices: {
+    drawer: 'Il entre dans le froid, nu, à côté d’un corps qui n’a pas été réclamé. Vous refermez. Il frappe une fois, doucement, puis plus rien.',
+    sheet: 'Un corps de plus sur un brancard, sous un drap qui colle à ses sutures humides. Il ne respire plus pendant quatre minutes.',
+    talk: 'Vous parlez d’une levée de corps tardive, les manches encore tachées. Le gardien regarde vos poignets, puis note l’heure.' } },
+  grieving_family: { body: 'Une femme demande à voir son frère, mort mardi. Le tiroir 22 contient ce qui reste de lui, sans le bras gauche, que porte votre sujet.', choices: {
+    lie: 'Elle signe le formulaire de transfert. Le bras de son frère, à trois mètres d’elle, se crispe derrière la porte.',
+    show: 'Vous bourrez la manche vide de compresses et drapez le moignon. Elle embrasse le front froid sans rien remarquer.',
+    subject: 'À travers la vitre, la main gauche du sujet se lève, la main de son frère, avec la cicatrice qu’elle connaît par cœur. Elle hurle.' } },
+  sorel_drawer: { body: 'Le Dr Sorel tire le tiroir 31. Vide, à part un fil de suture et une flaque rosée sur l’inox. « Il y avait un homme dedans hier. »', choices: {
+    truth: 'Elle regarde la flaque, puis vous. « Montrez-moi. » Ses mains tremblent quand elle enfile ses gants.',
+    cover: 'Elle essuie la flaque avec une compresse, la sent, et la garde dans un sachet.',
+    threat: 'Elle vomit dans l’évier de la salle d’autopsie, puis signe. Elle ne vous regarde plus jamais en face.' } },
+  residual_waking: { body: 'Dans le tiroir 9, un corps non réclamé ouvre la mâchoire et la referme, encore et encore. Les traces de NEX dans le circuit de froid ont suffi à réveiller des nerfs morts.', choices: {
+    end: 'Vous sectionnez la moelle au scalpel. La mâchoire s’arrête au milieu d’un mouvement. Le sujet a tout regardé.',
+    study: 'Vingt minutes de mesures pendant que les dents claquent contre l’inox. Le sujet frappe la vitre jusqu’à s’ouvrir les phalanges.',
+    subject_calm: 'Le sujet prend la main froide, gluante, jusqu’à ce qu’elle cesse de se refermer sur la sienne.' } },
+  curious_intern: { body: 'Un interne vous a vu sortir de la pharmacie avec un sac qui gouttait. Il pose des questions faussement anodines à la cafétéria.', choices: {
+    friend: 'Une histoire de conservation des tissus, avec des détails assez écœurants pour qu’il cesse de demander.',
+    report: 'Il est suspendu pour vol. Vous retrouvez sa blouse, avec son nom, dans votre casier : utile.',
+    ignore: 'Il continue de poser ses questions, et de regarder vos ongles.' } },
+  badge_revoked: { body: 'Votre badge clignote rouge au portique. Sur l’écran du vigile, une capture de vous poussant un chariot d’où dépasse un pied.', choices: {
+    sorel_badge: 'Son badge, encore tiède de sa poche. Si elle tombe, elle tombe avec vous.',
+    roof_route: 'Plus long, plus froid : le sujet laisse des lambeaux de peau gelée sur la rambarde.',
+    forge: 'Une photo, du câblage, et la puce d’un badge pris sur un corps de la chambre froide.' } }
+});
+
 export const EXPLICIT_ENDINGS = {
   collapse: 'Les coutures cèdent l’une après l’autre. La peau se détache par plaques, le NEX noircit dans les veines greffées, et ce qui reste sur la table n’est plus qu’un assemblage de morts qui se défait.',
   raid: 'Les autorités enfoncent la porte. Ils trouvent les bacs, les sacs, les membres refusés étiquetés. Le sujet est sanglé, les mains encore rouges, et devient la pièce à conviction principale.',
@@ -129,6 +157,8 @@ export const EXPLICIT_SURGERY = {
   seal: 'L’aiguille courbe traverse deux peaux d’âges différents ; chaque point resserre une frontière entre deux morts.',
   pulse: 'Le cœur greffé se contracte, s’arrête, puis repart dans un spasme qui arque tout le corps sur la table.'
 };
+
+Object.assign(EXPLICIT_ENDINGS, MORGUE_ENDING_EXPLICIT);
 
 export function explicitEnabled(stateOrSettings) {
   const settings = stateOrSettings?.settings || stateOrSettings;

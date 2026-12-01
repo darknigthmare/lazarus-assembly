@@ -12,6 +12,7 @@ import {
   SLOT_DEFS,
   UPGRADES
 } from './data.js';
+import { MORGUE_RULES, ROOMS, GUARDS, DISGUISES } from './morgue.js';
 import { TWIN_ACTIONS, TWIN_KEYS, TWIN_RULES } from './twins.js';
 import { NPC_TOPICS, DIALOGUE_RULES, DIALOGUE_TOPICS, createDialogueState, dialogueStage, sanitizeDialogue } from './dialogue.js';
 import { DONOR_FRAGMENTS, IDENTITY_RULES, IDENTITY_STANCES, createIdentityState, sanitizeIdentity } from './identity.js';
@@ -247,7 +248,9 @@ export function createGameState(options = {}) {
     identity: createIdentityState(),
     dialogue: createDialogueState(),
     legacy: sanitizeLegacy(options.legacy),
-    act: Number(options.act) === 2 ? 2 : 1,
+    act: [2, 3].includes(Number(options.act)) ? Number(options.act) : 1,
+    flags: sanitizeFlags(options.flags),
+    surface: Number(options.act) === 3 ? createSurfaceState() : null,
     twin: null,
     settings,
     ui: {
@@ -493,6 +496,10 @@ export function finalizeSurgery(state, creatureName, twinName) {
   const compatibility = calculateCompatibility(parts);
   const quality = state.surgery.quality || compatibility;
   state.creature = createCreature(parts, compatibility, quality, creatureName);
+  if (state.act === 3) {
+    state.credits = round(state.credits + MORGUE_RULES.awakeningGrant, 1);
+    addLog(state, 'Le Dr Sorel ne vous a pas encore remarqué. ORPHÉE verse ' + MORGUE_RULES.awakeningGrant + ' crédits pour « frais de service ».', 'system');
+  }
   if (state.act === 2) {
     state.twin = createTwin(state, quality, twinName);
     state.credits = round(state.credits + TWIN_RULES.awakeningGrant, 1);
@@ -755,6 +762,12 @@ export function processNewDay(state) {
   state.creature.needs.stress = clamp(state.creature.needs.stress - (state.upgrades?.audioRig ? 3 : 1));
   state.missions = generateDailyMissions(state);
   if (twinAlive(state)) processTwinDay(state);
+  if (state.surface) {
+    state.surface.alert = clamp(state.surface.alert - MORGUE_RULES.alertDailyDecay);
+    state.surface.visited = {};
+    // Un hôpital en activité : le personnel remarque toujours un peu plus (rumeurs, registres).
+    applyEffects(state, { suspicion: MORGUE_RULES.dailySuspicion * difficultyProfile(state).suspicionMultiplier });
+  }
   state.dailySummary = buildDailySummary(state, `Début du jour ${state.day}`);
 
   const stable = state.creature.needs.tissue >= 45 && state.creature.needs.infection <= 45 && state.creature.needs.stress <= 70;
@@ -803,6 +816,7 @@ export function missionAvailability(state, missionOrId, approachOrId = 'careful'
     ? APPROACHES.find((item) => item.id === approachOrId)
     : approachOrId;
   if (!mission) return { available: false, reason: 'Mission introuvable.' };
+  if (state.act === 3) return { available: false, reason: 'À l’acte III, l’hôpital est votre seul terrain : utilisez le plan de nuit.' };
   if (!approach) return { available: false, reason: 'Approche inconnue.' };
   if (state.phase !== 'raising') return { available: false, reason: 'Aucune sortie n’est possible maintenant.' };
   if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
@@ -1011,6 +1025,7 @@ export function eventChoiceAvailability(state, eventOrId, choiceOrId) {
   if (!event || !choice) return { available: false, reason: 'Choix introuvable.' };
   if (state.pendingEvent?.id !== event.id) return { available: false, reason: 'Cet événement n’est plus actif.' };
   if (!canAfford(state, choice.costs)) return { available: false, reason: costReason(state, choice.costs) };
+  if (choice.requiresRelation && !relationMet(state, choice.requiresRelation)) return { available: false, reason: 'Relation insuffisante.' };
   return { available: true, reason: '' };
 }
 
@@ -1021,6 +1036,7 @@ export function resolveEventChoice(state, choiceId) {
   if (!availability.available) return { ok: false, reason: availability.reason };
   payCosts(state, choice.costs);
   const effects = applyEffects(state, choice.effects);
+  applyRelations(state, choice.relation);
   state.eventsSeen.push(event.id);
   state.eventHistory.unshift({ day: state.day, hour: state.hour, eventId: event.id, title: event.title, choiceId, choiceLabel: choice.label, effects: clone(effects) });
   state.pendingEvent = null;
@@ -1079,6 +1095,7 @@ export function evaluateFailure(state) {
 export function campaignOptions(state) {
   if (!state.creature || state.day < CAMPAIGN_DAYS) return [];
   if (state.act === 2) return twinCampaignOptions(state);
+  if (state.act === 3) return morgueCampaignOptions(state);
   const c = state.creature;
   const effectiveActions = Number(state.stats.effectiveActions ?? state.stats.actions ?? 0);
   const personScore = c.attributes.cognition * 0.27 + c.attributes.empathy * 0.25 + c.personality.trust * 0.22 + c.attributes.mobility * 0.12 + state.ethics * 0.14;
@@ -1672,7 +1689,9 @@ export function sanitizeState(input) {
   };
   state.dialogue = sanitizeDialogue(input.dialogue);
   state.legacy = sanitizeLegacy(input.legacy);
-  state.act = Number(input.act) === 2 ? 2 : 1;
+  state.act = [2, 3].includes(Number(input.act)) ? Number(input.act) : 1;
+  state.flags = sanitizeFlags(input.flags);
+  state.surface = state.act === 3 ? sanitizeSurface(input.surface) : null;
   state.twin = state.act === 2 && state.creature ? sanitizeTwin(input.twin, state) : null;
   state.identity = sanitizeIdentity(input.identity, SLOT_DEFS.map((slot) => slot.id));
   state.log = sanitizeLog(input.log, base.log);
@@ -1845,6 +1864,9 @@ function topicEligible(state, topic) {
   }
   if (topic.requiresAny && !topic.requiresAny.some((req) => Object.entries(req).every(([key, min]) => getStatValue(state, key) >= min))) return false;
   if (topic.requiresIdentity && (state.identity?.revealed?.length || 0) < topic.requiresIdentity) return false;
+  if (topic.act && (state.act || 1) !== topic.act) return false;
+  if (topic.requiresFlag && !state.flags?.[topic.requiresFlag]) return false;
+  if (topic.requiresRelation && !relationMet(state, topic.requiresRelation)) return false;
   return true;
 }
 
@@ -1904,8 +1926,7 @@ export function dialogueReply(state, topicId, nodeId, replyId) {
   if (!replyCheck.available) return { ok: false, reason: replyCheck.reason };
   if (reply.costs) payCosts(state, reply.costs);
   applyEffects(state, reply.effects || {});
-  state.dialogue.relations ||= {};
-  for (const [npc, delta] of Object.entries(reply.relation || {})) state.dialogue.relations[npc] = clamp((state.dialogue.relations[npc] || 0) + delta, -100, 100);
+  applyRelations(state, reply.relation);
   if ((reply.effects?.ethics || 0) > 0) state.stats.compassionateActions += 1;
   if ((reply.effects?.ethics || 0) < 0) state.stats.coerciveActions += 1;
   if (reply.next && topic.nodes[reply.next]) return { ok: true, nextNode: reply.next, reply };
@@ -2102,4 +2123,166 @@ function sanitizeTwin(input, state) {
     dead: input.dead ? other.id : null,
     deadName: safeText(input.deadName, '', 28)
   };
+}
+
+// --- Relations, drapeaux de campagne -----------------------------------------
+
+export function relationOf(state, npc) {
+  return Number(state.dialogue?.relations?.[npc] || 0);
+}
+
+function relationMet(state, requirements = {}) {
+  return Object.entries(requirements).every(([npc, min]) => (min >= 0 ? relationOf(state, npc) >= min : relationOf(state, npc) <= min));
+}
+
+function applyRelations(state, deltas) {
+  if (!deltas) return;
+  state.dialogue ||= createDialogueState();
+  state.dialogue.relations ||= {};
+  for (const [npc, delta] of Object.entries(deltas)) state.dialogue.relations[npc] = clamp((state.dialogue.relations[npc] || 0) + delta, -100, 100);
+}
+
+const FLAG_KEYS = ['lazarusAlly'];
+function sanitizeFlags(input) {
+  const out = {};
+  if (isRecord(input)) for (const key of FLAG_KEYS) if (input[key] === true) out[key] = true;
+  return out;
+}
+
+// --- Acte III : Surface (CHU de nuit) ---------------------------------------
+
+export function createSurfaceState() {
+  return { alert: 0, disguises: {}, visited: {}, incidents: 0 };
+}
+
+function sanitizeSurface(input) {
+  const base = createSurfaceState();
+  if (!isRecord(input)) return base;
+  base.alert = round(finiteNumber(input.alert, 0, 0, 100), 1);
+  base.incidents = finiteInteger(input.incidents, 0, 0, 1000);
+  for (const id of Object.keys(DISGUISES)) { const wear = Number(input.disguises?.[id]); if (Number.isFinite(wear) && wear > 0) base.disguises[id] = clamp(wear); }
+  for (const room of ROOMS) if (input.visited?.[room.id] === true) base.visited[room.id] = true;
+  return base;
+}
+
+export function guardPositions(hour) {
+  const h = ((Number(hour) % 24) + 24) % 24;
+  return GUARDS.map((guard) => {
+    let room = guard.route[guard.route.length - 1][1];
+    for (const [start, id] of guard.route) if (h >= start) room = id;
+    return { id: guard.id, name: guard.name, room };
+  });
+}
+
+export function roomDistance(from, to) {
+  if (from === to) return 0;
+  const seen = new Set([from]); let frontier = [from]; let depth = 0;
+  while (frontier.length) {
+    depth += 1;
+    const next = [];
+    for (const id of frontier) for (const link of ROOMS.find((r) => r.id === id)?.links || []) {
+      if (link === to) return depth;
+      if (!seen.has(link)) { seen.add(link); next.push(link); }
+    }
+    frontier = next;
+  }
+  return Infinity;
+}
+
+export function surfaceForecast(state, roomId, options = {}) {
+  const room = ROOMS.find((r) => r.id === roomId);
+  if (!room || room.base) return null;
+  const travel = 0.5 + roomDistance('morgue', roomId) * 0.25;
+  const arrival = (state.hour + travel) % 24;
+  const guards = guardPositions(arrival);
+  let detection = Number(room.risk || 0);
+  for (const g of guards) {
+    if (g.room === roomId) detection += g.id === 'sorel' ? 22 : 35;
+    else if ((ROOMS.find((r) => r.id === roomId)?.links || []).includes(g.room)) detection += 10;
+  }
+  if (options.withSubject) detection += MORGUE_RULES.subjectDetection;
+  const disguise = options.disguise && (state.surface?.disguises?.[options.disguise] || 0) > 0 ? DISGUISES[options.disguise] : null;
+  if (disguise) detection *= disguise.factor;
+  detection *= 1 + (state.surface?.alert || 0) / 200;
+  return { room, travel: round(travel * 2, 2), arrival: round(arrival, 2), guards: guards.filter((g) => g.room === roomId), detection: round(clamp(detection), 0), disguise };
+}
+
+export function surfaceAvailability(state, roomId, options = {}) {
+  if (state.act !== 3 || !state.surface) return { available: false, reason: 'Le plan de nuit n’existe qu’à l’acte III.' };
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  const room = ROOMS.find((r) => r.id === roomId);
+  if (!room || room.base) return { available: false, reason: 'Destination inconnue.' };
+  if (state.surface.visited[roomId]) return { available: false, reason: 'Déjà fouillée cette nuit.' };
+  if (options.withSubject && state.creature.needs.fatigue >= 85) return { available: false, reason: 'Le sujet est trop épuisé.' };
+  if (options.disguise && !(state.surface.disguises[options.disguise] > 0)) return { available: false, reason: 'Déguisement indisponible : passez par la buanderie.' };
+  return { available: true, reason: '' };
+}
+
+export function surfaceVisit(state, roomId, options = {}) {
+  const availability = surfaceAvailability(state, roomId, options);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const forecast = surfaceForecast(state, roomId, options);
+  const room = forecast.room;
+  const detected = stateRandom(state, 'surface:' + state.day + ':' + roomId) * 100 < forecast.detection;
+  const rewards = {};
+  for (const [key, range] of Object.entries(room.loot || {})) {
+    const [min, max] = range;
+    let amount = min + Math.floor(stateRandom(state, 'loot:' + roomId + ':' + key) * (max - min + 1));
+    if (options.withSubject) amount = Math.round(amount * MORGUE_RULES.subjectLootBonus);
+    if (detected) amount = Math.floor(amount / 2);
+    if (amount > 0) rewards[key] = amount;
+  }
+  applyEffects(state, rewards);
+  for (const id of room.disguises || []) if (!detected) state.surface.disguises[id] = 100;
+  if (options.disguise && state.surface.disguises[options.disguise]) {
+    state.surface.disguises[options.disguise] = clamp(state.surface.disguises[options.disguise] - MORGUE_RULES.disguiseWear);
+    if (state.surface.disguises[options.disguise] <= 0) delete state.surface.disguises[options.disguise];
+  }
+  let incident = false;
+  if (detected) {
+    state.surface.alert = clamp(state.surface.alert + MORGUE_RULES.alertPerDetection);
+    applyEffects(state, { suspicion: MORGUE_RULES.detectionSuspicion * difficultyProfile(state).suspicionMultiplier });
+    if (state.surface.alert >= MORGUE_RULES.incidentThreshold) {
+      incident = true;
+      state.surface.alert = 40;
+      state.surface.incidents += 1;
+      applyEffects(state, { suspicion: MORGUE_RULES.incidentSuspicion });
+      addLog(state, 'Incident de sécurité au CHU : la direction ouvre une enquête interne.', 'danger');
+    }
+  }
+  if (options.withSubject) { applyEffects(state, { stress: detected ? 10 : 4, perception: 0.8, mobility: 0.6, trust: detected ? -2 : 1 }); noteAttention(state, 1); }
+  state.surface.visited[roomId] = true;
+  state.stats.actions += 1;
+  if (!detected) state.stats.successfulMissions += 1; else state.stats.failedMissions += 1;
+  addLog(state, room.label + (detected ? ' : repéré. ' : ' : passage discret. ') + (summarizeRewards(rewards) || 'Rien de récupérable') + '.', detected ? 'danger' : 'mission');
+  const timeResult = advanceTime(state, forecast.travel);
+  checkMilestones(state);
+  return { ok: true, room, detected, incident, rewards, forecast, ...timeResult };
+}
+
+function morgueCampaignOptions(state) {
+  const c = state.creature;
+  const sorel = relationOf(state, 'sorel');
+  const alert = state.surface?.alert || 0;
+  const revealed = state.identity?.revealed?.length || 0;
+  const ethicsPos = Math.max(0, state.ethics); const ethicsNeg = Math.max(0, -state.ethics);
+  const defs = [
+    { id: 'morgue_named', score: revealed * 5 + ethicsPos * 0.6 + c.personality.trust * 0.25 + c.attributes.empathy * 0.15, threshold: 45, reason: 'Donneurs identifiés, éthique et confiance.' },
+    { id: 'morgue_accomplice', score: Math.max(0, sorel) * 0.6 + c.personality.trust * 0.2 + (100 - state.suspicion) * 0.2, threshold: 40, needs: sorel >= 20, lock: 'Exige une relation d’au moins 20 avec le Dr Sorel.', reason: 'Le Dr Sorel vous fait confiance.' },
+    { id: 'morgue_drawer', score: state.research * 0.3 + c.attributes.obedience * 0.35 + ethicsNeg * 0.35, threshold: 38, reason: 'Obéissance, recherche et méthodes froides.' },
+    { id: 'morgue_roof', score: c.attributes.mobility * 0.3 + c.attributes.cognition * 0.2 + c.attributes.perception * 0.2 + (100 - alert) * 0.3, threshold: 46, reason: 'Autonomie et faible alerte dans l’hôpital.' },
+    { id: 'morgue_revenants', score: c.personality.trust * 0.3 + c.attributes.empathy * 0.3 + Math.max(0, relationOf(state, 'lazarus')) * 0.8 + c.attributes.cognition * 0.1, threshold: 40, needs: Boolean(state.flags?.lazarusAlly) && relationOf(state, 'lazarus') > 0, lock: 'Exige le retour de Lazarus (fin bienveillante de l’acte I) et son alliance.', reason: 'Lazarus et les Revenants libres.' },
+    { id: 'morgue_denounced', score: Math.max(0, -sorel) * 0.8 + state.suspicion * 0.3, threshold: 40, reason: 'Le Dr Sorel s’est retournée contre vous.' }
+  ];
+  const usable = defs.filter((d) => d.needs !== false);
+  const qualified = usable.some((d) => d.score >= d.threshold && d.id !== 'morgue_denounced');
+  const pool = usable.filter((d) => d.id !== 'morgue_denounced');
+  const fallbackId = qualified ? null : pool.reduce((best, d) => (d.score / d.threshold > best.score / best.threshold ? d : best), pool[0]).id;
+  return defs.map((d) => {
+    const allowed = d.needs !== false;
+    const available = allowed && (d.score >= d.threshold || d.id === fallbackId);
+    return { ...clone(ENDINGS[d.id]), id: d.id, score: round(d.score, 1), available, fallback: d.id === fallbackId,
+      reason: !allowed ? d.lock : d.score >= d.threshold ? d.reason : d.id === fallbackId ? d.reason + ' Aucun arc n’a franchi son seuil ; cette orientation reste la plus aboutie.' : d.reason + ' Score requis ' + d.threshold + ', actuel ' + round(d.score) + '.' };
+  });
 }

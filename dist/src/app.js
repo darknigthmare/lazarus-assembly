@@ -3,6 +3,9 @@ import { LOCALES, writeLocale } from './i18n.js';
 import { translateTree } from './l10n-dom.js';
 import { EN_UI } from './locales/en-ui.js';
 import { TWIN_ACTIONS, ACT2_CINEMATIC } from './twins.js';
+import { ROOMS, DISGUISES, ACT3_CINEMATIC } from './morgue.js';
+import { guardPositions, surfaceForecast, surfaceAvailability, surfaceVisit, relationOf, summarizeRewards } from './logic.js';
+import { campaignFlags } from './campaign.js';
 import { switchTwin, twinActionAvailability, performTwinAction, twinAlive } from './logic.js';
 import { actUnlocked } from './campaign.js';
 import { ACTS, PROLOGUE, ENDING_CONSEQUENCES, loadCampaign, saveCampaign, prologueModifiers, prologueTally, recordActResult } from './campaign.js';
@@ -89,6 +92,7 @@ const modalRoot = document.querySelector('#modal-root');
 const INTRO_SEEN_KEY = 'lazarus-assembly-intro-seen-v1';
 let activeCinematic = null;
 let pendingAct = 1;
+let surfaceOptions = { disguise: '', withSubject: false, room: '' };
 let activePrologue = null;
 let campaignCache = loadCampaign();
 let activeDialogue = null;
@@ -434,7 +438,7 @@ function renderSetup() {
       <button class="back-button" data-action="go-title">Retour</button>
       <div class="setup-copy">
         <p class="eyebrow">OUVERTURE D’UN DOSSIER CLANDESTIN</p>
-        <h1>${pendingAct === 2 ? 'Acte II — Les Jumeaux' : 'Initialiser le protocole'}</h1>
+        <h1>${pendingAct === 3 ? 'Acte III — La Morgue' : pendingAct === 2 ? 'Acte II — Les Jumeaux' : 'Initialiser le protocole'}</h1>
         <p>Votre identité n’a qu’une fonction narrative. Le laboratoire et le sujet seront sauvegardés sur cet appareil.</p>
       </div>
       <form id="setup-form" class="setup-form" autocomplete="off">
@@ -481,7 +485,7 @@ function renderAssembly() {
 
     <section class="assembly-layout">
       <aside class="module-sidebar">
-        ${state.act === 2 ? '<p class="twin-banner">LOT JUMELÉ — vous assemblez le premier sujet ; le second sera composé automatiquement à partir des modules voisins du même accident.</p>' : ''}<div class="panel-heading"><p class="eyebrow">ANATOMIE MODULAIRE</p><h2>Neuf décisions</h2><span>${selectedParts.length}/9 acquis</span></div>
+        ${state.act === 3 ? '<p class="twin-banner">CHU SAINT-AUBERT — les modules proviennent des onze tiroirs non réclamés de la chambre mortuaire.</p>' : ''}${state.act === 2 ? '<p class="twin-banner">LOT JUMELÉ — vous assemblez le premier sujet ; le second sera composé automatiquement à partir des modules voisins du même accident.</p>' : ''}<div class="panel-heading"><p class="eyebrow">ANATOMIE MODULAIRE</p><h2>Neuf décisions</h2><span>${selectedParts.length}/9 acquis</span></div>
         <nav class="slot-list" aria-label="Modules corporels">
           ${SLOT_DEFS.map((slot, index) => {
             const part = parts[slot.id];
@@ -784,6 +788,7 @@ function renderApproachCard(mission, approach) {
 }
 
 function renderCityTab() {
+  if (state.act === 3) return renderSurfaceTab();
   const mission = selectedMission();
   const exposure = state.suspicion < 35 ? 'Couverture crédible' : state.suspicion < 70 ? 'Anomalies remarquées' : 'Enquête probable';
   const missionPlan = mission
@@ -1033,6 +1038,31 @@ function renderDialogueModal() {
   return modalFrame(content, { size: 'medium', closable: false });
 }
 
+function renderSurfaceTab() {
+  const s = state.surface;
+  const guards = guardPositions(state.hour);
+  const roomById = Object.fromEntries(ROOMS.map((room) => [room.id, room]));
+  const edges = [];
+  for (const room of ROOMS) for (const link of room.links) if (room.id < link) edges.push([room, roomById[link]]);
+  const selected = roomById[surfaceOptions.room] && !roomById[surfaceOptions.room].base ? roomById[surfaceOptions.room] : null;
+  const explicit = explicitEnabled(state);
+  const plan = `<svg class="surface-plan" viewBox="-10 0 690 400" role="img" aria-label="Plan de nuit du CHU : salles, couloirs et positions du personnel à ${formatGameTime(state)}">
+    ${edges.map(([a, b]) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="surface-edge"/>`).join('')}
+    ${ROOMS.map((room) => { const visited = s.visited[room.id]; const watched = guards.some((g) => g.room === room.id); return `<g class="surface-room ${room.base ? 'base' : ''} ${visited ? 'visited' : ''} ${watched ? 'watched' : ''} ${selected?.id === room.id ? 'selected' : ''}" data-action="surface-room" data-room="${room.id}"><rect x="${room.x - 60}" y="${room.y - 22}" width="120" height="44" rx="4"/><text x="${room.x}" y="${room.y + 4}">${escapeHtml(room.label)}</text></g>`; }).join('')}
+    ${guards.map((g, i) => { const room = roomById[g.room]; return `<g class="surface-guard ${g.id}"><circle cx="${room.x - 40 + i * 14}" cy="${room.y - 30}" r="6"/><title>${escapeHtml(g.name)}</title></g>`; }).join('')}
+  </svg>`;
+  const disguiseChoices = [['', 'Aucun']].concat(Object.entries(DISGUISES).filter(([id]) => s.disguises[id] > 0).map(([id, d]) => [id, d.label + ' (' + Math.round(s.disguises[id]) + ' %)']));
+  const forecast = selected ? surfaceForecast(state, selected.id, surfaceOptions) : null;
+  const availability = selected ? surfaceAvailability(state, selected.id, surfaceOptions) : { available: false, reason: 'Choisissez une salle sur le plan.' };
+  const detail = selected ? `<section class="surface-detail panel"><p class="eyebrow">DESTINATION</p><h3>${escapeHtml(selected.label)}</h3><p>${escapeHtml(selected.description)}</p>${explicit && selected.explicit ? `<p class="explicit-note">${escapeHtml(selected.explicit)}</p>` : ''}
+      <div class="surface-stats"><span>Trajet <b>${formatDuration(forecast.travel)}</b></span><span>Arrivée <b>${formatGameTime(state.day * 24 + forecast.arrival)}</b></span><span>Détection <b>${forecast.detection} %</b></span><span>Présents <b>${forecast.guards.length ? escapeHtml(forecast.guards.map((g) => g.name).join(', ')) : 'personne'}</b></span></div>
+      <p class="surface-loot">Butin possible : ${escapeHtml(Object.keys(selected.loot || {}).map((k) => humanizeStat(k)).join(', ') || 'rien')}${selected.disguises ? ' · déguisements' : ''}</p>
+      <div class="surface-options"><label>Déguisement <select data-surface="disguise">${disguiseChoices.map(([id, label]) => `<option value="${id}" ${surfaceOptions.disguise === id ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select></label><label class="surface-check"><input type="checkbox" data-surface="withSubject" ${surfaceOptions.withSubject ? 'checked' : ''}/> Emmener ${escapeHtml(state.creature.name)} (butin ×1,4, détection +15)</label></div>
+      <button class="button primary" data-action="surface-go" ${disabledAttributes(availability)}>Y ALLER</button>${availability.available ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</section>` : `<section class="surface-detail panel"><p>Choisissez une salle sur le plan. Les points indiquent le personnel de nuit à l’heure actuelle ; ses rondes changent d’heure en heure.</p></section>`;
+  return `${tabHeading('CHU SAINT-AUBERT // NUIT', 'Se déplacer sans être vu', 'Chaque salle se fouille une fois par nuit. Les rondes suivent un horaire : attendez le bon moment, déguisez-vous, ou passez seul.', `<div class="tab-score"><span>Alerte</span><b>${Math.round(s.alert)} %</b><small>${s.incidents} incident(s) · Sorel ${relationOf(state, 'sorel')}</small></div>`)}
+    <div class="surface-layout"><section class="surface-map panel">${plan}<div class="surface-room-list">${ROOMS.filter((room) => !room.base).map((room) => `<button class="button secondary compact ${selected?.id === room.id ? 'active' : ''}" data-action="surface-room" data-room="${room.id}" ${s.visited[room.id] ? 'aria-disabled="true"' : ''}>${escapeHtml(room.label)}${guards.some((g) => g.room === room.id) ? ' •' : ''}</button>`).join('')}</div><ul class="surface-legend"><li><i class="dot night_guard"></i>Agent de sécurité</li><li><i class="dot nurse"></i>Infirmière de nuit</li><li><i class="dot sorel"></i>Dr Sorel</li></ul></section>${detail}</div>`;
+}
+
 function renderTwinCard() {
   const t = state.twin;
   if (!twinAlive(state)) return `<section class="status-section twin-card"><div class="status-title"><h3>Jumeaux</h3><span>Seul</span></div><p>${escapeHtml(t.deadName || 'Son jumeau')} est mort. ${escapeHtml(state.creature.name)} reste seul.</p></section>`;
@@ -1130,10 +1160,10 @@ async function handleAction(element, event) {
       const seed = document.querySelector('#game-seed')?.value.trim();
       const difficulty = form.querySelector('[name="difficulty"]:checked')?.value || 'standard';
       if (!operator || !lab) return toast('Renseignez l’opérateur et le laboratoire.', 'danger');
-      state = createGameState({ operatorName: operator, labName: lab, seed: seed || undefined, difficulty, settings: settingsCache, legacy: prologueModifiers(loadCampaign()), act: pendingAct });
+      state = createGameState({ operatorName: operator, labName: lab, seed: seed || undefined, difficulty, settings: settingsCache, legacy: prologueModifiers(loadCampaign()), act: pendingAct, flags: campaignFlags(loadCampaign()) });
       pendingAct = 1;
       persist();
-      playCinematic(state.act === 2 ? ACT2_CINEMATIC : CINEMATICS.assembly);
+      playCinematic(state.act === 3 ? ACT3_CINEMATIC : state.act === 2 ? ACT2_CINEMATIC : CINEMATICS.assembly);
       render();
       audio.success();
       break;
@@ -1299,7 +1329,7 @@ async function handleAction(element, event) {
       break;
     }
     case 'start-act':
-      pendingAct = Number(element.dataset.act) === 2 ? 2 : 1;
+      pendingAct = [2, 3].includes(Number(element.dataset.act)) ? Number(element.dataset.act) : 1;
       route = 'setup';
       render();
       break;
@@ -1335,6 +1365,19 @@ async function handleAction(element, event) {
       const explicit = explicitEnabled(state || settingsCache);
       playCinematic({ id: 'prologue-end', title: 'Prologue — Fin', shots: [{ art: ['core', 'setup'], kicker: 'PROLOGUE // FIN', lines: [explicit && outcome.explicit ? outcome.explicit : outcome.text, 'Héritage de campagne : ' + summarizeEffects(outcome.modifiers) + '.'], sfx: 'success' }] }, { force: true });
       render();
+      break;
+    }
+    case 'surface-room':
+      surfaceOptions.room = element.dataset.room;
+      render();
+      break;
+    case 'surface-go': {
+      const result = surfaceVisit(state, surfaceOptions.room, surfaceOptions);
+      if (!result.ok) { audio.error(); return toast(result.reason, 'danger'); }
+      if (result.detected) audio.warning(); else audio.success();
+      persist();
+      render();
+      toast(result.room.label + (result.detected ? ' : repéré.' : ' : passage discret.') + (Object.keys(result.rewards).length ? ' ' + summarizeRewards(result.rewards) + '.' : ''), result.detected ? 'danger' : 'success');
       break;
     }
     case 'switch-twin': {
@@ -1528,6 +1571,14 @@ modalRoot.addEventListener('click', (event) => {
     console.error(error);
     toast('Impossible d’appliquer ce choix.', 'danger');
   });
+});
+
+app.addEventListener('change', (event) => {
+  const control = event.target.closest('[data-surface]');
+  if (!control) return;
+  if (control.dataset.surface === 'disguise') surfaceOptions.disguise = control.value;
+  if (control.dataset.surface === 'withSubject') surfaceOptions.withSubject = control.checked;
+  render();
 });
 
 modalRoot.addEventListener('change', (event) => {
