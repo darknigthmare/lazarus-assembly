@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.14.0 — Acte IV « La Ferme »
+
+- **acte IV jouable**, débloqué après une fin de l’acte III ; cinématique d’ouverture (la route enneigée, Élise au portail, la chambre froide, « À vous de trouver vos morts ») ;
+- **sources autour de la ferme** à la place de la ville : coopérative (payante), chasse, abattoir (tissus animaux : agressivité), cimetière communal (profanation), et **l’auto-stoppeur** (meurtre possible mais jamais requis, confirmation explicite, éthique -15) ; une visite par jour et par source, prévision de réussite, sujet accompagné (butin ×1,3) ;
+- **hiver** : -12 d’énergie par nuit et rumeurs du canton ; couper du bois (+24, +8 avec le sujet) ; sans énergie, le froid abîme les tissus ;
+- **personnages** : Élise (2 scènes et une relation), Jean Delorme (sa dette), Ilse Halden enfin démasquée ;
+- 7 événements, dont **la demande d’Ilse**, forcée au jour 11 (transfert de son cerveau dans le sujet) ; 6 fins (La Ferme refuge, Élise et lui, Halden renaît, La Bête, Le Cimetière, Les Gendarmes), avec variantes explicites, anglaises, épilogues et conséquences ;
+- 88 tests ; axe sans violation ; Chrome sur ordinateur et mobile, FR et EN ; traduction améliorée des listes et des ratios.
+
 ## 1.13.0 — Acte III « La Morgue »
 
 - **acte III jouable**, débloqué après une fin de l’acte II ; cinématique d’ouverture (l’incendie du Sous-sol 17, le badge, les 48 tiroirs) ;

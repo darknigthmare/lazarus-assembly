@@ -4,6 +4,8 @@ import { translateTree } from './l10n-dom.js';
 import { EN_UI } from './locales/en-ui.js';
 import { TWIN_ACTIONS, ACT2_CINEMATIC } from './twins.js';
 import { ROOMS, DISGUISES, ACT3_CINEMATIC } from './morgue.js';
+import { SOURCES, ACT4_CINEMATIC, FARM_RULES } from './farm.js';
+import { sourceForecast, sourceAvailability, visitSource, woodAvailability, chopWood } from './logic.js';
 import { guardPositions, surfaceForecast, surfaceAvailability, surfaceVisit, relationOf, summarizeRewards } from './logic.js';
 import { campaignFlags } from './campaign.js';
 import { switchTwin, twinActionAvailability, performTwinAction, twinAlive } from './logic.js';
@@ -93,6 +95,7 @@ const INTRO_SEEN_KEY = 'lazarus-assembly-intro-seen-v1';
 let activeCinematic = null;
 let pendingAct = 1;
 let surfaceOptions = { disguise: '', withSubject: false, room: '' };
+let farmWithSubject = false;
 let activePrologue = null;
 let campaignCache = loadCampaign();
 let activeDialogue = null;
@@ -438,7 +441,7 @@ function renderSetup() {
       <button class="back-button" data-action="go-title">Retour</button>
       <div class="setup-copy">
         <p class="eyebrow">OUVERTURE D’UN DOSSIER CLANDESTIN</p>
-        <h1>${pendingAct === 3 ? 'Acte III — La Morgue' : pendingAct === 2 ? 'Acte II — Les Jumeaux' : 'Initialiser le protocole'}</h1>
+        <h1>${pendingAct === 4 ? 'Acte IV — La Ferme' : pendingAct === 3 ? 'Acte III — La Morgue' : pendingAct === 2 ? 'Acte II — Les Jumeaux' : 'Initialiser le protocole'}</h1>
         <p>Votre identité n’a qu’une fonction narrative. Le laboratoire et le sujet seront sauvegardés sur cet appareil.</p>
       </div>
       <form id="setup-form" class="setup-form" autocomplete="off">
@@ -485,7 +488,7 @@ function renderAssembly() {
 
     <section class="assembly-layout">
       <aside class="module-sidebar">
-        ${state.act === 3 ? '<p class="twin-banner">CHU SAINT-AUBERT — les modules proviennent des onze tiroirs non réclamés de la chambre mortuaire.</p>' : ''}${state.act === 2 ? '<p class="twin-banner">LOT JUMELÉ — vous assemblez le premier sujet ; le second sera composé automatiquement à partir des modules voisins du même accident.</p>' : ''}<div class="panel-heading"><p class="eyebrow">ANATOMIE MODULAIRE</p><h2>Neuf décisions</h2><span>${selectedParts.length}/9 acquis</span></div>
+        ${state.act === 4 ? '<p class="twin-banner">FERME DELORME — la chambre froide garde ce qu’ORPHÉE a pu faire livrer avant la neige. Ensuite, il faudra se débrouiller.</p>' : ''}${state.act === 3 ? '<p class="twin-banner">CHU SAINT-AUBERT — les modules proviennent des onze tiroirs non réclamés de la chambre mortuaire.</p>' : ''}${state.act === 2 ? '<p class="twin-banner">LOT JUMELÉ — vous assemblez le premier sujet ; le second sera composé automatiquement à partir des modules voisins du même accident.</p>' : ''}<div class="panel-heading"><p class="eyebrow">ANATOMIE MODULAIRE</p><h2>Neuf décisions</h2><span>${selectedParts.length}/9 acquis</span></div>
         <nav class="slot-list" aria-label="Modules corporels">
           ${SLOT_DEFS.map((slot, index) => {
             const part = parts[slot.id];
@@ -789,6 +792,7 @@ function renderApproachCard(mission, approach) {
 
 function renderCityTab() {
   if (state.act === 3) return renderSurfaceTab();
+  if (state.act === 4) return renderFarmTab();
   const mission = selectedMission();
   const exposure = state.suspicion < 35 ? 'Couverture crédible' : state.suspicion < 70 ? 'Anomalies remarquées' : 'Enquête probable';
   const missionPlan = mission
@@ -1038,6 +1042,21 @@ function renderDialogueModal() {
   return modalFrame(content, { size: 'medium', closable: false });
 }
 
+function renderFarmTab() {
+  const explicit = explicitEnabled(state);
+  const wood = woodAvailability(state);
+  const cards = SOURCES.map((src) => {
+    const forecast = sourceForecast(state, src.id, { withSubject: farmWithSubject });
+    const availability = sourceAvailability(state, src.id, { withSubject: farmWithSubject });
+    return `<article class="source-card panel ${src.murder ? 'murder' : ''}"><header><h3>${escapeHtml(src.title)}</h3><span>Réussite ${forecast.success} %</span></header><p>${escapeHtml(src.description)}</p>${explicit && src.explicit ? `<p class="explicit-note">${escapeHtml(src.explicit)}</p>` : ''}
+      <div class="action-meta"><span>TEMPS ${formatDuration(src.time)}</span>${resourceCost(src.costs)}<small>Butin : ${escapeHtml(Object.keys(src.rewards).map((k) => humanizeStat(k)).join(', '))}</small>${src.ethics ? `<small class="ethics-cost">Éthique ${src.ethics}</small>` : ''}</div>
+      <button class="button ${src.murder ? 'danger' : 'primary'} compact" data-action="farm-source" data-id="${src.id}" ${disabledAttributes(availability)}>${src.murder ? 'S’ARRÊTER' : 'PARTIR'}</button>${availability.available ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</article>`;
+  }).join('');
+  return `${tabHeading('FERME DELORME // HIVER', 'Trouver soi-même ses morts', 'Plus de ville, plus de marché. Chaque source se visite une fois par jour. L’hiver consomme l’énergie : coupez du bois, ou le froid entrera dans la grange.', `<div class="tab-score"><span>Énergie</span><b>${Math.round(state.power)} %</b><small>-${FARM_RULES.winterPowerDrain} par nuit · Élise ${relationOf(state, 'elise')}</small></div>`)}
+    <section class="farm-wood panel"><div><h3>Couper du bois</h3><p>${formatDuration(FARM_RULES.woodTime)} · +${FARM_RULES.woodPower} énergie (+8 avec le sujet).</p></div><label class="surface-check"><input type="checkbox" data-farm="withSubject" ${farmWithSubject ? 'checked' : ''}/> Emmener ${escapeHtml(state.creature.name)} (sources : butin ×1,3)</label><button class="button secondary compact" data-action="farm-wood" ${disabledAttributes(wood)}>COUPER</button>${wood.available ? '' : `<small class="unavailable">${escapeHtml(wood.reason)}</small>`}</section>
+    <div class="source-grid">${cards}</div>`;
+}
+
 function renderSurfaceTab() {
   const s = state.surface;
   const guards = guardPositions(state.hour);
@@ -1163,7 +1182,7 @@ async function handleAction(element, event) {
       state = createGameState({ operatorName: operator, labName: lab, seed: seed || undefined, difficulty, settings: settingsCache, legacy: prologueModifiers(loadCampaign()), act: pendingAct, flags: campaignFlags(loadCampaign()) });
       pendingAct = 1;
       persist();
-      playCinematic(state.act === 3 ? ACT3_CINEMATIC : state.act === 2 ? ACT2_CINEMATIC : CINEMATICS.assembly);
+      playCinematic(state.act === 4 ? ACT4_CINEMATIC : state.act === 3 ? ACT3_CINEMATIC : state.act === 2 ? ACT2_CINEMATIC : CINEMATICS.assembly);
       render();
       audio.success();
       break;
@@ -1329,7 +1348,7 @@ async function handleAction(element, event) {
       break;
     }
     case 'start-act':
-      pendingAct = [2, 3].includes(Number(element.dataset.act)) ? Number(element.dataset.act) : 1;
+      pendingAct = [2, 3, 4].includes(Number(element.dataset.act)) ? Number(element.dataset.act) : 1;
       route = 'setup';
       render();
       break;
@@ -1365,6 +1384,25 @@ async function handleAction(element, event) {
       const explicit = explicitEnabled(state || settingsCache);
       playCinematic({ id: 'prologue-end', title: 'Prologue — Fin', shots: [{ art: ['core', 'setup'], kicker: 'PROLOGUE // FIN', lines: [explicit && outcome.explicit ? outcome.explicit : outcome.text, 'Héritage de campagne : ' + summarizeEffects(outcome.modifiers) + '.'], sfx: 'success' }] }, { force: true });
       render();
+      break;
+    }
+    case 'farm-source': {
+      const src = SOURCES.find((s) => s.id === element.dataset.id);
+      if (src?.murder && !window.confirm(src.title + ' — ' + src.description + '\n\nCe choix est irréversible et lourd de conséquences. Continuer ?')) return;
+      const result = visitSource(state, element.dataset.id, { withSubject: farmWithSubject });
+      if (!result.ok) { audio.error(); return toast(result.reason, 'danger'); }
+      if (result.success) audio.success(); else audio.warning();
+      persist();
+      render();
+      toast(result.source.title + (result.success ? ' : retour sans encombre.' : ' : ça a mal tourné.'), result.success ? 'success' : 'danger');
+      break;
+    }
+    case 'farm-wood': {
+      const result = chopWood(state, farmWithSubject);
+      if (!result.ok) return toast(result.reason, 'danger');
+      persist();
+      render();
+      toast('Bois coupé.', 'success');
       break;
     }
     case 'surface-room':
@@ -1574,6 +1612,8 @@ modalRoot.addEventListener('click', (event) => {
 });
 
 app.addEventListener('change', (event) => {
+  const farmToggle = event.target.closest('[data-farm]');
+  if (farmToggle) { farmWithSubject = farmToggle.checked; render(); return; }
   const control = event.target.closest('[data-surface]');
   if (!control) return;
   if (control.dataset.surface === 'disguise') surfaceOptions.disguise = control.value;

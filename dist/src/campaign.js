@@ -1,5 +1,6 @@
 import { TWIN_CONSEQUENCES } from './twins.js';
 import { MORGUE_CONSEQUENCES } from './morgue.js';
+import { FARM_CONSEQUENCES } from './farm.js';
 // Méta-progression de campagne « Les Cinq Corps » (docs/bible/02_STORY.md, 04_SYSTEMS.md §1).
 // Stockage séparé de la sauvegarde de partie : il survit aux nouveaux protocoles.
 
@@ -9,7 +10,7 @@ export const ACTS = [
   { id: 1, title: 'Acte I — Lazarus', place: 'Sous-sol 17', pitch: 'Assembler, éveiller et protéger un premier revenant pendant quatorze jours.', playable: true },
   { id: 2, title: 'Acte II — Les Jumeaux', place: 'Sous-sol 17 réaménagé', pitch: 'Deux sujets issus du même accident, qui partagent les mêmes souvenirs. Débloqué après une fin de l’acte I.', playable: true, requiresAct: 1 },
   { id: 3, title: 'Acte III — La Morgue', place: 'CHU Saint-Aubert', pitch: 'Un sujet fait de corps que personne n’a réclamés, au cœur d’un hôpital en activité. Débloqué après une fin de l’acte II.', playable: true, requiresAct: 2 },
-  { id: 4, title: 'Acte IV — La Ferme', place: 'Ferme Delorme', pitch: 'Plus de marché. Trouver soi-même ses morts, en plein hiver.', playable: false },
+  { id: 4, title: 'Acte IV — La Ferme', place: 'Ferme Delorme', pitch: 'Plus de marché. Trouver soi-même ses morts, en plein hiver. Débloqué après une fin de l’acte III.', playable: true, requiresAct: 3 },
   { id: 5, title: 'Acte V — Le Caisson', place: 'Laboratoire LAZARE', pitch: 'Réparer le premier revenant, conservé depuis 1996.', playable: false }
 ];
 
@@ -55,7 +56,8 @@ export const ENDING_CONSEQUENCES = {
   release: 'Un revenant vit libre sous une fausse identité. Les Veilleurs s’en souviendront.',
   research: 'Le protocole circule. Asclépios a une avance et vous doit une faveur.',
   ...TWIN_CONSEQUENCES,
-  ...MORGUE_CONSEQUENCES
+  ...MORGUE_CONSEQUENCES,
+  ...FARM_CONSEQUENCES
 };
 
 export function createCampaign() {
@@ -71,7 +73,7 @@ export function sanitizeCampaign(input) {
   base.prologue.outcome = PROLOGUE.outcomes.some((o) => o.id === p.outcome) ? p.outcome : null;
   base.prologue.done = Boolean(base.prologue.outcome);
   base.results = (Array.isArray(input.results) ? input.results : []).filter((r) => r && typeof r.id === 'string' && typeof r.ending === 'string' && Object.hasOwn(ENDING_CONSEQUENCES, r.ending)).slice(-50).map((r) => ({
-    id: r.id.slice(0, 80), act: [2, 3].includes(Number(r.act)) ? Number(r.act) : 1, ending: r.ending, name: String(r.name || '').slice(0, 28), day: Math.max(0, Math.min(99, Number(r.day) || 0)), ethics: Math.max(-100, Math.min(100, Number(r.ethics) || 0))
+    id: r.id.slice(0, 80), act: [2, 3, 4].includes(Number(r.act)) ? Number(r.act) : 1, ending: r.ending, name: String(r.name || '').slice(0, 28), day: Math.max(0, Math.min(99, Number(r.day) || 0)), ethics: Math.max(-100, Math.min(100, Number(r.ethics) || 0))
   }));
   return base;
 }
@@ -102,7 +104,7 @@ export function recordActResult(campaign, state) {
   if (!state?.ending?.id || !Object.hasOwn(ENDING_CONSEQUENCES, state.ending.id)) return { recorded: false, campaign };
   const id = String(state.createdAt || '') + ':' + String(state.seed || '');
   if (campaign.results.some((r) => r.id === id)) return { recorded: false, campaign };
-  campaign.results.push({ id, act: [2, 3].includes(state.act) ? state.act : 1, ending: state.ending.id, name: state.creature?.name || '', day: state.day, ethics: Math.round(state.ethics || 0) });
+  campaign.results.push({ id, act: [2, 3, 4].includes(state.act) ? state.act : 1, ending: state.ending.id, name: state.creature?.name || '', day: state.day, ethics: Math.round(state.ethics || 0) });
   return { recorded: true, campaign };
 }
 

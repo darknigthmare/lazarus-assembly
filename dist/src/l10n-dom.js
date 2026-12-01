@@ -72,6 +72,11 @@ export function translateSegmented(text, dict, names = {}) {
     const out = parts.map((part) => lookup(part, dict, names) ?? translateSegmented(part, dict, names));
     if (out.some((value, index) => value != null && value !== parts[index])) return text.replace(trimmed, out.map((value, index) => value ?? parts[index]).join(target));
   }
+  if (trimmed.includes(', ')) {
+    const parts = trimmed.split(', ');
+    const out = parts.map((part) => lookup(part, dict, names));
+    if (out.every((value) => value != null)) return text.replace(trimmed, out.join(', '));
+  }
   const sentences = trimmed.split(/(?<=[.!?])\s+/);
   if (sentences.length > 1) {
     const out = sentences.map((part) => lookup(part, dict, names));

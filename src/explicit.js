@@ -1,3 +1,4 @@
+import { FARM_ENDING_EXPLICIT } from './farm.js';
 import { MORGUE_ENDING_EXPLICIT } from './morgue.js';
 // Mode Explicite — couche narrative optionnelle, désactivée par défaut.
 // Elle ne modifie aucune règle : seules les descriptions changent.
@@ -110,6 +111,37 @@ Object.assign(EXPLICIT_EVENTS, {
     forge: 'Une photo, du câblage, et la puce d’un badge pris sur un corps de la chambre froide.' } }
 });
 
+Object.assign(EXPLICIT_EVENTS, {
+  farm_storm: { body: 'La tempête coupe tout. Dans la chambre froide qui se réchauffe, les tissus de réserve commencent à suinter dans leurs sacs, et la grange sent la viande.', choices: {
+    wood: 'Vous ne dormez pas. Le sujet vous tend les bûches, les paumes écorchées, et ne lâche pas la hache.',
+    fuel: 'Le groupe repart. Les sacs de la chambre froide ont déjà laissé une flaque brune sur le sol.',
+    cold: 'Au matin, deux doigts du sujet sont noirs de gelure ; il les regarde, puis vous regarde.' } },
+  village_cemetery: { body: 'Au village, on parle d’une tombe retrouvée ouverte, le cercueil fracturé, le corps « incomplet ». Le maire réunit le conseil.', choices: {
+    attend: 'Vous écoutez décrire la tombe que vous avez ouverte, en hochant la tête aux bons moments.',
+    blame: 'Deux jeunes du village sont soupçonnés. L’un d’eux se fait tabasser par le frère du défunt.',
+    stay: 'Vous lavez la pioche pendant le conseil. La terre gelée ne part pas.' } },
+  farm_dog: { body: 'Le vieux chien renifle les coutures du sujet, puis lèche une jonction qui suinte. Le sujet le laisse faire, fasciné.', choices: {
+    pet: 'Le chien se couche contre lui et lèche ses mains recousues jusqu’à les nettoyer.',
+    chase: 'Le chien part en grognant ; il a du sang rosé sur le museau.',
+    test: 'Ses mains se ferment sur le cou du chien une seconde de trop. Le chien boite, après.' } },
+  elise_secret: { body: 'Élise a vu le sujet par la fenêtre de la grange, torse nu, pendant que vous refaisiez ses coutures. Elle vous attend près du tracteur, les yeux rouges.', choices: {
+    trust: 'Elle écoute tout, même la chambre froide. Elle ne vomit pas. « Je peux le voir ? »',
+    lie: 'Elle fait semblant de vous croire, en fixant le sang sous vos ongles.',
+    threaten: 'Elle pâlit, se tait, et pleure dans le foin quand vous êtes parti.' } },
+  gendarmes: { body: 'Une voiture de gendarmerie remonte le chemin. Ils enquêtent sur des disparitions, et sur des carcasses retrouvées éventrées dans le canton.', choices: {
+    coffee: 'Vous leur servez un café dans la cuisine, à deux mètres de la porte de la chambre froide.',
+    elise_cover: 'Élise ment pour vous, la voix tremblante, les mains derrière le dos pour cacher le sang.',
+    hide: 'Par la fenêtre, le sujet les regarde noter la plaque, la bouche entrouverte.' } },
+  coldroom_failure: { body: 'Le compresseur s’est arrêté. Dans les sacs, les tissus de réserve virent au vert, et des mouches d’hiver, engourdies, s’y posent déjà.', choices: {
+    repair: 'Trois heures allongé dans le jus de décongélation, sous la machine.',
+    salvage: 'Vous greffez à la hâte des lambeaux qui sentent déjà. Le sujet serre les dents.',
+    burn: 'L’odeur de chair brûlée se répand jusqu’au village.' } },
+  ilse_transfer: { body: 'Ilse Halden arrive en ambulance privée, sous oxygène. Elle pose un scalpel sur la table : « Retirez le sien. Mettez le mien. »', choices: {
+    accept: 'Vous rasez le crâne du sujet pendant qu’il vous regarde. Il ne se débat pas. C’est pire.',
+    refuse: 'Elle rit, tousse du sang dans son masque, et l’ambulance repart.',
+    subject_choice: 'Il regarde la vieille femme, son masque, ses mains tavelées. Il secoue la tête.' } }
+});
+
 export const EXPLICIT_ENDINGS = {
   collapse: 'Les coutures cèdent l’une après l’autre. La peau se détache par plaques, le NEX noircit dans les veines greffées, et ce qui reste sur la table n’est plus qu’un assemblage de morts qui se défait.',
   raid: 'Les autorités enfoncent la porte. Ils trouvent les bacs, les sacs, les membres refusés étiquetés. Le sujet est sanglé, les mains encore rouges, et devient la pièce à conviction principale.',
@@ -158,7 +190,7 @@ export const EXPLICIT_SURGERY = {
   pulse: 'Le cœur greffé se contracte, s’arrête, puis repart dans un spasme qui arque tout le corps sur la table.'
 };
 
-Object.assign(EXPLICIT_ENDINGS, MORGUE_ENDING_EXPLICIT);
+Object.assign(EXPLICIT_ENDINGS, MORGUE_ENDING_EXPLICIT, FARM_ENDING_EXPLICIT);
 
 export function explicitEnabled(stateOrSettings) {
   const settings = stateOrSettings?.settings || stateOrSettings;

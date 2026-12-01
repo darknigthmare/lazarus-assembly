@@ -105,11 +105,15 @@ export const DIALOGUE_TOPICS = [
 
 // Visites de PNJ : même moteur, interlocuteur différent, réplique unique (pas de stade).
 import { MORGUE_TOPICS } from './morgue.js';
+import { FARM_TOPICS } from './farm.js';
 
 export const NPCS = {
   sorel: { name: 'Dr Nadia Sorel', role: 'Médecin légiste, CHU Saint-Aubert' },
   gendre: { name: 'Commandant Gendre', role: 'Cellule Hermès' },
   lazarus: { name: 'Lazarus', role: 'Revenant libre' },
+  elise: { name: 'Élise Delorme', role: 'Fille des fermiers' },
+  delorme: { name: 'Jean Delorme', role: 'Propriétaire de la ferme' },
+  ilse: { name: 'Ilse Halden', role: 'ORPHÉE' },
   ferrand: { name: 'Mme Ferrand', role: 'Voisine du rez-de-chaussée' },
   vasquez: { name: 'Vasquez', role: 'Receleur des quais' }
 };
@@ -142,7 +146,7 @@ export const NPC_TOPICS = [
   }}
 ];
 
-NPC_TOPICS.push(...MORGUE_TOPICS);
+NPC_TOPICS.push(...MORGUE_TOPICS, ...FARM_TOPICS);
 
 export const DIALOGUE_TOPIC_IDS = new Set([...DIALOGUE_TOPICS, ...NPC_TOPICS].map((topic) => topic.id));
 

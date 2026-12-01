@@ -335,6 +335,20 @@ Cibles npm run sim (stratégie « contrôle ») : Récit au moins 90 %, Protocol
 - **Relations** : Sorel (-100 à 100) ouvre la fin La Complice (relation de 20 ou plus) ou La Légiste parle (relation très négative). La relation avec Lazarus ouvre la fin Les Revenants.
 - **Cibles npm run sim (ACT=3)** : Récit « soin » au moins 85 % ; Protocole « soin » au moins 60 % ; Survie « soin » au moins 30 %. La négligence doit échouer.
 
+## 25. Acte IV — La Ferme (1.14.0)
+
+- **Déblocage** : au moins une fin de l’acte III.
+- **Sources** (une visite par jour chacune) : la réussite vaut 100 moins le risque × le multiplicateur de suspicion de la difficulté. Avec le sujet, l’aptitude utile la module (±), les récompenses sont ×1,3 et il gagne en force et en perception. Un échec divise le butin par deux et multiplie la suspicion de la source par 1,75.
+  - Coopérative : 75 crédits ; vivres ; suspicion 4.
+  - Chasse : vivres ; suspicion 3.
+  - Abattoir : vivres et recherche ; suspicion 5 ; +1 tissu animal et +1,5 d’agressivité.
+  - Cimetière : stabilisants et recherche ; suspicion 7 ; éthique -3.
+  - Auto-stoppeur (dès le jour 4) : gros gains, suspicion 12, éthique -15, et un meurtre comptabilisé. Il demande une confirmation et n’est jamais nécessaire.
+- **Hiver** : -12 d’énergie et +1 de suspicion par nuit. Couper du bois rapporte +24 (+8 avec le sujet), une fois par jour. À 0 d’énergie, chaque nuit coûte -10 d’intégrité, +8 de stress et +4 de complications.
+- **Ilse Halden** : l’événement « La demande d’Ilse » est forcé au jour 11. L’accepter pose le drapeau ilseAccepted, qui ouvre la fin Halden renaît (et la fin de campagne correspondante).
+- **Fins** : Ferme refuge (confiance, discrétion, éthique), Élise et lui (relation d’au moins 25), Halden renaît (drapeau), La Bête (au moins 5 tissus animaux et une agressivité d’au moins 45), Le Cimetière (recherche, éthique négative, meurtres), Les Gendarmes (Élise hostile ou suspicion forte).
+- **Cibles npm run sim (ACT=4)** : Récit « soin » au moins 95 % ; Protocole « soin » au moins 70 % ; Survie « soin » au moins 25 %. La négligence doit échouer.
+
 ## 16. Extensions envisagées
 
 ### Mise à jour « Deuxième sujet »

@@ -1,6 +1,7 @@
 import { TWIN_EVENTS, TWIN_ENDINGS } from './twins.js';
 import { MORGUE_EVENTS, MORGUE_ENDINGS } from './morgue.js';
-export const GAME_VERSION = '1.13.0';
+import { FARM_EVENTS, FARM_ENDINGS } from './farm.js';
+export const GAME_VERSION = '1.14.0';
 export const CAMPAIGN_DAYS = 14;
 
 export const DIFFICULTIES = [
@@ -243,5 +244,5 @@ export const TUTORIAL_STEPS = [
 ];
 
 // Acte II : événements et fins des Jumeaux (src/twins.js), filtrés par state.act.
-RANDOM_EVENTS.push(...TWIN_EVENTS, ...MORGUE_EVENTS);
-Object.assign(ENDINGS, TWIN_ENDINGS, MORGUE_ENDINGS);
+RANDOM_EVENTS.push(...TWIN_EVENTS, ...MORGUE_EVENTS, ...FARM_EVENTS);
+Object.assign(ENDINGS, TWIN_ENDINGS, MORGUE_ENDINGS, FARM_ENDINGS);

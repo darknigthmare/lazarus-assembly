@@ -1136,3 +1136,15 @@ html.explicit-mode .cinematic-art { filter:sepia(.7) hue-rotate(-40deg) saturate
 html.high-contrast .surface-room rect { stroke:#fff; }
 .surface-room-list { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .surface-room-list .active { border-color:#e8f0e6; }
+
+/* Acte IV — Ferme */
+.farm-wood { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 16px; margin-bottom:12px; }
+.farm-wood p { font-size:.65rem; margin:2px 0 0; }
+.source-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px; }
+.source-card { padding:14px; display:grid; gap:8px; align-content:start; }
+.source-card header { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+.source-card header span { font-family:var(--mono, monospace); font-size:.6rem; color:#c4aa72; }
+.source-card p { font-size:.68rem; }
+.source-card.murder { border-color:#ba6f68; }
+.ethics-cost { color:#ba6f68; }
+.farm-wood .surface-check { font-size:.65rem; }

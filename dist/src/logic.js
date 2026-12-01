@@ -13,6 +13,7 @@ import {
   UPGRADES
 } from './data.js';
 import { MORGUE_RULES, ROOMS, GUARDS, DISGUISES } from './morgue.js';
+import { FARM_RULES, SOURCES } from './farm.js';
 import { TWIN_ACTIONS, TWIN_KEYS, TWIN_RULES } from './twins.js';
 import { NPC_TOPICS, DIALOGUE_RULES, DIALOGUE_TOPICS, createDialogueState, dialogueStage, sanitizeDialogue } from './dialogue.js';
 import { DONOR_FRAGMENTS, IDENTITY_RULES, IDENTITY_STANCES, createIdentityState, sanitizeIdentity } from './identity.js';
@@ -248,7 +249,8 @@ export function createGameState(options = {}) {
     identity: createIdentityState(),
     dialogue: createDialogueState(),
     legacy: sanitizeLegacy(options.legacy),
-    act: [2, 3].includes(Number(options.act)) ? Number(options.act) : 1,
+    act: [2, 3, 4].includes(Number(options.act)) ? Number(options.act) : 1,
+    farm: Number(options.act) === 4 ? createFarmState() : null,
     flags: sanitizeFlags(options.flags),
     surface: Number(options.act) === 3 ? createSurfaceState() : null,
     twin: null,
@@ -496,6 +498,10 @@ export function finalizeSurgery(state, creatureName, twinName) {
   const compatibility = calculateCompatibility(parts);
   const quality = state.surgery.quality || compatibility;
   state.creature = createCreature(parts, compatibility, quality, creatureName);
+  if (state.act === 4) {
+    state.credits = round(state.credits + FARM_RULES.awakeningGrant, 1);
+    addLog(state, 'Delorme encaisse le loyer de l’hiver. Il vous reste ' + Math.round(state.credits) + ' crédits.', 'system');
+  }
   if (state.act === 3) {
     state.credits = round(state.credits + MORGUE_RULES.awakeningGrant, 1);
     addLog(state, 'Le Dr Sorel ne vous a pas encore remarqué. ORPHÉE verse ' + MORGUE_RULES.awakeningGrant + ' crédits pour « frais de service ».', 'system');
@@ -762,6 +768,12 @@ export function processNewDay(state) {
   state.creature.needs.stress = clamp(state.creature.needs.stress - (state.upgrades?.audioRig ? 3 : 1));
   state.missions = generateDailyMissions(state);
   if (twinAlive(state)) processTwinDay(state);
+  if (state.farm) {
+    state.farm.visited = {};
+    state.farm.wood = false;
+    applyEffects(state, { power: -FARM_RULES.winterPowerDrain, suspicion: FARM_RULES.dailySuspicion * difficultyProfile(state).suspicionMultiplier });
+    if (state.power <= 0) { applyEffects(state, { tissue: -10, stress: 8, infection: 4 }); addLog(state, 'Plus d’énergie : le froid gagne la grange et les tissus souffrent.', 'danger'); }
+  }
   if (state.surface) {
     state.surface.alert = clamp(state.surface.alert - MORGUE_RULES.alertDailyDecay);
     state.surface.visited = {};
@@ -817,6 +829,7 @@ export function missionAvailability(state, missionOrId, approachOrId = 'careful'
     : approachOrId;
   if (!mission) return { available: false, reason: 'Mission introuvable.' };
   if (state.act === 3) return { available: false, reason: 'À l’acte III, l’hôpital est votre seul terrain : utilisez le plan de nuit.' };
+  if (state.act === 4) return { available: false, reason: 'À l’acte IV, il n’y a plus de ville : utilisez les sources autour de la ferme.' };
   if (!approach) return { available: false, reason: 'Approche inconnue.' };
   if (state.phase !== 'raising') return { available: false, reason: 'Aucune sortie n’est possible maintenant.' };
   if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
@@ -1007,6 +1020,8 @@ export function chooseDailyEvent(state) {
   if (state.phase !== 'raising' || state.pendingEvent || state.day >= CAMPAIGN_DAYS) return null;
   const eligible = RANDOM_EVENTS.filter((event) => eventIsEligible(state, event));
   if (!eligible.length) return null;
+  const forcedIlse = eligible.find((event) => event.id === 'ilse_transfer');
+  if (forcedIlse) return clone(forcedIlse);
   const forcedDilemma = eligible.find((event) => event.id === 'one_stabilizer');
   if (forcedDilemma && state.day >= TWIN_RULES.forcedDilemmaDay) return clone(forcedDilemma);
   const finalAudit = eligible.find((event) => event.id === 'final_audit');
@@ -1037,6 +1052,7 @@ export function resolveEventChoice(state, choiceId) {
   payCosts(state, choice.costs);
   const effects = applyEffects(state, choice.effects);
   applyRelations(state, choice.relation);
+  if (choice.flag) { state.flags ||= {}; state.flags[choice.flag] = true; }
   state.eventsSeen.push(event.id);
   state.eventHistory.unshift({ day: state.day, hour: state.hour, eventId: event.id, title: event.title, choiceId, choiceLabel: choice.label, effects: clone(effects) });
   state.pendingEvent = null;
@@ -1096,6 +1112,7 @@ export function campaignOptions(state) {
   if (!state.creature || state.day < CAMPAIGN_DAYS) return [];
   if (state.act === 2) return twinCampaignOptions(state);
   if (state.act === 3) return morgueCampaignOptions(state);
+  if (state.act === 4) return farmCampaignOptions(state);
   const c = state.creature;
   const effectiveActions = Number(state.stats.effectiveActions ?? state.stats.actions ?? 0);
   const personScore = c.attributes.cognition * 0.27 + c.attributes.empathy * 0.25 + c.personality.trust * 0.22 + c.attributes.mobility * 0.12 + state.ethics * 0.14;
@@ -1689,7 +1706,8 @@ export function sanitizeState(input) {
   };
   state.dialogue = sanitizeDialogue(input.dialogue);
   state.legacy = sanitizeLegacy(input.legacy);
-  state.act = [2, 3].includes(Number(input.act)) ? Number(input.act) : 1;
+  state.act = [2, 3, 4].includes(Number(input.act)) ? Number(input.act) : 1;
+  state.farm = state.act === 4 ? sanitizeFarm(input.farm) : null;
   state.flags = sanitizeFlags(input.flags);
   state.surface = state.act === 3 ? sanitizeSurface(input.surface) : null;
   state.twin = state.act === 2 && state.creature ? sanitizeTwin(input.twin, state) : null;
@@ -2142,7 +2160,7 @@ function applyRelations(state, deltas) {
   for (const [npc, delta] of Object.entries(deltas)) state.dialogue.relations[npc] = clamp((state.dialogue.relations[npc] || 0) + delta, -100, 100);
 }
 
-const FLAG_KEYS = ['lazarusAlly'];
+const FLAG_KEYS = ['lazarusAlly', 'ilseAccepted'];
 function sanitizeFlags(input) {
   const out = {};
   if (isRecord(input)) for (const key of FLAG_KEYS) if (input[key] === true) out[key] = true;
@@ -2279,6 +2297,115 @@ function morgueCampaignOptions(state) {
   const qualified = usable.some((d) => d.score >= d.threshold && d.id !== 'morgue_denounced');
   const pool = usable.filter((d) => d.id !== 'morgue_denounced');
   const fallbackId = qualified ? null : pool.reduce((best, d) => (d.score / d.threshold > best.score / best.threshold ? d : best), pool[0]).id;
+  return defs.map((d) => {
+    const allowed = d.needs !== false;
+    const available = allowed && (d.score >= d.threshold || d.id === fallbackId);
+    return { ...clone(ENDINGS[d.id]), id: d.id, score: round(d.score, 1), available, fallback: d.id === fallbackId,
+      reason: !allowed ? d.lock : d.score >= d.threshold ? d.reason : d.id === fallbackId ? d.reason + ' Aucun arc n’a franchi son seuil ; cette orientation reste la plus aboutie.' : d.reason + ' Score requis ' + d.threshold + ', actuel ' + round(d.score) + '.' };
+  });
+}
+
+// --- Acte IV : la Ferme, en hiver --------------------------------------------
+
+export function createFarmState() {
+  return { visited: {}, murders: 0, animal: 0, wood: false };
+}
+
+function sanitizeFarm(input) {
+  const base = createFarmState();
+  if (!isRecord(input)) return base;
+  base.murders = finiteInteger(input.murders, 0, 0, 100);
+  base.animal = finiteInteger(input.animal, 0, 0, 100);
+  base.wood = input.wood === true;
+  for (const src of SOURCES) if (input.visited?.[src.id] === true) base.visited[src.id] = true;
+  return base;
+}
+
+export function sourceForecast(state, sourceId, options = {}) {
+  const src = SOURCES.find((s) => s.id === sourceId);
+  if (!src || !state.creature) return null;
+  let success = 100 - src.risk * difficultyProfile(state).suspicionMultiplier;
+  if (options.withSubject) success += (getStatValue(state, src.subjectSkill || 'strength') - 30) * 0.3 - 6;
+  return { source: src, success: round(clamp(success, 5, 98), 0), time: src.time };
+}
+
+export function sourceAvailability(state, sourceId, options = {}) {
+  if (state.act !== 4 || !state.farm) return { available: false, reason: 'Les sources n’existent qu’à l’acte IV.' };
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  const src = SOURCES.find((s) => s.id === sourceId);
+  if (!src) return { available: false, reason: 'Source inconnue.' };
+  if (src.minDay && state.day < src.minDay) return { available: false, reason: 'Disponible à partir du jour ' + src.minDay + '.' };
+  if (state.farm.visited[src.id]) return { available: false, reason: 'Déjà fait aujourd’hui.' };
+  if (options.withSubject && state.creature.needs.fatigue >= 85) return { available: false, reason: 'Le sujet est trop épuisé.' };
+  if (!canAfford(state, src.costs)) return { available: false, reason: costReason(state, src.costs) };
+  return { available: true, reason: '' };
+}
+
+export function visitSource(state, sourceId, options = {}) {
+  const availability = sourceAvailability(state, sourceId, options);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const forecast = sourceForecast(state, sourceId, options);
+  const src = forecast.source;
+  payCosts(state, src.costs);
+  const success = stateRandom(state, 'source:' + state.day + ':' + src.id) * 100 < forecast.success;
+  const rewards = {};
+  for (const [key, [min, max]] of Object.entries(src.rewards)) {
+    let amount = min + Math.floor(stateRandom(state, 'src-loot:' + src.id + ':' + key) * (max - min + 1));
+    if (options.withSubject) amount = Math.round(amount * 1.3);
+    if (!success) amount = Math.floor(amount / 2);
+    if (amount > 0) rewards[key] = amount;
+  }
+  applyEffects(state, rewards);
+  const fallout = { suspicion: (src.suspicion || 0) * (success ? 1 : 1.75) * difficultyProfile(state).suspicionMultiplier };
+  if (src.ethics) fallout.ethics = src.ethics;
+  applyEffects(state, fallout);
+  if (src.murder) { state.farm.murders += 1; state.stats.coerciveActions += 2; }
+  if ((src.tags || []).includes('animal')) { state.farm.animal += 1; applyEffects(state, { aggression: 1.5 }); }
+  if (options.withSubject) applyEffects(state, { stress: success ? 4 : 10, strength: 0.6, perception: 0.6, trust: success ? 1 : -2, ...(src.murder ? { aggression: 6, empathy: -3, fear: 4 } : {}) });
+  state.farm.visited[src.id] = true;
+  state.stats.actions += 1;
+  if (success) state.stats.successfulMissions += 1; else state.stats.failedMissions += 1;
+  addLog(state, src.title + (success ? ' : retour sans encombre. ' : ' : ça a mal tourné. ') + (summarizeRewards(rewards) || 'Rien de récupérable') + '.', success ? 'mission' : 'danger');
+  const timeResult = advanceTime(state, src.time);
+  checkMilestones(state);
+  return { ok: true, source: src, success, rewards, ...timeResult };
+}
+
+export function woodAvailability(state) {
+  if (state.act !== 4 || !state.farm) return { available: false, reason: 'Uniquement à l’acte IV.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  if (state.farm.wood) return { available: false, reason: 'Le bois est déjà coupé pour aujourd’hui.' };
+  return { available: true, reason: '' };
+}
+
+export function chopWood(state, withSubject = false) {
+  const availability = woodAvailability(state);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  applyEffects(state, { power: FARM_RULES.woodPower + (withSubject ? 8 : 0) });
+  if (withSubject) applyEffects(state, { strength: 1, fatigue: 18, stress: -3, trust: 1 });
+  state.farm.wood = true;
+  addLog(state, withSubject ? 'Bois coupé avec le sujet. Il manie la hache avec une précision inquiétante.' : 'Bois coupé pour la nuit.', 'action');
+  const timeResult = advanceTime(state, FARM_RULES.woodTime);
+  return { ok: true, ...timeResult };
+}
+
+function farmCampaignOptions(state) {
+  const c = state.creature;
+  const elise = relationOf(state, 'elise');
+  const farm = state.farm || createFarmState();
+  const ethicsPos = Math.max(0, state.ethics); const ethicsNeg = Math.max(0, -state.ethics);
+  const defs = [
+    { id: 'farm_refuge', score: c.personality.trust * 0.3 + c.personality.attachment * 0.2 + (100 - state.suspicion) * 0.25 + ethicsPos * 0.25, threshold: 44, reason: 'Confiance, discrétion et méthodes bienveillantes.' },
+    { id: 'farm_elise', score: Math.max(0, elise) * 0.6 + c.attributes.empathy * 0.2 + c.attributes.mobility * 0.2, threshold: 40, needs: elise >= 25, lock: 'Exige une relation d’au moins 25 avec Élise.', reason: 'Élise et le sujet se sont choisis.' },
+    { id: 'farm_transfer', score: 60, threshold: 0, needs: Boolean(state.flags?.ilseAccepted), lock: 'Exige d’avoir accepté la demande d’Ilse Halden.', reason: 'Le transfert a eu lieu.' },
+    { id: 'farm_beast', score: farm.animal * 6 + c.personality.aggression * 0.5 + c.attributes.strength * 0.15, threshold: 58, needs: farm.animal >= 5 && c.personality.aggression >= 45, lock: 'Exige au moins cinq apports de tissus animaux et une agressivité de 45.', reason: 'Tissus animaux et agressivité.' },
+    { id: 'farm_cemetery', score: state.research * 0.3 + ethicsNeg * 0.4 + farm.murders * 15, threshold: 38, reason: 'Recherche, profanations et méthodes extrêmes.' },
+    { id: 'farm_gendarmes', score: Math.max(0, -elise) * 0.7 + state.suspicion * 0.4, threshold: 45, reason: 'Élise s’est retournée contre vous, ou le canton sait.' }
+  ];
+  const pool = defs.filter((d) => d.needs !== false && d.id !== 'farm_gendarmes');
+  const qualified = pool.some((d) => d.score >= d.threshold);
+  const fallbackId = qualified ? null : pool.reduce((best, d) => (d.score / (d.threshold || 1) > best.score / (best.threshold || 1) ? d : best), pool[0]).id;
   return defs.map((d) => {
     const allowed = d.needs !== false;
     const available = allowed && (d.score >= d.threshold || d.id === fallbackId);
