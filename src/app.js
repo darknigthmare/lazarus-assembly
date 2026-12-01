@@ -1,3 +1,6 @@
+import { CINEMATICS, endingCinematic } from './cinematics.js';
+import { DIALOGUE_TOPICS, DIALOGUE_RULES } from './dialogue.js';
+import { availableDialogueTopics, dialogueAvailability, beginDialogue, dialogueReply, dialogueLine } from './logic.js';
 import { DONOR_FRAGMENTS, IDENTITY_RULES, IDENTITY_STANCES } from './identity.js';
 import { investigationAvailability, investigateDonor, identityFragments, identityStanceAvailability, chooseIdentityStance } from './logic.js';
 import { EXPLICIT_WARNING, explicitEnabled, explicitEvent, explicitText } from './explicit.js';
@@ -70,6 +73,47 @@ import { ART, artFor } from './art.js';
 
 const app = document.querySelector('#app');
 const modalRoot = document.querySelector('#modal-root');
+const INTRO_SEEN_KEY = 'lazarus-assembly-intro-seen-v1';
+let activeCinematic = null;
+let activeDialogue = null;
+let finalNightShown = false;
+
+function cinematicsEnabled() {
+  return (state?.settings || settingsCache).cinematics !== false;
+}
+
+function playCinematic(data, { force = false } = {}) {
+  if (!data || (!force && !cinematicsEnabled())) return false;
+  activeCinematic = { data, index: 0 };
+  playShotSound();
+  return true;
+}
+
+function playShotSound() {
+  const shot = activeCinematic?.data.shots[activeCinematic.index];
+  const map = { heartbeat: 'heartbeat', pulse: 'heartbeat', warning: 'warning', success: 'success', click: 'click' };
+  const method = map[shot?.sfx];
+  if (method && typeof audio?.[method] === 'function') { try { audio[method](); } catch { /* audio optionnel */ } }
+}
+
+function cinematicText(text) {
+  return String(text || '')
+    .replaceAll('{name}', state?.creature?.name || 'Lazarus')
+    .replaceAll('{operator}', state?.profile?.operatorName || 'Dr. Moreau')
+    .replaceAll('{lab}', (state?.profile?.labName || 'Sous-sol 17').toUpperCase());
+}
+
+function advanceCinematic(skip = false) {
+  if (!activeCinematic) return;
+  if (!skip && activeCinematic.index < activeCinematic.data.shots.length - 1) {
+    activeCinematic.index += 1;
+    playShotSound();
+  } else {
+    if (activeCinematic.data.id === 'intro') { try { localStorage.setItem(INTRO_SEEN_KEY, '1'); } catch { /* stockage indisponible */ } }
+    activeCinematic = null;
+  }
+  render();
+}
 const toastRoot = document.querySelector('#toast-root');
 const routeStatus = document.querySelector('#route-status');
 const saveFileInput = document.querySelector('#save-file-input');
@@ -259,6 +303,7 @@ function disabledAttributes(availability, fallback = 'Action indisponible.') {
 }
 
 function render() {
+  if (!activeCinematic && !finalNightShown && state?.pendingEvent?.id === 'final_audit') { finalNightShown = true; playCinematic(CINEMATICS.final_night); }
   const previousFocus = focusToken();
   cancelAnimationFrame(calibrationFrame);
   calibrationFrame = 0;
@@ -304,6 +349,7 @@ function renderTitle() {
         <button class="button secondary large" data-action="continue-game" ${disabledAttributes(continuationAvailability)}><span>CONTINUER</span>${continuation ? tabArt('records', 'inline-art') : '<small class="continue-unavailable">AUCUNE SAUVEGARDE</small>'}</button>
       </div>
       <button class="text-button" data-action="open-help">Comment fonctionne le protocole ?</button>
+      <button class="text-button" data-action="replay-intro">Revoir l’introduction</button>
     </section>
     <section class="title-features" aria-label="Caractéristiques du jeu">
       <article><b>09</b><span>modules corporels aux effets croisés</span></article>
@@ -630,6 +676,7 @@ function renderHabitatTab() {
   const survival = projectedSurvival(state);
   return `${tabHeading('HABITAT // RELATION ET BESOINS', 'Vivre avec ce que vous avez créé', 'Les gestes ordinaires modifient autant le sujet que les interventions techniques.', `<div class="tab-score"><span>Projection</span><b>${escapeHtml(survival.label)}</b><small>${survival.hours} h sans prise en charge</small></div>`)}
     <div class="insight-strip"><span class="insight-icon">${subjectPortrait('insight-portrait')}</span><div><strong>${escapeHtml(profile.title)}</strong><p>${escapeHtml(profile.description)}</p></div><div class="insight-values"><span>Confiance <b>${Math.round(state.creature.personality.trust)}</b></span><span>Attachement <b>${Math.round(state.creature.personality.attachment)}</b></span><span>Agressivité <b>${Math.round(state.creature.personality.aggression)}</b></span></div></div>
+    ${renderConversationPanel()}
     ${renderActionCards('habitat')}`;
 }
 
@@ -784,7 +831,9 @@ function modalFrame(content, options = {}) {
 function renderModalLayer() {
   let markup = '';
   let modalKey = '';
-  if (activeModal === 'settings') markup = renderSettingsModal();
+  if (activeCinematic) markup = renderCinematic();
+  else if (activeDialogue) markup = renderDialogueModal();
+  else if (activeModal === 'settings') markup = renderSettingsModal();
   else if (activeModal === 'help') markup = renderHelpModal();
   else if (activeModal === 'new-game') markup = renderNewGameModal();
   else if (activeModal === 'delete') markup = renderDeleteModal();
@@ -794,7 +843,9 @@ function renderModalLayer() {
   else if (state?.pendingEvent) markup = renderEventModal();
   else if (state?.ui?.tutorialOpen) markup = renderTutorialModal();
 
-  if (activeModal) modalKey = activeModal;
+  if (activeCinematic) modalKey = `cine:${activeCinematic.data.id}:${activeCinematic.index}`;
+  else if (activeDialogue) modalKey = `dlg:${activeDialogue.topicId}:${activeDialogue.nodeId}:${activeDialogue.closeText ? 'end' : 'open'}`;
+  else if (activeModal) modalKey = activeModal;
   else if (transientMissionResult) modalKey = `mission:${transientMissionResult.mission.uid}`;
   else if (state?.pendingEvent) modalKey = `event:${state.pendingEvent.id}`;
   else if (state?.ui?.tutorialOpen) modalKey = `tutorial:${state.ui.tutorialIndex}`;
@@ -834,6 +885,7 @@ function renderSettingsModal() {
       ['largeText', 'Texte agrandi', 'Augmente la taille des informations importantes.'],
       ['highContrast', 'Contraste renforcé', 'Accentue les contours et les niveaux de gris.'],
       ['tutorial', 'Tutoriel au réveil', 'Affiche quatre écrans d’aide lors d’une nouvelle partie.'],
+      ['cinematics', 'Cinématiques', 'Séquences d’introduction, d’éveil, de dernière nuit et d’épilogue. Toujours passables avec Échap.'],
       ['explicit', 'Mode Explicite (18+)', EXPLICIT_WARNING]
     ].map(([key, label, text]) => `<label class="setting-row"><span><strong>${escapeHtml(label)}</strong><small>${escapeHtml(text)}</small></span><input type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}/><i></i></label>`).join('')}
     <label class="volume-setting"><span><strong>Volume général</strong><small>Règle les signaux et l’ambiance sans modifier leur équilibre.</small></span><input type="range" min="0" max="1" step="0.05" value="${volume / 100}" data-setting="volume" aria-label="Volume général"/><output data-volume-output>${volume}%</output></label>
@@ -878,6 +930,44 @@ function renderMissionResultModal() {
   const tone = result.tier === 'failure' ? 'danger' : result.tier === 'partial' ? 'warning' : 'success';
   const content = `<header class="modal-header has-art result-${tone}">${gameArt(artFor('missions', result.mission.id), 'modal-header-art', { width: 1200, height: 800 })}${uiArt(artFor('missions', result.mission.id, ART.icons.tabs.city), 'result-icon')}<p class="eyebrow">COMPTE RENDU EXTÉRIEUR</p><h2 id="modal-title">${escapeHtml(titles[result.tier])}</h2><p>${escapeHtml(result.mission.title)} · approche ${escapeHtml(result.approach.title.toLowerCase())}</p></header><div class="result-score"><span><small>SCORE D’ISSUE</small><b>${Math.round(result.score)}</b></span><i><b style="width:${clamp(result.score)}%"></b></i></div><div class="result-rewards"><h3>Ressources récupérées</h3>${Object.keys(result.rewards).length ? Object.entries(result.rewards).map(([key, value]) => `<span><b>${RESOURCE_CODES[key] || '—'}</b><strong>+${formatNumber(value)}</strong><small>${escapeHtml(humanizeStat(key))}</small></span>`).join('') : '<p>Aucune ressource exploitable n’a été ramenée.</p>'}</div><p class="result-consequence">Suspicion : +${Math.round(result.suspicionGain)}. Le temps et l’état du sujet ont continué d’évoluer pendant la sortie.</p><footer class="modal-footer"><button class="button primary" data-action="close-mission-result">Fermer le rapport</button></footer>`;
   return modalFrame(content, { size: 'medium', closable: false });
+}
+
+function renderCinematic() {
+  const { data, index } = activeCinematic;
+  const shot = data.shots[index];
+  const explicit = explicitEnabled(state || settingsCache);
+  const lines = (explicit && shot.explicit) ? shot.explicit : shot.lines;
+  const src = ART[shot.art[0]]?.[shot.art[1]] || ART.core.title;
+  const last = index >= data.shots.length - 1;
+  return `<div class="cinematic-layer" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+    ${gameArt(src, 'cinematic-art', { eager: true, width: 1600, height: 900 })}<i class="cinematic-shade" aria-hidden="true"></i>
+    <div class="cinematic-bars" aria-hidden="true"><span></span><span></span></div>
+    <section class="cinematic-copy" aria-live="polite">
+      ${shot.kicker ? `<p class="eyebrow cinematic-kicker">${escapeHtml(cinematicText(shot.kicker))}</p>` : ''}
+      <h2 id="modal-title" class="cinematic-title">${escapeHtml(data.title)}</h2>
+      ${lines.map((line, lineIndex) => `<p class="cinematic-line" style="--line:${lineIndex}">${escapeHtml(cinematicText(line))}</p>`).join('')}
+    </section>
+    <footer class="cinematic-controls"><span class="cinematic-progress">${index + 1}/${data.shots.length}</span><button class="button primary" data-action="cinematic-next">${last ? 'CONTINUER' : 'SUITE'}</button><button class="text-button" data-action="cinematic-skip">Passer (Échap)</button></footer>
+  </div>`;
+}
+
+function renderDialogueModal() {
+  const topic = DIALOGUE_TOPICS.find((item) => item.id === activeDialogue.topicId);
+  const node = topic.nodes[activeDialogue.nodeId];
+  const line = dialogueLine(state, node);
+  const explicit = explicitEnabled(state) && line.explicit;
+  const body = activeDialogue.closeText
+    ? `<div class="dialogue-close"><p>${escapeHtml(activeDialogue.closeText)}</p></div><footer class="modal-footer"><button class="button primary" data-action="dialogue-end">Terminer la conversation</button></footer>`
+    : `<div class="dialogue-replies">${node.replies.map((reply, replyIndex) => `<button data-action="dialogue-reply" data-reply="${escapeHtml(reply.id)}"><span>${String(replyIndex + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(reply.text)}</strong>${reply.effects ? `<small>${escapeHtml(summarizeEffects(reply.effects))}</small>` : ''}</div></button>`).join('')}</div>`;
+  const content = `<header class="modal-header dialogue-header">${subjectPortrait('dialogue-portrait')}<p class="eyebrow">CONVERSATION // ${escapeHtml(topic.title.toUpperCase())} · ${escapeHtml(line.stage.label.toUpperCase())}</p><h2 id="modal-title">${escapeHtml(state.creature.name)}</h2><p class="dialogue-line">${escapeHtml(line.text)}</p>${explicit ? `<p class="explicit-note">${escapeHtml(line.explicit)}</p>` : ''}</header>${body}`;
+  return modalFrame(content, { size: 'medium', closable: false });
+}
+
+function renderConversationPanel() {
+  const availability = dialogueAvailability(state);
+  const topics = availableDialogueTopics(state);
+  const stage = dialogueLine(state, { line: {} }).stage;
+  return `<section class="conversation-panel panel" aria-labelledby="conversation-title"><div><p class="eyebrow">DIALOGUE // ${escapeHtml(stage.label.toUpperCase())}</p><h3 id="conversation-title">Parler avec ${escapeHtml(state.creature.name)}</h3><p>Une conversation dure ${formatDuration(DIALOGUE_RULES.time)}. Ses réponses dépendent de son langage, de sa confiance et de ce que vous lui avez déjà dit.</p></div>${availability.available ? `<div class="conversation-topics">${topics.map((topic) => `<button class="button secondary compact" data-action="start-dialogue" data-topic="${topic.id}">${escapeHtml(topic.title)}</button>`).join('')}</div>` : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</section>`;
 }
 
 function renderEventModal() {
@@ -954,6 +1044,7 @@ async function handleAction(element, event) {
       if (!operator || !lab) return toast('Renseignez l’opérateur et le laboratoire.', 'danger');
       state = createGameState({ operatorName: operator, labName: lab, seed: seed || undefined, difficulty, settings: settingsCache });
       persist();
+      playCinematic(CINEMATICS.assembly);
       render();
       audio.success();
       break;
@@ -1039,6 +1130,7 @@ async function handleAction(element, event) {
       const result = finalizeSurgery(state, name || 'Lazarus');
       if (!result.ok) return toast(result.reason, 'danger');
       persist();
+      playCinematic(CINEMATICS.awakening);
       audio.heartbeat();
       window.setTimeout(() => audio.success(), 350);
       render();
@@ -1116,6 +1208,38 @@ async function handleAction(element, event) {
       audio.success();
       break;
     }
+    case 'cinematic-next':
+      advanceCinematic(false);
+      break;
+    case 'cinematic-skip':
+      advanceCinematic(true);
+      break;
+    case 'replay-intro':
+      playCinematic(CINEMATICS.intro, { force: true });
+      render();
+      break;
+    case 'start-dialogue': {
+      const result = beginDialogue(state, element.dataset.topic);
+      if (!result.ok) { audio.error(); return toast(result.reason, 'danger'); }
+      activeDialogue = { topicId: result.topic.id, nodeId: result.nodeId, closeText: '' };
+      persist();
+      render();
+      break;
+    }
+    case 'dialogue-reply': {
+      if (!activeDialogue) return;
+      const result = dialogueReply(state, activeDialogue.topicId, activeDialogue.nodeId, element.dataset.reply);
+      if (!result.ok) { audio.error(); return toast(result.reason, 'danger'); }
+      if (result.nextNode) activeDialogue.nodeId = result.nextNode;
+      else activeDialogue.closeText = result.close || 'Le silence retombe.';
+      persist();
+      render();
+      break;
+    }
+    case 'dialogue-end':
+      activeDialogue = null;
+      render();
+      break;
     case 'records-section':
       state.ui.recordsSection = element.dataset.section;
       persist();
@@ -1185,6 +1309,7 @@ async function handleAction(element, event) {
       pendingEndingId = null;
       activeModal = null;
       persist();
+      if (state.ending) playCinematic(endingCinematic(state.ending.id, state.ending.title, explicitText(state, 'endings', state.ending.id, state.ending.text)));
       render();
       audio.heartbeat();
       break;
@@ -1314,6 +1439,10 @@ function modalFocusableElements() {
 }
 
 document.addEventListener('keydown', (event) => {
+  if (activeCinematic) {
+    if (event.key === 'Escape') { event.preventDefault(); advanceCinematic(true); return; }
+    if ([' ', 'ArrowRight'].includes(event.key) || (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement))) { event.preventDefault(); advanceCinematic(false); return; }
+  }
   const dialog = modalRoot.querySelector('[role="dialog"]');
   if (dialog) {
     if (event.key === 'Escape' && activeModal) {
@@ -1394,4 +1523,7 @@ if ('serviceWorker' in navigator && ['http:', 'https:'].includes(location.protoc
   window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(() => {}));
 }
 
+try {
+  if (!state && cinematicsEnabled() && !localStorage.getItem(INTRO_SEEN_KEY)) playCinematic(CINEMATICS.intro);
+} catch { /* stockage indisponible : pas d’introduction automatique */ }
 render();

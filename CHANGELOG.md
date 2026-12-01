@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0 — Dialogues et cinématiques
+
+- introduction cinématique au premier lancement (6 plans), rejouable depuis l’écran titre ;
+- cinématiques d’ouverture du protocole, d’éveil, de dernière nuit et d’épilogue pour les 8 fins, avec variantes explicites ;
+- conversations ramifiées : 10 sujets, 3 stades d’expression, 15 nœuds, effets et conclusions écrites ;
+- réglage « Cinématiques », navigation clavier (Espace, flèche droite, Entrée, Échap) et mouvement réduit ;
+- 6 nouveaux tests (51 au total) et contrôle Chrome sur ordinateur et mobile ;
+- bible : docs/bible/09_DIALOGUES_CINEMATICS.md (scripts des actes II à V, dialogues des PNJ, barks, interactions, séquences à QTE).
+
 ## Non publié — Bible étendue
 
 - ajout de docs/bible/ (9 documents) : lore du NEX, campagne « Les Cinq Corps » en 5 actes, 10 PNJ, systèmes de méta-progression, Deuxième sujet, Surface, Générations, catalogue de contenu (40 modules, 68 événements, 28 missions, 22 améliorations, 60 succès), prompts artistiques standard et explicites, audio, jalons M1 à M10.

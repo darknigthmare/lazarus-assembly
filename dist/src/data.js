@@ -1,4 +1,4 @@
-export const GAME_VERSION = '1.7.0';
+export const GAME_VERSION = '1.8.0';
 export const CAMPAIGN_DAYS = 14;
 
 export const DIFFICULTIES = [

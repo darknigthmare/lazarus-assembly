@@ -12,6 +12,7 @@ import {
   SLOT_DEFS,
   UPGRADES
 } from './data.js';
+import { DIALOGUE_RULES, DIALOGUE_TOPICS, createDialogueState, dialogueStage, sanitizeDialogue } from './dialogue.js';
 import { DONOR_FRAGMENTS, IDENTITY_RULES, IDENTITY_STANCES, createIdentityState, sanitizeIdentity } from './identity.js';
 
 export const SAVE_KEY = 'lazarus-assembly-save-v1';
@@ -153,6 +154,7 @@ function defaultSettings() {
     largeText: false,
     highContrast: false,
     tutorial: true,
+    cinematics: true,
     explicit: false
   };
 }
@@ -160,7 +162,7 @@ function defaultSettings() {
 function normalizedSettings(input = {}) {
   const defaults = defaultSettings();
   const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
-  for (const key of ['audio', 'ambient', 'reducedMotion', 'largeText', 'highContrast', 'tutorial', 'explicit']) {
+  for (const key of ['audio', 'ambient', 'reducedMotion', 'largeText', 'highContrast', 'tutorial', 'cinematics', 'explicit']) {
     if (typeof source[key] === 'boolean') defaults[key] = source[key];
   }
   const volume = Number(source.volume);
@@ -240,6 +242,7 @@ export function createGameState(options = {}) {
     dailySummary: null,
     milestones: [],
     identity: createIdentityState(),
+    dialogue: createDialogueState(),
     settings,
     ui: {
       activeTab: 'habitat',
@@ -1624,6 +1627,7 @@ export function sanitizeState(input) {
     tutorialOpen: Boolean(uiSource.tutorialOpen),
     recordsSection: RECORD_SECTIONS.has(uiSource.recordsSection) ? uiSource.recordsSection : base.ui.recordsSection
   };
+  state.dialogue = sanitizeDialogue(input.dialogue);
   state.identity = sanitizeIdentity(input.identity, SLOT_DEFS.map((slot) => slot.id));
   state.log = sanitizeLog(input.log, base.log);
   state.dailySummary = state.creature && input.dailySummary
@@ -1782,4 +1786,67 @@ export function chooseIdentityStance(state, stanceId) {
   addLog(state, 'Identité — ' + stance.title + '. ' + stance.text, 'event');
   checkMilestones(state);
   return { ok: true, stance };
+}
+
+// --- Conversations ramifiées ------------------------------------------------
+
+function topicEligible(state, topic) {
+  if ((state.dialogue?.seen || []).includes(topic.id)) return false;
+  if (topic.requires?.minDay && state.day < topic.requires.minDay) return false;
+  for (const [key, min] of Object.entries(topic.requires || {})) {
+    if (key === 'minDay') continue;
+    if (getStatValue(state, key) < min) return false;
+  }
+  if (topic.requiresAny && !topic.requiresAny.some((req) => Object.entries(req).every(([key, min]) => getStatValue(state, key) >= min))) return false;
+  if (topic.requiresIdentity && (state.identity?.revealed?.length || 0) < topic.requiresIdentity) return false;
+  return true;
+}
+
+export function availableDialogueTopics(state) {
+  if (!state.creature) return [];
+  return DIALOGUE_TOPICS.filter((topic) => topicEligible(state, topic));
+}
+
+export function dialogueAvailability(state) {
+  state.dialogue ||= createDialogueState();
+  if (state.phase !== 'raising' || !state.creature) return { available: false, reason: 'Aucun sujet éveillé.' };
+  if (state.pendingEvent) return { available: false, reason: 'Une situation urgente doit d’abord être résolue.' };
+  const wait = DIALOGUE_RULES.cooldownHours - (absoluteHour(state) - state.dialogue.lastHour);
+  if (wait > 0) return { available: false, reason: 'Il a besoin de silence. Nouvelle conversation dans ' + formatDuration(wait) + '.' };
+  if (!availableDialogueTopics(state).length) return { available: false, reason: 'Aucun nouveau sujet de conversation pour l’instant : faites-le progresser.' };
+  return { available: true, reason: '' };
+}
+
+export function dialogueLine(state, node) {
+  const stage = dialogueStage(getStatValue(state, 'cognition'));
+  const name = state.creature?.name || 'Lazarus';
+  const pick = (text) => String(text || '').replaceAll('{name}', name);
+  return { stage, text: pick(node.line[stage.id] || node.line.speech), explicit: node.explicit ? pick(node.explicit) : '' };
+}
+
+export function beginDialogue(state, topicId) {
+  const availability = dialogueAvailability(state);
+  if (!availability.available) return { ok: false, reason: availability.reason };
+  const topic = availableDialogueTopics(state).find((item) => item.id === topicId);
+  if (!topic) return { ok: false, reason: 'Ce sujet de conversation n’est pas disponible.' };
+  state.dialogue.seen.push(topic.id);
+  state.dialogue.lastHour = absoluteHour(state);
+  return { ok: true, topic, nodeId: 'start' };
+}
+
+export function dialogueReply(state, topicId, nodeId, replyId) {
+  const topic = DIALOGUE_TOPICS.find((item) => item.id === topicId);
+  const node = topic?.nodes?.[nodeId];
+  const reply = node?.replies?.find((item) => item.id === replyId);
+  if (!reply) return { ok: false, reason: 'Réplique inconnue.' };
+  if (!state.dialogue?.seen?.includes(topicId)) return { ok: false, reason: 'Conversation non ouverte.' };
+  applyEffects(state, reply.effects || {});
+  if ((reply.effects?.ethics || 0) > 0) state.stats.compassionateActions += 1;
+  if ((reply.effects?.ethics || 0) < 0) state.stats.coerciveActions += 1;
+  if (reply.next && topic.nodes[reply.next]) return { ok: true, nextNode: reply.next, reply };
+  state.stats.actions += 1;
+  addLog(state, 'Conversation — ' + topic.title + ' : « ' + reply.text + ' »', 'action');
+  const timeResult = advanceTime(state, DIALOGUE_RULES.time);
+  checkMilestones(state);
+  return { ok: true, closed: true, close: reply.close || '', reply, ...timeResult };
 }

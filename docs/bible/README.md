@@ -24,6 +24,7 @@ Aucun ennemi ni boss de combat n'est ajouté : la tension reste celle du soin, d
 | [05_CONTENT_CATALOG.md](05_CONTENT_CATALOG.md) | Catalogue de contenu : modules, événements, missions, améliorations, fins, succès |
 | [06_ART_PROMPTS.md](06_ART_PROMPTS.md) | Prompts de génération (scènes, portraits, sprites, icônes) en version standard et explicite |
 | [07_AUDIO.md](07_AUDIO.md) | Direction sonore, thèmes, liste des cues |
+| [09_DIALOGUES_CINEMATICS.md](09_DIALOGUES_CINEMATICS.md) | Dialogues, cinématiques, barks, interactions et séquences à QTE |
 | [08_PRODUCTION.md](08_PRODUCTION.md) | Durée de jeu cible, découpage, jalons de production, critères de finition |
 
 ## Ton et classification

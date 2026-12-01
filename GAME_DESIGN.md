@@ -284,6 +284,14 @@ Section **Dossier → Identités**. À partir du jour 2, l’opérateur peut **e
 - Le Mode Explicite fournit une variante crue de chaque fragment et de chaque orientation.
 - Aucun nouvel asset : la section réutilise les surfaces et la typographie existantes.
 
+## 17. Conversations ramifiées (1.8.0)
+
+Panneau « Parler avec le sujet » dans l’Habitat : 10 sujets débloqués par le jour, les aptitudes, la personnalité ou les identités révélées. Le sujet répond selon trois stades d’expression (gestes, fragments, parole). Une conversation dure 45 min, avec 5 h d’attente entre deux. Chaque réponse a des effets visibles et une conclusion écrite. Détails : docs/bible/09_DIALOGUES_CINEMATICS.md.
+
+## 18. Cinématiques (1.8.0)
+
+Introduction au premier lancement (rejouable depuis le titre), ouverture du protocole, éveil, dernière nuit et épilogue de chaque fin. Toujours passables (Échap), désactivables dans les Paramètres, compatibles avec le mouvement réduit et le Mode Explicite. Elles réutilisent les illustrations existantes : aucun nouvel asset.
+
 ## 16. Extensions envisagées
 
 ### Mise à jour « Deuxième sujet »
