@@ -1,3 +1,4 @@
+import { EXPLICIT_WARNING, explicitEnabled, explicitEvent, explicitText } from './explicit.js';
 import {
   ACTIONS,
   APPROACHES,
@@ -138,6 +139,7 @@ function applySettings() {
   document.documentElement.classList.toggle('large-text', Boolean(settings.largeText));
   document.documentElement.classList.toggle('high-contrast', Boolean(settings.highContrast));
   document.documentElement.classList.toggle('reduced-motion', Boolean(settings.reducedMotion));
+  document.documentElement.classList.toggle('explicit-mode', explicitEnabled(settings));
   audio.setEnabled(settings.audio !== false);
   audio.setAmbientEnabled(settings.ambient !== false);
   audio.setVolume(settings.volume ?? 0.75);
@@ -485,7 +487,7 @@ function renderSurgery() {
           <button class="button primary danger-pulse large" data-action="finalize-surgery">Déclencher l’éveil</button>
         </section>` : `<section class="calibration-panel panel">
           <div class="calibration-copy"><div><p class="eyebrow">ÉTAPE ${String(state.surgery.stepIndex + 1).padStart(2, '0')}</p><h1>${escapeHtml(step.title)}</h1></div><span>PASSAGE ${state.surgery.passIndex + 1}/${step.passes}</span></div>
-          <p>${escapeHtml(step.description)}</p>
+          <p>${escapeHtml(step.description)}</p>${explicitEnabled(state) ? `<p class="explicit-note">${escapeHtml(explicitText(state, 'surgery', step.id))}</p>` : ''}
           <div class="calibration-scope" aria-label="Mini-jeu de calibration">
             <div class="target-zone" style="left:${target.left}%;width:${target.width}%"><span>ZONE STABLE</span></div><div id="calibration-marker" class="calibration-marker"><i></i></div>
           </div>
@@ -634,7 +636,7 @@ function renderClinicTab() {
   const survival = projectedSurvival(state);
   return `${tabHeading('CLINIQUE NEX // ENTRETIEN FICTIONNEL', 'Maintenir une biologie impossible', 'Surveillez les jonctions, les complications et les réserves. Les traitements NEX n’existent que dans cet univers.', `<div class="tab-score ${assessment.level}"><span>Pronostic</span><b>${escapeHtml(assessment.title)}</b><small>${survival.score}% de stabilité</small></div>`)}
     <div class="clinic-dashboard">
-      <section class="diagnostic-card"><div><p class="eyebrow">SYNTHÈSE</p><h2>${escapeHtml(assessment.title)}</h2><p>${escapeHtml(assessment.description)}</p></div>${gameArt(ART.ui.biosignal, 'tiny-pulse', { width: 1200, height: 240 })}<footer><span>Intégrité <b>${Math.round(state.creature.needs.tissue)}%</b></span><span>Complications <b>${Math.round(state.creature.needs.infection)}%</b></span><span>Qualité initiale <b>${Math.round(state.creature.surgeryQuality)}%</b></span></footer></section>
+      <section class="diagnostic-card"><div><p class="eyebrow">SYNTHÈSE</p><h2>${escapeHtml(assessment.title)}</h2><p>${escapeHtml(assessment.description)}</p>${explicitEnabled(state) ? `<p class="explicit-note">${escapeHtml(explicitText(state, 'tissue', assessment.level))}</p>` : ''}</div>${gameArt(ART.ui.biosignal, 'tiny-pulse', { width: 1200, height: 240 })}<footer><span>Intégrité <b>${Math.round(state.creature.needs.tissue)}%</b></span><span>Complications <b>${Math.round(state.creature.needs.infection)}%</b></span><span>Qualité initiale <b>${Math.round(state.creature.surgeryQuality)}%</b></span></footer></section>
       <section class="survival-card"><span class="survival-number">${Math.round(survival.score)}</span><div><strong>${escapeHtml(survival.label)}</strong><p>Projection algorithmique interne, sans valeur médicale réelle.</p></div></section>
     </div>
     ${renderActionCards('clinic')}`;
@@ -655,7 +657,7 @@ function selectedMission() {
 }
 
 function renderMissionCard(item, selected) {
-  return `<button class="mission-card ${item.uid === selected?.uid ? 'selected' : ''} ${item.completed ? 'completed' : ''}" data-action="select-mission" data-mission="${item.uid}"><span class="mission-icon">${uiArt(artFor('missions', item.id, ART.icons.tabs.city), 'mission-card-art')}</span><div><small>${escapeHtml(item.district)}</small><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p><footer><span>TEMPS ${item.time} h</span><span>Risque ${Math.round(item.risk)}%</span><span>${item.completed ? escapeHtml(humanizeStat(item.result?.tier || 'success')) : 'Disponible'}</span></footer></div></button>`;
+  return `<button class="mission-card ${item.uid === selected?.uid ? 'selected' : ''} ${item.completed ? 'completed' : ''}" data-action="select-mission" data-mission="${item.uid}"><span class="mission-icon">${uiArt(artFor('missions', item.id, ART.icons.tabs.city), 'mission-card-art')}</span><div><small>${escapeHtml(item.district)}</small><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(explicitText(state, 'missions', item.id, item.description))}</p><footer><span>TEMPS ${item.time} h</span><span>Risque ${Math.round(item.risk)}%</span><span>${item.completed ? escapeHtml(humanizeStat(item.result?.tier || 'success')) : 'Disponible'}</span></footer></div></button>`;
 }
 
 function renderApproachCard(mission, approach) {
@@ -674,7 +676,7 @@ function renderCityTab() {
     ? `<section class="mission-plan panel">
         <div class="mission-plan-art">${gameArt(artFor('missions', mission.id), 'mission-image', { width: 1200, height: 800 })}<span>${escapeHtml(mission.district)}</span></div>
         <div class="mission-plan-head"><span>${tabArt('city', 'mission-plan-icon')}</span><div><p class="eyebrow">PLANIFICATION</p><h2>${escapeHtml(mission.title)}</h2><small>${escapeHtml(mission.district)} · ${mission.time} h</small></div></div>
-        <p>${escapeHtml(mission.description)}</p>
+        <p>${escapeHtml(explicitText(state, 'missions', mission.id, mission.description))}</p>
         <div class="expected-rewards"><small>RÉCUPÉRATION POSSIBLE</small><div>${Object.entries(mission.rewards).map(([key, range]) => `<span><b>${RESOURCE_CODES[key] || '—'}</b>${escapeHtml(humanizeStat(key))} ${Array.isArray(range) ? `${range[0]}–${range[1]}` : range}</span>`).join('')}</div></div>
         <h3>Choisir une approche</h3><div class="approach-list">${APPROACHES.map((approach) => renderApproachCard(mission, approach)).join('')}</div>
       </section>`
@@ -734,7 +736,7 @@ function renderConclusionRecord() {
     return `<section class="conclusion-locked panel"><span class="lock-sigil">${CAMPAIGN_DAYS - state.day + 1}</span><div><p class="eyebrow">PROTOCOLE EN COURS</p><h2>La conclusion s’ouvrira au jour ${CAMPAIGN_DAYS}</h2><p>Il reste environ ${Math.max(0, CAMPAIGN_DAYS - state.day)} jours pour stabiliser le corps, développer son autonomie et décider quelle relation vous construisez.</p><i><b style="width:${percent}%"></b></i><small>${Math.round(percent)}% du protocole écoulé</small></div></section>`;
   }
   const options = campaignOptions(state);
-  return `<section class="ending-options"><header><p class="eyebrow">JOUR ${CAMPAIGN_DAYS} // DÉCISION IRRÉVERSIBLE</p><h2>Que devient ${escapeHtml(state.creature.name)} ?</h2><p>Les possibilités reflètent son état réel et vos méthodes. Une conclusion verrouillée peut être comprise, mais pas choisie.</p></header><div class="ending-option-grid">${options.map((option) => `<article class="ending-option ${option.available ? '' : 'locked'}">${uiArt(artFor('endings', option.id, ART.branding.mark), 'ending-option-art')}<div><small>SCORE ${Math.round(option.score)}</small><h3>${escapeHtml(option.title.replace(/^Fin — /, ''))}</h3><p>${escapeHtml(option.text)}</p><em>${escapeHtml(option.reason)}</em></div><button class="button ${option.available ? 'primary' : 'secondary'}" data-action="choose-ending" data-ending="${option.id}" ${disabledAttributes(option)}>${option.available ? 'CHOISIR CETTE FIN' : 'CONDITION INSUFFISANTE'}</button></article>`).join('')}</div></section>`;
+  return `<section class="ending-options"><header><p class="eyebrow">JOUR ${CAMPAIGN_DAYS} // DÉCISION IRRÉVERSIBLE</p><h2>Que devient ${escapeHtml(state.creature.name)} ?</h2><p>Les possibilités reflètent son état réel et vos méthodes. Une conclusion verrouillée peut être comprise, mais pas choisie.</p></header><div class="ending-option-grid">${options.map((option) => `<article class="ending-option ${option.available ? '' : 'locked'}">${uiArt(artFor('endings', option.id, ART.branding.mark), 'ending-option-art')}<div><small>SCORE ${Math.round(option.score)}</small><h3>${escapeHtml(option.title.replace(/^Fin — /, ''))}</h3><p>${escapeHtml(explicitText(state, 'endings', option.id, option.text))}</p><em>${escapeHtml(option.reason)}</em></div><button class="button ${option.available ? 'primary' : 'secondary'}" data-action="choose-ending" data-ending="${option.id}" ${disabledAttributes(option)}>${option.available ? 'CHOISIR CETTE FIN' : 'CONDITION INSUFFISANTE'}</button></article>`).join('')}</div></section>`;
 }
 
 function renderEnding() {
@@ -748,7 +750,7 @@ function renderEnding() {
       <span class="ending-icon">${brandMark('ending-mark')}</span>
       <p class="eyebrow">CONCLUSION // JOUR ${state.day} · ${formatGameTime(state)}</p>
       <h1>${escapeHtml((ending?.title || 'Fin du protocole').replace(/^Fin — /, ''))}</h1>
-      <p class="ending-text">${escapeHtml(ending?.text || '')}</p>
+      <p class="ending-text">${escapeHtml(explicitText(state, 'endings', ending?.id, ending?.text || ''))}</p>
       ${creature ? `<div class="ending-subject">${subjectPortrait('ending-portrait')}<div><strong>${escapeHtml(creature.name)}</strong><small>${escapeHtml(profile.title)} · intégrité ${Math.round(creature.needs.tissue)}% · confiance ${Math.round(creature.personality.trust)}%</small></div></div>` : ''}
       <div class="ending-stats"><span><b>${state.stats.actions}</b> interactions</span><span><b>${state.stats.daysStable}</b> jours stables</span><span><b>${state.stats.successfulMissions}</b> sorties réussies</span><span><b>${Math.round(state.ethics)}</b> indice éthique</span><span><b>${Math.round(state.stats.maxSuspicion)}%</b> suspicion max.</span></div>
       <div class="ending-actions"><button class="button primary large" data-action="new-protocol">Nouveau protocole</button><button class="button secondary large" data-action="export-save">Exporter ce dossier</button><button class="text-button" data-action="go-title">Retour au titre</button></div>
@@ -816,6 +818,7 @@ function renderSettingsModal() {
       ['tutorial', 'Tutoriel au réveil', 'Affiche quatre écrans d’aide lors d’une nouvelle partie.']
     ].map(([key, label, text]) => `<label class="setting-row"><span><strong>${escapeHtml(label)}</strong><small>${escapeHtml(text)}</small></span><input type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}/><i></i></label>`).join('')}
     <label class="volume-setting"><span><strong>Volume général</strong><small>Règle les signaux et l’ambiance sans modifier leur équilibre.</small></span><input type="range" min="0" max="1" step="0.05" value="${volume / 100}" data-setting="volume" aria-label="Volume général"/><output data-volume-output>${volume}%</output></label>
+    <label class="setting-row explicit-setting"><span><strong>Mode Explicite (18+)</strong><small>${escapeHtml(EXPLICIT_WARNING)}</small></span><input type="checkbox" data-setting="explicit" ${settings.explicit ? 'checked' : ''}/><i></i></label>
   </div><footer class="modal-footer settings-footer">${state ? '<button class="button secondary" data-action="open-help">Aide et commandes</button><button class="button secondary" data-action="save-go-title">Sauvegarder et revenir au titre</button>' : ''}<a class="text-button" href="./PRIVACY.md" target="_blank" rel="noopener">Confidentialité</a><button class="button primary" data-action="close-modal">Terminé</button></footer>`;
   return modalFrame(content, { size: 'small' });
 }
@@ -847,7 +850,7 @@ function renderAssemblyConfirmModal() {
 function renderEndingConfirmModal() {
   const option = campaignOptions(state).find((item) => item.id === pendingEndingId);
   if (!option) return modalFrame('<header class="modal-header danger"><h2 id="modal-title">Conclusion indisponible</h2><p>Cette issue ne correspond plus à l’état courant du dossier.</p></header><footer class="modal-footer"><button class="button primary" data-action="close-modal">Retour</button></footer>', { size: 'small' });
-  const content = `<header class="modal-header has-brand-art">${brandMark('confirm-art')}<p class="eyebrow">DÉCISION IRRÉVERSIBLE</p><h2 id="modal-title">${escapeHtml(option.title.replace(/^Fin — /, ''))}</h2><p>${escapeHtml(option.text)}</p></header><div class="ending-confirm-score"><span>Score d’issue</span><strong>${Math.round(option.score)}</strong><p>${escapeHtml(option.reason)}</p></div><footer class="modal-footer split"><button class="button secondary" data-action="close-modal">Comparer les issues</button><button class="button primary" data-action="confirm-ending" data-ending="${option.id}" ${disabledAttributes(option)}>Clore le dossier</button></footer>`;
+  const content = `<header class="modal-header has-brand-art">${brandMark('confirm-art')}<p class="eyebrow">DÉCISION IRRÉVERSIBLE</p><h2 id="modal-title">${escapeHtml(option.title.replace(/^Fin — /, ''))}</h2><p>${escapeHtml(explicitText(state, 'endings', option.id, option.text))}</p></header><div class="ending-confirm-score"><span>Score d’issue</span><strong>${Math.round(option.score)}</strong><p>${escapeHtml(option.reason)}</p></div><footer class="modal-footer split"><button class="button secondary" data-action="close-modal">Comparer les issues</button><button class="button primary" data-action="confirm-ending" data-ending="${option.id}" ${disabledAttributes(option)}>Clore le dossier</button></footer>`;
   return modalFrame(content, { size: 'small', closable: false });
 }
 
@@ -860,7 +863,7 @@ function renderMissionResultModal() {
 }
 
 function renderEventModal() {
-  const event = state.pendingEvent;
+  const event = explicitEvent(state, state.pendingEvent);
   const content = `<header class="modal-header event-header has-art">${gameArt(artFor('events', event.id), 'modal-header-art', { width: 1200, height: 675 })}${uiArt(artFor('events', event.id, ART.icons.tabs.records), 'event-icon')}<p class="eyebrow">ÉVÉNEMENT // JOUR ${state.day}</p><h2 id="modal-title">${escapeHtml(event.title)}</h2><p>${escapeHtml(event.body)}</p></header><div class="event-choices">${event.choices.map((choice, index) => { const availability = eventChoiceAvailability(state, event, choice); return `<button data-action="event-choice" data-choice="${escapeHtml(choice.id)}" ${disabledAttributes(availability)}><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(choice.label)}</strong><p>${escapeHtml(choice.text)}</p><footer>${resourceCost(choice.costs)}${choice.effects ? `<small>${escapeHtml(summarizeEffects(choice.effects))}</small>` : ''}</footer>${availability.available ? '' : `<em>${escapeHtml(availability.reason)}</em>`}</div></button>`; }).join('')}</div>`;
   return modalFrame(content, { size: 'medium', closable: false });
 }
@@ -1225,6 +1228,10 @@ modalRoot.addEventListener('input', (event) => {
   const key = input.dataset.setting;
   const target = state?.settings || settingsCache;
   const value = input.type === 'checkbox' ? input.checked : Number(input.value);
+  if (key === 'explicit' && value && !window.confirm(`Mode Explicite — ${EXPLICIT_WARNING}\n\nConfirmez-vous avoir 18 ans ou plus et vouloir l’activer ?`)) {
+    input.checked = false;
+    return;
+  }
   target[key] = value;
   settingsCache = { ...settingsCache, [key]: value };
   if (key === 'volume') {

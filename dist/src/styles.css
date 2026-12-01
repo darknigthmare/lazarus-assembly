@@ -1016,3 +1016,11 @@ small { color: var(--muted); }
   .mission-plan-art { max-height: 190px; }
   .ending-art { object-position: center; opacity: .56; }
 }
+
+/* Mode Explicite (optionnel, 18+) — aucune image ni dégradé ajouté : simples filtres et accents. */
+.explicit-note { margin-top:8px; padding:8px 10px; border-left:3px solid #ba6f68; background:rgba(186,111,104,.08); color:#e0c4bf; font-size:.66rem; line-height:1.5; }
+.explicit-setting strong { color:#d99089; }
+html.explicit-mode .title-art, html.explicit-mode .modal-header-art, html.explicit-mode .ending-art, html.explicit-mode .mission-card-art { filter:sepia(.35) saturate(1.5) hue-rotate(-28deg) contrast(1.08); }
+html.explicit-mode .event-choices p, html.explicit-mode .ending-text { color:#e6d2ce; }
+html.high-contrast .explicit-note { background:#000; color:#fff; border-left-color:#fff; }
+

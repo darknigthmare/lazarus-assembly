@@ -151,14 +151,15 @@ function defaultSettings() {
     reducedMotion: false,
     largeText: false,
     highContrast: false,
-    tutorial: true
+    tutorial: true,
+    explicit: false
   };
 }
 
 function normalizedSettings(input = {}) {
   const defaults = defaultSettings();
   const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
-  for (const key of ['audio', 'ambient', 'reducedMotion', 'largeText', 'highContrast', 'tutorial']) {
+  for (const key of ['audio', 'ambient', 'reducedMotion', 'largeText', 'highContrast', 'tutorial', 'explicit']) {
     if (typeof source[key] === 'boolean') defaults[key] = source[key];
   }
   const volume = Number(source.volume);

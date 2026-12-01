@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lazarus-assembly-';
-const CACHE_VERSION = '1.5.0';
+const CACHE_VERSION = '1.6.0';
 const APP_CACHE = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const scopeUrl = new URL(self.registration.scope);
 const appUrl = (relativePath) => new URL(relativePath, scopeUrl).href;
@@ -49,6 +49,7 @@ const PRECACHE_URLS = [
   './src/logic.js',
   './src/audio.js',
   './src/visuals.js',
+  './src/explicit.js',
   './src/app.js'
 ].map(appUrl);
 

@@ -1,0 +1,116 @@
+// Mode Explicite — couche narrative optionnelle, désactivée par défaut.
+// Elle ne modifie aucune règle : seules les descriptions changent.
+// La biologie NEX reste fictive ; aucun texte ne décrit une procédure réelle.
+
+export const EXPLICIT_WARNING = 'Contenu réservé aux adultes : descriptions crues de chair cousue, de décomposition, de sang et de violence corporelle. Les règles et l’équilibrage restent identiques.';
+
+export const EXPLICIT_EVENTS = {
+  night_noise: { body: 'Des pas s’arrêtent devant la porte. Le sujet se fige ; une suture du cou se tend et suinte un filet rosâtre le long de la clavicule pendant qu’il vous fixe sans cligner.', choices: {
+    calm: 'Vous posez la main sur l’épaule froide, là où deux peaux de donneurs se rejoignent. Il se laisse faire.',
+    hide: 'Dans le noir, vous n’entendez plus que le goutte-à-goutte de la perfusion et le frottement de ses ongles sur l’acier.',
+    restrain: 'Les sangles mordent les jonctions fraîches. Une couture du poignet lâche en partie ; il ne crie pas, il retient.' } },
+  memory_fragment: { body: 'Il trace la même forme sur la vitre embuée avec un doigt dont l’ongle s’est décollé à moitié. La marque laisse une traînée brunâtre qu’il ne remarque pas.', choices: {
+    listen: 'Vous le laissez dessiner. La forme devient une fenêtre, une maison : un souvenir qui n’était pas à lui il y a huit jours.',
+    record: 'Les électrodes collées au cuir chevelu recousu grésillent. Il gratte la peau jusqu’au sang pour les arracher.',
+    erase: 'Vous coupez le stimulus. Il essuie la vitre de sa paume et regarde la traînée sombre comme une faute.' } },
+  power_drop: { body: 'Le réseau vacille. Sans régulation, l’odeur douceâtre des tissus en souffrance remplit le sous-sol en moins d’une heure.', choices: {
+    battery: 'Les réserves tiennent. L’odeur reflue, la peau garde sa teinte gris-olive.',
+    manual: 'À la lampe portative, vous épongez les jonctions qui suintent et resserrez les points qui cèdent, un par un, pendant des heures.',
+    shutdown: 'Le froid gagne. Au matin, les doigts de sa main gauche ont viré au violet et la peau du dos se marbre.' } },
+  mirror: { body: 'Il découvre son reflet dans l’acier poli : la mâchoire d’un autre, la paupière gauche d’une troisième personne, les points noirs qui courent du front au menton. Il tire sur un fil pour voir si cela s’enlève.', choices: {
+    truth: 'Vous nommez chaque pièce, chaque donneur. Il écoute en palpant les coutures, comme on compte des cicatrices.',
+    cover: 'Vous jetez une bâche sur l’acier. Il continue de toucher son visage, plus fort, jusqu’à rouvrir une commissure.',
+    object: 'Vous notez tout. Il s’arrache un fil de la tempe et le dépose sur la table, devant vous, sans un mot.' } },
+  door_test: { body: 'Sa main se pose sur la poignée. Les tendons greffés saillent sous une peau trop fine ; vous entendez le métal grincer sous la pression. Il n’a pas encore tiré.', choices: {
+    open: 'Vous ouvrez. Il reste sur le seuil, la lumière de l’escalier révélant chaque reprise de chair de son corps.',
+    command: 'Il recule. La poignée garde l’empreinte humide de sa paume.',
+    lock: 'Les verrous claquent. Il frappe la porte une fois, si fort que deux phalanges se déboîtent sous la peau.' } },
+  old_song: { body: 'La chanson démarre. Le visage cousu se crispe, et des larmes troubles, teintées de NEX, coulent d’un œil qui appartenait à quelqu’un qui aimait cet air.', choices: {
+    play: 'Il fredonne avec une gorge qui n’est pas la sienne. Le son est rauque, mouillé, mais juste.',
+    sample: 'Vous coupez après le refrain. Il reste bouche ouverte, un filet de salive rosée au menton.',
+    store: 'L’archive retourne au tiroir. Il fixe le tiroir pendant une heure.' } },
+  neighbor: { body: 'La voisine parle de livraisons nocturnes, d’une voix rauque, et d’une odeur de viande dans la cage d’escalier. Elle regarde vos ongles, encore cernés de brun.', choices: {
+    explain: 'Vous parlez d’un congélateur en panne et de gibier. Elle grimace, mais repart.',
+    kind: 'Vous réparez sa chaudière. Elle oublie l’odeur en vous offrant un café.',
+    threat: 'Vous lui claquez la porte au nez. Derrière vous, le sujet a entendu le ton et grogne doucement.' } },
+  fever: { body: 'Les jonctions chauffent et gonflent. Un liquide jaunâtre perle le long de la couture de l’épaule, et la chair autour vire au rouge sombre. Il tremble et vous repousse.', choices: {
+    treat: 'Le stabilisant agit en quelques minutes : l’œdème se résorbe, le suintement se tarit.',
+    clean: 'Vous videz la poche purulente et nettoyez la plaie à vif. Il serre la table à en tordre le métal.',
+    wait: 'Vous attendez. Au matin, l’odeur est celle d’un fruit pourri et la couture s’est ouverte sur deux centimètres.' } },
+  first_word: { body: 'Entre deux respirations sifflantes, à travers des lèvres cousues de deux teintes différentes, il prononce un son clair : le nom que vous lui avez donné.', choices: {
+    answer: 'Vous répétez son nom. Il sourit ; la suture de la joue tire, saigne un peu, et il continue de sourire.',
+    question: 'Qui étais-tu ? Il porte la main à son crâne, à la cicatrice circulaire, et gémit.',
+    record: 'Vous lui faites répéter. Dix fois. Vingt. Le mot finit par ressembler à une plaie.' } },
+  investigation: { body: 'Un agent veut voir le sous-sol. Derrière la porte, une odeur de formol et de chair tiède filtre malgré les ventilateurs.', choices: {
+    pay: 'Quelques billets et un formulaire signé. L’agent ne descendra pas.',
+    data: 'Vous réécrivez les relevés. Le compteur dira ce que vous voulez.',
+    deny: 'Il note quelque chose et regarde longuement la poubelle, où dépasse un sac taché.' } },
+  gift: { body: 'Il dépose une rondelle métallique polie… et, à côté, un ongle soigneusement détaché de sa propre main, nettoyé, comme une offrande.', choices: {
+    accept: 'Vous acceptez les deux. Il hoche la tête : il vous a donné quelque chose qui était à lui.',
+    study: 'Il désigne votre main, puis la sienne, mutilée. Pour lui, c’est un échange.',
+    return: 'Il reprend les objets et presse l’ongle contre le bout de son doigt à vif, comme pour le remettre.' } },
+  final_audit: { body: 'À l’aube, l’inspection. Cette nuit, il faudra brûler les bacs, les sacs, les chutes de chair des modules refusés. Il regarde les sacs et comprend ce qu’ils contiennent.', choices: {
+    confess: 'Vous lui montrez les sacs, les fiches, les noms. Il ouvre un sac et reconnaît une main qui ressemble à la sienne.',
+    erase: 'L’incinérateur tourne jusqu’au matin. L’odeur de graisse brûlée imprègne vos vêtements et ses narines greffées.',
+    prepare: 'Vous lui apprenez à bander lui-même ses coutures et à masquer les jonctions du cou sous un col roulé.' } }
+};
+
+export const EXPLICIT_ENDINGS = {
+  collapse: 'Les coutures cèdent l’une après l’autre. La peau se détache par plaques, le NEX noircit dans les veines greffées, et ce qui reste sur la table n’est plus qu’un assemblage de morts qui se défait.',
+  raid: 'Les autorités enfoncent la porte. Ils trouvent les bacs, les sacs, les membres refusés étiquetés. Le sujet est sanglé, les mains encore rouges, et devient la pièce à conviction principale.',
+  escape: 'La porte cède sous un coup qui disloque l’épaule qui le porte. Une traînée sombre mène à la rue. Les journaux du lendemain parlent d’un agresseur « défiguré ».',
+  person: 'Il porte ses cicatrices comme on porte un nom. Le corps est un patchwork de morts, mais ce qui l’habite est quelqu’un de nouveau, et il vous regarde avec des yeux qui ont choisi de rester.',
+  companion: 'Il ne marchera jamais au soleil sans col roulé ni gants. Il refait lui-même ses points, chaque soir, à côté de vous. Le sous-sol sent toujours le désinfectant et la chair, mais c’est chez lui.',
+  weapon: 'Il brise une nuque sur un geste de votre main et attend l’ordre suivant, du sang jusqu’aux coudes, sans rien dans le regard. Vous avez fabriqué exactement ce que vous vouliez.',
+  release: 'Vous brûlez les dossiers, maquillez les coutures du visage et lui donnez des papiers. Sous le fond de teint, la chair est grise ; mais son premier pas dehors n’appartient qu’à lui.',
+  research: 'Le protocole est vendu avec les échantillons. Le dernier prélèvement se fait à vif. Il comprend, au moment où la scie entame le crâne, qu’il n’était qu’une étape.'
+};
+
+export const EXPLICIT_MISSIONS = {
+  pharmacy: 'Les réserves d’une annexe fermée : antiseptiques, sutures, et un frigo de poches qui n’ont pas toutes été détruites.',
+  coldstore: 'Un entrepôt frigorifique où l’on stocke plus que de la viande animale. Le froid y conserve tout, même ce qu’on veut oublier.',
+  scrapyard: 'Des pièces mécaniques pour les attelles et les broches, au milieu des carcasses rouillées et des chiens errants.',
+  archives: 'Des dossiers de décès non réclamés. Chaque nom pourrait correspondre à une pièce de votre sujet.',
+  basement: 'Une clinique abandonnée : bacs de formol renversés, matériel chirurgical oxydé, et des taches sur le carrelage que personne n’a nettoyées.',
+  market: 'Un intermédiaire des quais vend « à la découpe ». Il ne pose pas de questions et n’accepte pas qu’on en pose.',
+  substation: 'Du câblage récupérable dans un poste désaffecté. Un squatteur électrocuté y pourrit depuis des semaines.',
+  waterworks: 'Une station de pompage aux eaux stagnantes. Ce qui flotte dans les bassins n’est pas toujours des déchets.',
+  greenhouse: 'Des nutriments en sacs, entre les plants automatisés. L’engrais organique a une odeur reconnaissable.',
+  relay: 'Un relais de données universitaire, et les archives d’un laboratoire qui a tenté avant vous, puis tout effacé.',
+  stormdrain: 'Une galerie de crue où les corps des noyés de l’hiver s’accumulent contre la grille.',
+  sorting: 'Des colis non réclamés, dont certains, réfrigérés, portent la mention « matériel biologique ».'
+};
+
+export const EXPLICIT_TISSUE = {
+  critical: 'Les jonctions se décollent, la chair noircit autour des points et l’odeur de putréfaction ne quitte plus la pièce. Des fragments de peau restent sur les draps.',
+  danger: 'Plusieurs coutures suintent un liquide trouble. La peau des membres greffés se marbre et des zones commencent à se nécroser.',
+  watch: 'Les cicatrices sont rouges et gonflées. Un léger suintement rosé tache les bandages chaque matin.',
+  stable: 'Les points tiennent. La peau reste grise et froide, mais les bords des greffes se soudent lentement.',
+  good: 'Les coutures sont sèches et propres ; seules les différences de teinte entre donneurs trahissent l’assemblage.'
+};
+
+export const EXPLICIT_SURGERY = {
+  framework: 'Les os des membres sont alignés et broches sur le tronc ; le craquement des articulations remplit le sous-sol.',
+  vascular: 'Le NEX pousse le sang coagulé hors des vaisseaux greffés ; il déborde des jonctions en caillots sombres.',
+  neural: 'Le crâne ouvert laisse voir l’encéphale du donneur, gris et humide, que les filaments raccordent à la moelle.',
+  seal: 'L’aiguille courbe traverse deux peaux d’âges différents ; chaque point resserre une frontière entre deux morts.',
+  pulse: 'Le cœur greffé se contracte, s’arrête, puis repart dans un spasme qui arque tout le corps sur la table.'
+};
+
+export function explicitEnabled(stateOrSettings) {
+  const settings = stateOrSettings?.settings || stateOrSettings;
+  return Boolean(settings && settings.explicit === true);
+}
+
+export function explicitEvent(settings, event) {
+  if (!event || !explicitEnabled(settings)) return event;
+  const variant = EXPLICIT_EVENTS[event.id];
+  if (!variant) return event;
+  return { ...event, body: variant.body, choices: event.choices.map((choice) => ({ ...choice, text: variant.choices?.[choice.id] || choice.text })) };
+}
+
+export function explicitText(settings, group, id, fallback = '') {
+  if (!explicitEnabled(settings)) return fallback;
+  const table = { endings: EXPLICIT_ENDINGS, missions: EXPLICIT_MISSIONS, tissue: EXPLICIT_TISSUE, surgery: EXPLICIT_SURGERY }[group];
+  return table?.[id] || fallback;
+}

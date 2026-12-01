@@ -259,7 +259,17 @@ Le projet reste léger et fonctionne hors ligne.
 - informations importantes doublées par du texte, pas uniquement une couleur ;
 - sauvegarde exportable.
 
-## 14. Extensions envisagées
+## 14. Mode Explicite (optionnel, 18+)
+
+La direction de référence reste une horreur clinique **retenue et non gore** (sections 1 et 11). Le Mode Explicite est une **couche narrative facultative**, désactivée par défaut, activable dans les Paramètres après une confirmation d’âge (18 ans ou plus).
+
+- **Périmètre** : uniquement les textes — corps des 12 événements et de leurs 36 choix, descriptions des 12 missions, 8 conclusions, 5 étapes de réanimation et 5 niveaux de lecture tissulaire (clinique). Ces textes décrivent crûment coutures, suintements, décomposition, sang et violence corporelle.
+- **Règles inchangées** : effets, coûts, probabilités, équilibrage et conditions de fin sont strictement identiques ; un test automatisé le garantit.
+- **Visuel** : aucune nouvelle image ni dégradé ; les illustrations existantes reçoivent seulement un filtre colorimétrique plus rouge et désaturé. Le contraste renforcé conserve sa lisibilité.
+- **Fiction** : la biologie NEX reste impossible ; aucun texte ne décrit une procédure médicale ou chirurgicale reproductible.
+- **Source** : src/explicit.js. Toute nouvelle scène narrative doit fournir sa variante explicite (test de couverture).
+
+## 15. Extensions envisagées
 
 ### Mise à jour « Identités résiduelles »
 

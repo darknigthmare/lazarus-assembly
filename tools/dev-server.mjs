@@ -28,6 +28,7 @@ const PUBLIC_FILES = Object.freeze({
   '/src/logic.js': 'src/logic.js',
   '/src/audio.js': 'src/audio.js',
   '/src/visuals.js': 'src/visuals.js',
+  '/src/explicit.js': 'src/explicit.js',
   '/src/app.js': 'src/app.js'
 });
 

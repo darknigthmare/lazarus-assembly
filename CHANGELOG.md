@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0 — Mode Explicite optionnel (18+)
+
+- nouveau réglage « Mode Explicite (18+) », désactivé par défaut, avec confirmation d’âge à l’activation et persistance dans les paramètres et sauvegardes ;
+- variantes crues pour les 12 événements et 36 choix, les 12 missions, les 8 conclusions, les 5 étapes de réanimation et les 5 niveaux de lecture tissulaire ;
+- règles, coûts et équilibrage strictement inchangés ; filtre colorimétrique sur les illustrations existantes, sans nouvel asset ni dégradé CSS ;
+- module src/explicit.js ajouté au cache hors ligne 1.6.0 et au serveur local ;
+- 4 nouveaux tests (39 au total) : valeur par défaut, couverture complète, invariance des règles, publication ;
+- bible mise à jour (section 14) et suivi PROGRESS.xlsx ajouté.
+
 ## 1.5.0 — Surfaces OpenAI et zéro décor CSS procédural
 
 - ajout de neuf bitmaps OpenAI modulaires sous `assets/art/v4` : atmosphère d’écran, panneau neutre, panneau actif, vignette, cache latéral, cache inférieur, impulsion d’éveil, calibration et biosignal ;

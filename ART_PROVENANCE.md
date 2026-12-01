@@ -171,3 +171,8 @@ La suite tests/art.test.mjs vérifie automatiquement :
 - un budget cumulé inférieur à 8 Mio ;
 - l’absence de tout dégradé CSS procédural ;
 - le preload du titre, les métadonnées sociales et l’icône maskable.
+
+
+## Mode Explicite (1.6.0)
+
+Aucun asset ajouté. Les consignes « non gore » ci-dessus restent la référence des images ; le Mode Explicite agit uniquement par texte et par filtre CSS sur les images existantes.
