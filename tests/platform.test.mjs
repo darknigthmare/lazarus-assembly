@@ -11,7 +11,7 @@ import {
 } from '../tools/dev-server.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const APP_CACHE = 'lazarus-assembly-1.18.0';
+const APP_CACHE = 'lazarus-assembly-1.19.0-visuals-3';
 
 async function startServer(t) {
   const server = createDevServer({ root: ROOT });
@@ -141,7 +141,7 @@ test('le serveur renvoie les ressources publiques et de vrais 404 pour les secre
   assert.match(healthResponse.headers.get('content-type'), /^application\/json/);
   const health = await healthResponse.json();
   assert.equal(health.status, 'ok');
-  assert.equal(health.version, '1.18.0');
+  assert.equal(health.version, '1.19.0');
 
   const securityResponse = await fetch(`${baseUrl}/.well-known/security.txt`);
   assert.equal(securityResponse.status, 200);
@@ -242,4 +242,18 @@ test('l’activation ne supprime que les anciennes caches Lazarus', async () => 
   assert.equal(harness.stores.has('lazarus-assembly-ancienne'), false);
   assert.equal(harness.stores.has('autre-application'), true);
   assert.equal(harness.wasClaimed(), true);
+});
+
+test('les planches standard et explicites se chargent à la demande dans leurs packs indépendants', async () => {
+  const harness = await serviceWorkerHarness();
+  for (const edition of ['v5', 'x1']) {
+    const request = { method: 'GET', url: `https://example.test/assets/art/${edition}/sprites/l7/idle.png`, mode: 'cors' };
+    harness.setFetch(async () => new Response(edition, { status: 200 }));
+    const read = dispatchFetch(harness.listeners.fetch, request);
+    assert.equal(await (await read.responsePromise).text(), edition);
+    await Promise.all(read.lifetime);
+    const cache = harness.stores.get(`${APP_CACHE}/${edition}/act5`);
+    assert.equal(await (await cache.match(request)).text(), edition);
+    if (edition === 'v5') assert.equal(harness.stores.size, 1);
+  }
 });

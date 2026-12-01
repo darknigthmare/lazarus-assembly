@@ -1,6 +1,6 @@
 // Acte III « La Morgue » — CHU Saint-Aubert, la nuit (docs/bible/02_STORY.md, 04_SYSTEMS.md §4).
 // Système « Surface » : plan de l'hôpital, rondes horaires, déguisements, détection.
-// Le plan est un graphique de données (positions calculées), pas un décor : aucun nouvel asset.
+// Les rondes déterminent les positions des sprites sur le plan du CHU.
 
 export const MORGUE_RULES = Object.freeze({
   alertPerDetection: 30,
@@ -33,6 +33,13 @@ export const GUARDS = [
   { id: 'nurse', name: 'Infirmière de nuit', route: [[0, 'palliative'], [1, 'pharmacy'], [2, 'palliative'], [4, 'chapel'], [5, 'palliative'], [8, 'pharmacy'], [20, 'palliative']] },
   { id: 'sorel', name: 'Dr Nadia Sorel', route: [[0, 'archives'], [3, 'morgue'], [4, 'corridor'], [6, 'archives'], [9, 'morgue'], [11, 'archives'], [23, 'morgue']] }
 ];
+
+export const SURFACE_OUTFITS = {
+  anonyme: 'Tenue du laboratoire',
+  subject_hoodie: 'Sweat à capuche',
+  subject_coat: 'Manteau et écharpe',
+  subject_uniform: 'Tenue d’entretien avec chariot'
+};
 
 export const DISGUISES = {
   blouse: { label: 'Blouse de médecin', factor: 0.6, description: 'Un médecin dans un couloir n’étonne personne.' },
@@ -146,7 +153,8 @@ export const MORGUE_CONSEQUENCES = {
 
 export const ACT3_CINEMATIC = { id: 'act3', title: 'Acte III — La Morgue', shots: [
   { art: ['core', 'title'], kicker: 'SOUS-SOL 17 // INCENDIE', lines: ['Le Sous-sol 17 brûle. Vous regardez les flammes depuis l’autre trottoir.', 'ORPHÉE avait tout prévu, même ça.'], sfx: 'warning' },
-  { art: ['missions', 'basement'], kicker: 'CHU SAINT-AUBERT // 23:40', lines: ['Un badge plastifié : « Technicien de chambre mortuaire ».', 'Le couloir aux veilleuses vertes ; vos pas résonnent.'], sfx: 'ambient' },
+  { art: ['missions', 'basement'], kicker: 'CHU SAINT-AUBERT // 23:40', lines: ['Un badge plastifié : « Technicien de chambre mortuaire ».'], sfx: 'click' },
+  { art: ['missions', 'basement'], kicker: '', lines: ['Le couloir aux veilleuses vertes ; vos pas résonnent.'], sfx: 'ambient' },
   { art: ['missions', 'coldstore'], kicker: 'CHAMBRE MORTUAIRE', lines: ['Quarante-huit tiroirs. Onze non réclamés.', 'Personne ne viendra les chercher. Vous, si.'], explicit: ['Quarante-huit tiroirs. Onze non réclamés. Vous les ouvrez un par un et choisissez sur pièce.', 'Personne ne viendra les chercher. Vous, si.'], sfx: 'click' },
   { art: ['events', 'investigation'], kicker: '', lines: ['Une femme en blouse, de dos, signe un registre.', '« Vous êtes nouveau ? »'], sfx: 'heartbeat' }
 ]};

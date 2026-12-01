@@ -2,19 +2,18 @@ import { GEN_EPILOGUES } from './generations.js';
 import { CAMPAIGN_EPILOGUES } from './caisson.js';
 import { FARM_EPILOGUES } from './farm.js';
 import { MORGUE_EPILOGUES } from './morgue.js';
-import { ART_ALIASES } from './art.js';
 // Séquences cinématiques jouables (GAME_DESIGN.md §18) : plans illustrés,
 // texte révélé ligne à ligne, avance au clic / Espace / Entrée, Échap pour passer.
 // Chaque plan référence une illustration existante via [groupe, clé].
 
 export const CINEMATICS = {
   intro: { id: 'intro', title: 'Introduction', shots: [
-    { art: ['core', 'title'], kicker: 'VARENNE-SUR-LYS // 2031 // 02:47', lines: ['La ville dort mal.', 'Sous un immeuble des années soixante, un sous-sol que plus personne ne visite.'], sfx: 'ambient' },
-    { art: ['core', 'setup'], kicker: 'COLIS SANS EXPÉDITEUR', lines: ['Une clé. Une carte prépayée. Une clé USB marquée d’un seul mot : ORPHÉE.', 'Et une adresse : Sous-sol 17.'], sfx: 'click' },
-    { art: ['events', 'memory_fragment'], kicker: 'ENREGISTREMENT // 14 MARS 1996 // PROJET LAZARE', lines: ['Une voix rauque, enregistrée il y a trente-cinq ans :', '« Est-ce que je suis quelqu’un ? »'], explicit: ['Sur l’image, des points noirs ferment une bouche qui n’était pas faite pour ce visage.', '« Est-ce que je suis quelqu’un ? »'], sfx: 'warning' },
-    { art: ['core', 'assembly'], kicker: 'MESSAGE ORPHÉE // CHIFFRÉ', lines: ['« Vous avez été radié pour une erreur qui n’était pas la vôtre. »', '« Je vous offre la seule opération qui ne peut pas échouer deux fois. »'], sfx: 'click' },
-    { art: ['core', 'surgery'], kicker: 'PROTOCOLE NEX', lines: ['Neuf modules. Neuf morts.', 'Un seul corps à réveiller.'], explicit: ['Neuf morts, découpés, étiquetés, conservés au froid.', 'Un seul corps à coudre et à réveiller.'], sfx: 'heartbeat' },
-    { art: ['effects', 'awakening'], kicker: '', lines: ['Ce que vous allez créer apprendra de vous.', 'Tout ce que vous ferez, il s’en souviendra.'], sfx: 'pulse' }
+    { art: ['intro', 'city'], kicker: 'VARENNE-SUR-LYS // 2031 // 02:47', lines: ['La ville dort mal.', 'Sous un immeuble des années soixante, un sous-sol que plus personne ne visite.'], sfx: 'ambient' },
+    { art: ['intro', 'parcel'], kicker: 'COLIS SANS EXPÉDITEUR', lines: ['Une clé. Une carte prépayée. Une clé USB marquée d’un seul mot : ORPHÉE.', 'Et une adresse : Sous-sol 17.'], sfx: 'click' },
+    { art: ['intro', 'tape'], kicker: 'ENREGISTREMENT // 14 MARS 1996 // PROJET LAZARE', lines: ['Une voix rauque, enregistrée il y a trente-cinq ans :', '« Est-ce que je suis quelqu’un ? »'], explicit: ['Sur l’image, des points noirs ferment une bouche qui n’était pas faite pour ce visage.', '« Est-ce que je suis quelqu’un ? »'], sfx: 'warning' },
+    { art: ['intro', 'message'], kicker: 'MESSAGE ORPHÉE // CHIFFRÉ', lines: ['« Vous avez été radié pour une erreur qui n’était pas la vôtre. »', '« Je vous offre la seule opération qui ne peut pas échouer deux fois. »'], sfx: 'click' },
+    { art: ['intro', 'protocol'], kicker: 'PROTOCOLE NEX', lines: ['Neuf modules. Neuf morts.', 'Un seul corps à réveiller.'], explicit: ['Neuf morts, découpés, étiquetés, conservés au froid.', 'Un seul corps à coudre et à réveiller.'], sfx: 'heartbeat' },
+    { art: ['intro', 'promise'], kicker: '', lines: ['Ce que vous allez créer apprendra de vous.', 'Tout ce que vous ferez, il s’en souviendra.'], sfx: 'pulse' }
   ]},
   assembly: { id: 'assembly', title: 'Ouverture du protocole', shots: [
     { art: ['core', 'setup'], kicker: '{lab} // JOUR 0', lines: ['Le compresseur démarre. L’air sent le formol et la poussière chaude.', '{operator} ouvre le catalogue de Vasquez. Chaque fiche est une personne qui n’a pas choisi d’être là.'], explicit: ['Le compresseur démarre. L’air sent le formol, le sang vieux et la chair froide.', '{operator} ouvre le catalogue de Vasquez : photos de membres sur papier glacé, prix au kilo.'], sfx: 'ambient' },
@@ -62,9 +61,8 @@ export const ENDING_EPILOGUES_EXPLICIT = {
 };
 
 export function endingCinematic(endingId, title, text) {
-  const artId = ART_ALIASES.endings[endingId] || endingId;
   return { id: 'ending:' + endingId, title, shots: [
-    { art: ['endings', artId], kicker: 'CONCLUSION', lines: [title.replace(/^Fin — /, ''), text], sfx: 'warning' },
-    { art: ['endings', artId], kicker: 'ÉPILOGUE', lines: ENDING_EPILOGUES[endingId] || [], explicit: ENDING_EPILOGUES_EXPLICIT[endingId] || null, sfx: 'ambient' }
+    { art: ['endings', endingId], kicker: 'CONCLUSION', lines: [title.replace(/^Fin — /, ''), text], sfx: 'warning' },
+    { art: ['endings', endingId], kicker: 'ÉPILOGUE', lines: ENDING_EPILOGUES[endingId] || [], explicit: ENDING_EPILOGUES_EXPLICIT[endingId] || null, sfx: 'ambient' }
   ]};
 }

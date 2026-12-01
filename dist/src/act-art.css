@@ -1,0 +1,61 @@
+.dialogue-header .npc-portrait {
+  display: block;
+  width: clamp(76px, 13vw, 116px);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  margin-bottom: 10px;
+}
+.twin-other .twin-portrait {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  vertical-align: middle;
+  margin-inline-end: .5em;
+  border-radius: var(--radius-sm);
+}
+
+/* Les illustrations x1 ont leur propre étalonnage, y compris sous les néons du CHU. */
+html.explicit-mode img.game-art:is(.habitat-art, .cinematic-art)[src*="/assets/art/x1/acts/"] {
+  filter: none !important;
+}
+
+.scene-details, .bridge-camp {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  padding: 2px clamp(16px, 3vw, 24px);
+}
+.scene-details > :is(.actor-figure, .scene-prop) {
+  width: 54px;
+  height: 54px;
+}
+.bridge-camp { justify-content: center; gap: 0; }
+.bridge-camp > :is(.actor-figure, .camp-fire) {
+  width: min(12vw, 64px);
+  height: min(12vw, 64px);
+}
+.camp-fire, .hand-light { display: inline-block; position: relative; flex-shrink: 0; }
+.camp-fire .scene-prop, .camp-fire .camp-flame { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hand-light { width: 61px; height: 40px; }
+.hand-light .scene-prop { position: absolute; }
+.hand-light .lamp-body { top: 0; right: 0; width: 33px; height: 33px; }
+.hand-light .lamp-beam { width: 45px; height: 30px; bottom: -4px; left: -4px; }
+.farm-source-prop { float: right; width: 50px; height: 50px; margin: 0 0 4px 6px; }
+.farm-detail-pair { display: flex; align-items: end; }
+.farm-detail-pair > :is(.actor-figure, .scene-prop) { width: 54px; height: 54px; }
+.surface-crew > :is(.actor-figure, .scene-prop, .room-prop) { width: min(17vw, 68px); height: min(17vw, 68px); }
+
+html.explicit-mode img.game-art.cinematic-art[src*="/assets/art/x1/intro/"] {
+  filter: none !important;
+}
+
+.surface-detail .surface-room-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm);
+}

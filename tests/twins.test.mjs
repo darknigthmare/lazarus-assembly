@@ -113,3 +113,12 @@ test('tout le contenu des jumeaux a ses variantes explicites et anglaises', () =
   for (const id of Object.keys(TWIN_ENDINGS)) { assert.ok(ENDINGS[id]); assert.ok(EXPLICIT_ENDINGS[id]); assert.ok(EN.endings[id]); }
   assert.equal(TWIN_ACTIONS.length, 5);
 });
+
+test('reprendre une scène de jumeaux garde sa décision et son illustration après rechargement', () => {
+  const state = twins('scene-persistante');
+  state.day = 4;
+  state.pendingEvent = TWIN_EVENTS.find(event => event.id === 'twin_bed');
+  const restored = L.deserializeState(L.serializeState(state));
+  assert.equal(restored.pendingEvent?.id, state.pendingEvent.id);
+  assert.deepEqual(restored.pendingEvent.choices.map(c => c.id), state.pendingEvent.choices.map(c => c.id));
+});

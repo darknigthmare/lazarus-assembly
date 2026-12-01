@@ -1,8 +1,20 @@
 # 10 — Prompts de sprites et d’illustrations pour Codex
 
-Spécification de production destinée à une génération d’images pilotée depuis **Codex** (agent OpenAI) ou tout outil équivalent. **Aucune image n’est livrée par ce document.** Il complète 06_ART_PROMPTS.md (bases STANDARD / EXPLICITE, formats, budget) sans le remplacer : en cas de doute, 06 fait foi.
+Spécification de production destinée à une génération d’images pilotée depuis **Codex** (agent OpenAI) ou tout outil équivalent. Le lot de sprites de la Surface est livré avec la version 1.19.0. Les sections 2 à 5 décrivent les illustrations narratives et les icônes. Il complète 06_ART_PROMPTS.md (bases STANDARD / EXPLICITE, formats, budget) sans le remplacer : en cas de doute, 06 fait foi.
 
 Règles d’intégration (inchangées) : chaque ressource est inspectée, normalisée, inscrite dans src/art.js (puis l’alias correspondant est retiré de ART_ALIASES) et tracée dans ART_PROVENANCE.md (outil, prompt exact, date, rejets). Les sprites 8 directions passent par le skill **SpriteCast** (.agents/skills/spritecast/SKILL.md) si le plugin est réellement installé ; sinon on suit le flux ci-dessous et on contrôle manuellement la cohérence des directions. Aucune dépense d’API sans accord explicite.
+
+## Sprites livrés
+
+Les 23 modèles humains et les deux animaux se trouvent dans [le catalogue des personnages](../../assets/art/v5/sprites/catalog.json). Chaque fiche `meta.json` donne l’ordre des directions, les FPS, le nombre de colonnes et les chemins des images. Le chariot de l’uniforme et les ombres disposent de calques séparés. Les 14 modèles déclinés pour le mode 18+ gardent la caméra et le cycle du modèle standard. Les [planches de référence](../../assets/art/v5/model-sheets/) présentent les trois vues qui ont servi à construire chaque personnage.
+
+![Personnages de la Surface, en mouvement et au repos](sprites/personnages.png)
+
+[Voir les cycles animés](sprites/mouvements.gif) · [Accessoires](../../assets/art/v5/props/) · [Tuiles](../../assets/art/v5/tiles/) · [Pions](../../assets/art/v5/tokens/) · [Provenance et prompts](../../ART_PROVENANCE.md#sprites-de-la-surface).
+
+## Illustrations narratives livrées en jeu
+
+Les 33 événements des actes II à VI, leurs 27 fins et les 16 scènes des six sorties ont chacun leur illustration. Les 35 fins jouables et les quatre scènes de sortie prévues en mode 18+ disposent également d’une variante au même cadrage. Les prompts et les chemins de chaque image figurent dans les [illustrations narratives](../art/story.md) et les [variantes du mode 18+](../art/explicit-narrative.md).
 
 ## 0. Mode d’emploi dans Codex
 
@@ -45,9 +57,9 @@ Gabarit de requête :
 
 Props (PNG alpha, 128×128 à 256×256, même caméra) : chariot de morgue, brancard, tiroir de morgue (ouvert/fermé), glacière (fermée/ouverte), table NEX, caisson de stase, bidon-brasero avec flamme (animation 6 images), carton d’archives « LAZARE », sweat plié, enveloppe, coffre ouvert, pierre tombale récente, lampe torche (cône lumineux sur calque séparé), lampadaire mort, palette de glacières. Variante explicite : glacière ouverte avec sachets flous non lisibles, sac mortuaire taché, brancard taché.
 
-## 2. Illustrations d’événements encore aliasées (1600×900 JPEG)
+## 2. Illustrations d’événements (1600×900 JPEG)
 
-Ces événements réutilisent aujourd’hui une image existante via ART_ALIASES. Gabarit : [BASE STANDARD]. Scène : <lieu>, <moment>. Action figée juste avant la décision : <résumé>. Le sujet lisible au centre-gauche ; zone sombre à droite. Le résumé ci-dessous vient du texte du jeu : l’illustrer **sans** écrire de texte dans l’image.
+Chaque événement livré possède sa composition référencée par sa clé de jeu. Gabarit : [BASE STANDARD]. Scène : <lieu>, <moment>. Action figée juste avant la décision : <résumé>. Le sujet lisible au centre-gauche ; zone sombre à droite. Le résumé ci-dessous vient du texte du jeu : l’illustrer **sans** écrire de texte dans l’image.
 
 | Fichier | Acte | Titre | Résumé à illustrer |
 |---|---|---|---|
@@ -85,7 +97,7 @@ Ces événements réutilisent aujourd’hui une image existante via ART_ALIASES.
 | events/gen_festival.jpg | 6 | La fête | Les sujets ont décoré le laboratoire avec des fils de suture colorés et des étiquettes d’orteil. Ils fêtent un an de communauté. |
 | events/gen_request_end.jpg | 6 | Un sujet demande à mourir | Le plus vieux des sujets vous tend un papier : « J’ai assez vécu deux fois. Laissez-moi partir. » |
 
-## 3. Illustrations de fins encore aliasées (1600×900 JPEG)
+## 3. Illustrations de fins (1600×900 JPEG)
 
 Gabarit : [BASE STANDARD]. Plan large, calme, après l’événement ; lumière d’aube ou de veille ; aucune violence montrée en mode standard. Variante explicite : mêmes cadrages, conséquences physiques visibles (coutures, sang séché), jamais de gore caricatural.
 
@@ -121,7 +133,7 @@ Gabarit : [BASE STANDARD]. Plan large, calme, après l’événement ; lumière 
 
 ## 4. Sorties scénarisées hors du labo (1600×900 JPEG, une image par nœud)
 
-Nouvelles scènes extérieures (src/excursions.js). Elles utilisent pour l’instant des illustrations existantes. Gabarit : [BASE STANDARD]. Extérieur nocturne d’une ville du nord de la France, humidité, réverbères sodium éteints ou rares ; le sujet (s’il est présent) en sweat à capuche, de dos ou de trois quarts.
+Scènes extérieures correspondant aux nœuds de src/excursions.js. Gabarit : [BASE STANDARD]. Extérieur nocturne d’une ville du nord de la France, humidité, réverbères sodium éteints ou rares ; le sujet (s’il est présent) en sweat à capuche, de dos ou de trois quarts.
 
 | Fichier | Lieu | Moment à illustrer |
 |---|---|---|
@@ -155,7 +167,7 @@ Variantes explicites : uniquement pour les nœuds qui ont un champ explicit dans
 
 ## 7. Tuiles des sorties jouables (plan tactique, 64×64 PNG)
 
-Les plans des sorties (src/excursions.js) sont aujourd’hui dessinés en CSS. Un jeu de tuiles permettrait de les illustrer sans changer les règles. La vue est de dessus, légèrement inclinée, avec une lumière zénithale faible et la palette du §0. Les tuiles doivent se raccorder sans couture.
+Les six plans des sorties (src/excursions.js) superposent les tuiles, les pions et le faisceau aux cases visibles. Les glyphes gardent les informations de jeu lisibles en contraste renforcé. La vue est de dessus, légèrement inclinée, avec une lumière zénithale faible et la palette du §0. Les tuiles doivent se raccorder sans couture.
 
 > Tuile de jeu 64×64 pour LAZARUS // ASSEMBLY, vue de dessus légèrement inclinée, [BASE STANDARD], raccord parfait sur les 4 bords, aucun texte. Matière : <matière>.
 

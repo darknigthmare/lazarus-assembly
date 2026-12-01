@@ -1,14 +1,18 @@
 import { ACTIVE_LOCALE } from './boot-locale.js';
+import { lockTrace, excursionCues, showExcursionCues } from './interaction-fx.js';
+import { moduleArt } from './module-art.js';
 import { LOCALES, writeLocale } from './i18n.js';
 import { translateTree } from './l10n-dom.js';
 import { EN_UI } from './locales/en-ui.js';
 import { TWIN_ACTIONS, ACT2_CINEMATIC } from './twins.js';
-import { ROOMS, DISGUISES, ACT3_CINEMATIC } from './morgue.js';
+import { ROOMS, DISGUISES, SURFACE_OUTFITS, ACT3_CINEMATIC } from './morgue.js';
 import { SOURCES, ACT4_CINEMATIC, FARM_RULES } from './farm.js';
 import { FACTIONS, TAPES, ACT5_CINEMATIC } from './caisson.js';
 import { GEN_RULES, ROLES, ROOMS_GEN, GEN_CINEMATIC } from './generations.js';
+import { PLATE_ART } from './ui-plate-art.js';
 import { PROVENANCES, TOUCH_MODES, KNOWLEDGE_NODES, ARCHIVES, ACHIEVEMENTS, CRISIS_RULES } from './meta.js';
 import { EXCURSIONS } from './excursions.js';
+import { TACTICAL_ART, terrainArt, guardToken, visionArt } from './tactical-art.js';
 import { touchAvailability, touchBody, crisisAvailability, crisisSequence, resolveCrisis, graftOffers, graftAvailability, graftModule, availableExcursions, excursionAvailability, startExcursion, chooseExcursion, excursionChoiceAvailability, abandonExcursion, excursionAction, getStatValue } from './logic.js';
 import { GESTURES, tileAt, visionTiles, expandPath, isVisibleTile, isKnownTile, searchAt, specialAt, searchHint, haggleFloor, stealthRating } from './excursion-play.js';
 import { knowledgeAvailability, buyKnowledge } from './campaign.js';
@@ -97,7 +101,10 @@ import {
   escapeHtml,
   radarChart
 } from './visuals.js';
-import { ART, artFor } from './art.js';
+import { ART, artFor, idleSprite, actorMotion, propSprite } from './art.js';
+import { actScene, campaignCinematicArt, campaignSubjectPortrait, npcPortrait } from './act-art.js';
+import { surfaceRoomArt } from './surface-art.js';
+import { BRIDGE_RESIDENTS, EVENT_DRESSING, EXCURSION_DRESSING, FARM_SOURCE_PROPS } from './scene-dressing.js';
 
 const app = document.querySelector('#app');
 const modalRoot = document.querySelector('#modal-root');
@@ -197,12 +204,84 @@ function uiArt(src, className = '') {
   return `<img class="ui-art ${escapeHtml(className)}" src="${escapeHtml(src)}" alt="" aria-hidden="true" draggable="false" width="256" height="256" loading="lazy" decoding="async" />`;
 }
 
+function plateArt(group, id) {
+  return uiArt(PLATE_ART[group]?.[id], 'engraved-plate');
+}
+
+function provenanceBadge(id) {
+  if (!Object.hasOwn(PROVENANCES, id)) return '';
+  return `<span class="prov prov-${id}">${plateArt('provenance', id)}${escapeHtml(PROVENANCES[id].label)}</span>`;
+}
+
 function brandMark(className = '') {
   return uiArt(ART.branding.mark, `brand-mark ${className}`.trim());
 }
 
 function subjectPortrait(className = '') {
-  return uiArt(ART.subject.portrait, `subject-portrait ${className}`.trim());
+  const src = campaignSubjectPortrait(state?.act, state?.creature, explicitEnabled(state)) || ART.subject.portrait;
+  return uiArt(src, `subject-portrait ${className}`.trim());
+}
+
+function actorFigure(id, action = 'idle', direction = 0) {
+  const motion = actorMotion(id, action, explicitEnabled(state));
+  if (!motion) return '';
+  const images = motion.layers.map((url) => `url('${escapeHtml(url)}')`).join(',');
+  const row = direction % motion.directions;
+  return `<span aria-hidden="true" class="actor-figure" style="--actor-image:${images};--actor-rows:${motion.directions};--actor-columns:${motion.frames};--actor-duration:${motion.frames / motion.fps}s;--actor-end:${100 * motion.frames / (motion.frames - 1)}%;--actor-y:${100 * row / (motion.directions - 1)}%"></span>`;
+}
+
+function sceneProp(id, css = '') {
+  if (!id) return '';
+  return gameArt(propSprite(id, explicitEnabled(state)), 'scene-prop ' + css, { width: 256, height: 256 });
+}
+
+function flashlightFigure(lit) {
+  return `<span class="hand-light" aria-hidden="true">${lit ? sceneProp('flashlight_cone', 'lamp-beam') : ''}${sceneProp('flashlight', 'lamp-body')}</span>`;
+}
+
+function sceneDressing(detail) {
+  if (!detail) return '';
+  const people = (detail.actors || []).map(id => actorFigure(id, 'regard')).join('');
+  const props = (detail.props || []).map(id => sceneProp(id)).join('');
+  return `<div class="scene-details" aria-hidden="true">${people}${props}${detail.light ? flashlightFigure(true) : ''}</div>`;
+}
+
+function bridgeCamp() {
+  const fire = `<span class="camp-fire">${sceneProp('brazier')}<i class="brazier-frames camp-flame" style="background-image:url('${escapeHtml(propSprite('brazier_flame'))}')"></i></span>`;
+  const people = BRIDGE_RESIDENTS.map((id, i) => actorFigure(id, 'idle', i < 3 ? 7 : 1));
+  return `<div class="bridge-camp" aria-hidden="true">${people.slice(0, 3).join('')}${fire}${people.slice(3).join('')}</div>`;
+}
+
+// This illustration mirrors the last successful turn and never reveals hidden guards.
+let excursionPose = null;
+function expeditionFigure(ex, run, special) {
+  const recent = excursionPose?.run === run ? excursionPose : null;
+  const action = run.alert >= 80 ? 'panique' : run.sneak ? 'accroupi' : recent?.action || 'idle';
+  const actor = actorFigure('operator', action, recent?.direction || 0);
+  const clothing = ex.id === 'cemetery_vigil' || state.act === 4 ? 'subject_coat' : 'subject_hoodie';
+  const companion = ex.withSubject ? actorFigure(clothing, action, recent?.direction || 0) : '';
+  const brazier = special === 'gesture' ? `<span class="brazier-frames" style="background-image:url('${escapeHtml(propSprite('brazier_animated'))}')"></span>` : '';
+  return `<div class="expedition-crew" aria-hidden="true">${actor}${companion}${run.battery !== null ? flashlightFigure(run.battery > 0) : ''}${brazier}</div>`;
+}
+
+function guardFigure(guard, room, index) {
+  const spriteId = { night_guard: 'guard', nurse: 'nurse_night', sorel: 'sorel' }[guard.id];
+  const x = room.x - 40 + index * 18;
+  const y = room.y - 26;
+  return `<g class="surface-guard ${guard.id}" pointer-events="none"><title>${escapeHtml(guard.name)}</title>
+    <circle cx="${x}" cy="${y}" r="5"/>
+    <svg x="${x - 18}" y="${y - 33}" width="36" height="36" viewBox="0 0 128 128" overflow="hidden" aria-hidden="true">
+      <image href="${escapeHtml(idleSprite(spriteId))}" width="512" height="1024"/>
+    </svg></g>`;
+}
+
+function roomProp(roomId) {
+  const prop = {
+    corridor: 'morgue_trolley', chapel: 'envelope', laundry: 'folded_hoodie',
+    pharmacy: 'cooler_closed', archives: 'archive_box', palliative: 'stretcher',
+    dock: 'cooler_pallet', roof: 'flashlight'
+  }[roomId];
+  return prop ? gameArt(propSprite(prop, explicitEnabled(state)), 'room-prop', { width: 256, height: 256 }) : '';
 }
 
 function tabArt(tabId, className = '') {
@@ -435,15 +514,16 @@ function renderCampaign() {
 function renderPrologueModal() {
   const explicit = explicitEnabled(state || settingsCache);
   const { step, choices, lastText } = activePrologue;
+  const art = gameArt(actScene('hand'), 'modal-header-art', { width: 1600, height: 900 });
   if (step < PROLOGUE.steps.length) {
     const data = PROLOGUE.steps[step];
-    const content = `<header class="modal-header"><p class="eyebrow">PROLOGUE // ${escapeHtml(data.kicker)}</p><h2 id="modal-title">La Main</h2>${lastText ? `<p class="dialogue-close">${escapeHtml(lastText)}</p>` : ''}<p class="dialogue-line">${escapeHtml(explicit && data.explicit ? data.explicit : data.text)}</p></header><div class="dialogue-replies">${data.choices.map((choice, index) => `<button data-action="prologue-choice" data-choice="${choice.id}"><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(choice.label)}</strong></div></button>`).join('')}</div>`;
+    const content = `<header class="modal-header has-art">${art}<p class="eyebrow">PROLOGUE // ${escapeHtml(data.kicker)}</p><h2 id="modal-title">La Main</h2>${lastText ? `<p class="dialogue-close">${escapeHtml(lastText)}</p>` : ''}<p class="dialogue-line">${escapeHtml(explicit && data.explicit ? data.explicit : data.text)}</p></header><div class="dialogue-replies">${data.choices.map((choice, index) => `<button data-action="prologue-choice" data-choice="${choice.id}"><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(choice.label)}</strong></div></button>`).join('')}</div>`;
     return modalFrame(content, { size: 'medium', closable: false });
   }
   const tally = prologueTally(choices);
   const lean = Object.entries(tally).sort((a, b) => b[1] - a[1])[0][0];
   const leanText = { bond: 'Vous l’avez traitée comme quelqu’un.', research: 'Vous l’avez traitée comme une donnée.', control: 'Vous l’avez traitée comme une menace.' }[lean];
-  const content = `<header class="modal-header danger"><p class="eyebrow">PROLOGUE // DÉCISION</p><h2 id="modal-title">Que faire de la main ?</h2>${lastText ? `<p class="dialogue-close">${escapeHtml(lastText)}</p>` : ''}<p>${escapeHtml(leanText)} Le NEX ne tiendra plus longtemps.</p></header><div class="dialogue-replies">${PROLOGUE.outcomes.map((o, index) => `<button data-action="prologue-outcome" data-outcome="${o.id}"><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(o.label)}</strong><small>Héritage : ${escapeHtml(summarizeEffects(o.modifiers))}</small></div></button>`).join('')}</div>`;
+  const content = `<header class="modal-header danger has-art">${art}<p class="eyebrow">PROLOGUE // DÉCISION</p><h2 id="modal-title">Que faire de la main ?</h2>${lastText ? `<p class="dialogue-close">${escapeHtml(lastText)}</p>` : ''}<p>${escapeHtml(leanText)} Le NEX ne tiendra plus longtemps.</p></header><div class="dialogue-replies">${PROLOGUE.outcomes.map((o, index) => `<button data-action="prologue-outcome" data-outcome="${o.id}"><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(o.label)}</strong><small>Héritage : ${escapeHtml(summarizeEffects(o.modifiers))}</small></div></button>`).join('')}</div>`;
   return modalFrame(content, { size: 'medium', closable: false });
 }
 
@@ -535,14 +615,14 @@ function renderAssembly() {
       </section>
 
       <section class="catalog-panel">
-        <div class="catalog-heading"><div><p class="eyebrow">CATALOGUE // ${escapeHtml(selectedSlot.label.toUpperCase())}</p><h2>Choisir un module</h2></div><span>${candidates.length} profils</span></div>
+        <div class="catalog-heading module-heading"><div><p class="eyebrow">CATALOGUE // ${escapeHtml(selectedSlot.label.toUpperCase())}</p><h2>Choisir un module</h2></div><span>${candidates.length} profils</span>${uiArt(moduleArt(selectedSlot.id), 'module-film')}</div>
         <div class="part-cards">
           ${candidates.map((part) => {
             const chosen = state.selectedParts[selectedSlot.id] === part.id;
             const composite = Math.round(part.quality * .42 + part.integrity * .36 + part.freshness * .22);
             return `<button class="part-card ${chosen ? 'selected' : ''}" data-action="select-part" data-slot="${selectedSlot.id}" data-part="${part.id}">
               <div class="part-card-top"><span class="part-sample">${brandMark('part-sample-art')}</span><span class="part-batch">${escapeHtml(part.batch)}</span><i>${chosen ? 'SÉLECTIONNÉ' : `${formatNumber(part.price)} CR`}</i></div>
-              <h3>${escapeHtml(part.label)}</h3><p>${escapeHtml(part.description)}</p>${part.donor ? `<p class="donor-line"><span class="prov prov-${part.provenance}">${escapeHtml(PROVENANCES[part.provenance]?.label || '')}</span> ${escapeHtml(part.donor.first)}, ${part.donor.age} ans · ${escapeHtml(part.donor.job)} · ${escapeHtml(part.donor.cause)}</p>` : ''}
+              <h3>${escapeHtml(part.label)}</h3><p>${escapeHtml(part.description)}</p>${part.donor ? `<p class="donor-line">${provenanceBadge(part.provenance)} ${escapeHtml(part.donor.first)}, ${part.donor.age} ans · ${escapeHtml(part.donor.job)} · ${escapeHtml(part.donor.cause)}</p>` : ''}
               <div class="trait-line"><b>${escapeHtml(part.trait)}</b><span>Profil ${escapeHtml(part.profile)} · Donneur ${escapeHtml(part.donorCode)}</span></div>
               <div class="part-bars">
                 <span><small>Qualité</small><i><b style="width:${part.quality}%"></b></i><strong>${part.quality}</strong></span>
@@ -610,6 +690,7 @@ function renderSurgery() {
       <section class="surgery-main">
         <div class="surgery-visual panel">
           ${gameArt(ART.core.surgery, 'surgery-art', { width: 1600, height: 900 })}
+          ${lockTrace(state.surgery.scores, progress.total)}
           <div class="visual-overlay"><span>CAM 03 // TABLE NEX</span><span>ENREGISTREMENT ACTIF</span></div>
           ${complete ? '<div class="awakening-flash"><span>IMPULSION ACCEPTÉE</span></div>' : ''}
         </div>
@@ -695,7 +776,8 @@ function renderGame() {
   const objective = currentObjective();
   const resting = creature.attributes.mobility < 22 || creature.needs.fatigue >= 86;
   const critical = creature.needs.tissue < 30 || creature.needs.infection > 70;
-  const habitatArt = resting ? ART.core.habitatResting : ART.core.habitatStanding;
+  const location = { 2: twinAlive(state) ? 'twins' : '', 3: 'morgue', 4: 'coldroom', 5: 'caisson' }[state.act];
+  const habitatArt = actScene(location, explicitEnabled(state)) || (resting ? ART.core.habitatResting : ART.core.habitatStanding);
   const compactViewport = state.ui.activeTab === 'habitat' ? '' : 'compact';
   return `<main class="game-shell">
     <header class="game-header">
@@ -870,7 +952,7 @@ function renderRecordsSection() {
   const creature = state.creature;
   switch (state.ui.recordsSection) {
     case 'anatomy':
-      return `<div class="anatomy-record"><section class="anatomy-figure panel">${gameArt(ART.core.assembly, 'anatomy-assembly-art', { width: 1600, height: 900 })}<div>${compatibilityRing(creature.compatibility, 'Compatibilité')}</div></section><section class="anatomy-table panel"><header><h2>Origine des modules</h2><span>Qualité opératoire ${Math.round(creature.surgeryQuality)}%</span></header>${creature.parts.map((part) => { const slot = SLOT_DEFS.find((item) => item.id === part.slotId); return `<article><span class="module-code">${escapeHtml(slot?.short || 'NEX')}</span><div><strong>${escapeHtml(slot?.label || part.slotId)}</strong><p>${escapeHtml(part.label)} · ${escapeHtml(part.trait)}</p><small>Donneur ${escapeHtml(part.donorCode)} · Profil ${escapeHtml(part.profile)}</small></div><div class="part-quality"><b>${Math.round(part.quality)}</b><small>qualité</small></div></article>`; }).join('')}</section></div>`;
+      return `<div class="anatomy-record"><section class="anatomy-figure panel">${gameArt(ART.core.assembly, 'anatomy-assembly-art', { width: 1600, height: 900 })}<div>${compatibilityRing(creature.compatibility, 'Compatibilité')}</div></section><section class="anatomy-table panel"><header><h2>Origine des modules</h2><span>Qualité opératoire ${Math.round(creature.surgeryQuality)}%</span></header>${creature.parts.map((part) => { const slot = SLOT_DEFS.find((item) => item.id === part.slotId); return `<article><span class="module-code">${uiArt(moduleArt(part.slotId), 'module-film module-record-art') || escapeHtml(slot?.short || 'NEX')}</span><div><strong>${escapeHtml(slot?.label || part.slotId)}</strong><p>${escapeHtml(part.label)} · ${escapeHtml(part.trait)}</p><small>Donneur ${escapeHtml(part.donorCode)} · Profil ${escapeHtml(part.profile)}</small></div><div class="part-quality"><b>${Math.round(part.quality)}</b><small>qualité</small></div></article>`; }).join('')}</section></div>`;
     case 'identity':
       return renderIdentitySection();
     case 'journal': {
@@ -901,7 +983,7 @@ function renderConclusionRecord() {
     return `<section class="conclusion-locked panel"><span class="lock-sigil">${CAMPAIGN_DAYS - state.day + 1}</span><div><p class="eyebrow">PROTOCOLE EN COURS</p><h2>La conclusion s’ouvrira au jour ${CAMPAIGN_DAYS}</h2><p>Il reste environ ${Math.max(0, CAMPAIGN_DAYS - state.day)} jours pour stabiliser le corps, développer son autonomie et décider quelle relation vous construisez.</p><i><b style="width:${percent}%"></b></i><small>${Math.round(percent)}% du protocole écoulé</small></div></section>`;
   }
   const options = campaignOptions(state);
-  return `<section class="ending-options"><header><p class="eyebrow">JOUR ${CAMPAIGN_DAYS} // DÉCISION IRRÉVERSIBLE</p><h2>Que devient ${escapeHtml(state.creature.name)} ?</h2><p>Les possibilités reflètent son état réel et vos méthodes. Une conclusion verrouillée peut être comprise, mais pas choisie.</p></header><div class="ending-option-grid">${options.map((option) => `<article class="ending-option ${option.available ? '' : 'locked'}">${uiArt(artFor('endings', option.id, ART.branding.mark), 'ending-option-art')}<div><small>SCORE ${Math.round(option.score)}</small><h3>${escapeHtml(option.title.replace(/^Fin — /, ''))}</h3><p>${escapeHtml(explicitText(state, 'endings', option.id, option.text))}</p><em>${escapeHtml(option.reason)}</em></div><button class="button ${option.available ? 'primary' : 'secondary'}" data-action="choose-ending" data-ending="${option.id}" ${disabledAttributes(option)}>${option.available ? 'CHOISIR CETTE FIN' : 'CONDITION INSUFFISANTE'}</button></article>`).join('')}</div></section>`;
+  return `<section class="ending-options"><header><p class="eyebrow">JOUR ${CAMPAIGN_DAYS} // DÉCISION IRRÉVERSIBLE</p><h2>Que devient ${escapeHtml(state.creature.name)} ?</h2><p>Les possibilités reflètent son état réel et vos méthodes. Une conclusion verrouillée peut être comprise, mais pas choisie.</p></header><div class="ending-option-grid">${options.map((option) => `<article class="ending-option ${option.available ? '' : 'locked'}">${uiArt(artFor('endings', option.id, ART.branding.mark, explicitEnabled(state)), 'ending-option-art')}<div><small>SCORE ${Math.round(option.score)}</small><h3>${escapeHtml(option.title.replace(/^Fin — /, ''))}</h3><p>${escapeHtml(explicitText(state, 'endings', option.id, option.text))}</p><em>${escapeHtml(option.reason)}</em></div><button class="button ${option.available ? 'primary' : 'secondary'}" data-action="choose-ending" data-ending="${option.id}" ${disabledAttributes(option)}>${option.available ? 'CHOISIR CETTE FIN' : 'CONDITION INSUFFISANTE'}</button></article>`).join('')}</div></section>`;
 }
 
 function renderEnding() {
@@ -909,7 +991,7 @@ function renderEnding() {
   const creature = state.creature;
   const profile = creature ? behaviorProfile(state) : null;
   return `<main class="ending-screen ending-${escapeHtml(ending?.tone || 'ambiguous')}">
-    <div class="ending-background">${gameArt(artFor('endings', ending?.id), 'ending-art', { eager: true, width: 1600, height: 900 })}<i></i></div>
+    <div class="ending-background">${gameArt(artFor('endings', ending?.id, '', explicitEnabled(state)), 'ending-art', { eager: true, width: 1600, height: 900 })}<i></i></div>
     <header><div class="brand-mini">${brandMark()}<div><b>LAZARUS // ASSEMBLY</b><small>DOSSIER CLOS</small></div></div><button class="icon-button" data-action="open-settings" aria-label="Paramètres">${tabArt('workshop', 'button-art')}</button></header>
     <section class="ending-story">
       <span class="ending-icon">${brandMark('ending-mark')}</span>
@@ -1045,7 +1127,7 @@ function renderCinematic() {
   const shot = data.shots[index];
   const explicit = explicitEnabled(state || settingsCache);
   const lines = (explicit && shot.explicit) ? shot.explicit : shot.lines;
-  const src = ART[shot.art[0]]?.[shot.art[1]] || ART.core.title;
+  const src = campaignCinematicArt(data.id, index, explicit) || artFor(shot.art[0], shot.art[1], ART.core.title, explicit);
   const last = index >= data.shots.length - 1;
   return `<div class="cinematic-layer" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
     ${gameArt(src, 'cinematic-art', { eager: true, width: 1600, height: 900 })}<i class="cinematic-shade" aria-hidden="true"></i>
@@ -1068,16 +1150,16 @@ function renderDialogueModal() {
   const body = activeDialogue.closeText
     ? `<div class="dialogue-close"><p>${escapeHtml(activeDialogue.closeText)}</p></div><footer class="modal-footer"><button class="button primary" data-action="dialogue-end">Terminer la conversation</button></footer>`
     : `<div class="dialogue-replies">${node.replies.map((reply, replyIndex) => `<button data-action="dialogue-reply" data-reply="${escapeHtml(reply.id)}" ${disabledAttributes(replyAvailability(state, reply))}><span>${String(replyIndex + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(reply.text)}</strong>${reply.costs ? resourceCost(reply.costs) : ''}${reply.effects ? `<small>${escapeHtml(summarizeEffects(reply.effects))}</small>` : ''}</div></button>`).join('')}</div>`;
-  const content = `<header class="modal-header dialogue-header">${npc ? brandMark('dialogue-portrait') : subjectPortrait('dialogue-portrait')}<p class="eyebrow">${npc ? escapeHtml(('Visite // ' + npc.role).toUpperCase()) : `CONVERSATION // ${escapeHtml(topic.title.toUpperCase())} · ${escapeHtml(line.stage.label.toUpperCase())}`}</p><h2 id="modal-title">${escapeHtml(npc ? npc.name : state.creature.name)}</h2><p class="dialogue-line">${escapeHtml(line.text)}</p>${explicit ? `<p class="explicit-note">${escapeHtml(line.explicit)}</p>` : ''}</header>${body}`;
+  const content = `<header class="modal-header dialogue-header">${npc ? uiArt(npcPortrait(topic.npc), 'dialogue-portrait npc-portrait') || actorFigure(topic.npc === 'lazarus' ? 'subject_hoodie' : topic.npc) || brandMark('dialogue-portrait') : subjectPortrait('dialogue-portrait')}<p class="eyebrow">${npc ? escapeHtml(('Visite // ' + npc.role).toUpperCase()) : `CONVERSATION // ${escapeHtml(topic.title.toUpperCase())} · ${escapeHtml(line.stage.label.toUpperCase())}`}</p><h2 id="modal-title">${escapeHtml(npc ? npc.name : state.creature.name)}</h2><p class="dialogue-line">${escapeHtml(line.text)}</p>${explicit ? `<p class="explicit-note">${escapeHtml(line.explicit)}</p>` : ''}</header>${body}`;
   return modalFrame(content, { size: 'medium', closable: false });
 }
 
 function renderTouchPanel() {
   const crisis = crisisAvailability(state);
   const options = SLOT_DEFS.map((slot) => `<option value="${slot.id}" ${touchSlot === slot.id ? 'selected' : ''}>${escapeHtml(slot.label)}</option>`).join('');
-  const modes = Object.entries(TOUCH_MODES).map(([id, m]) => { const a = touchAvailability(state, touchSlot, id); return `<button class="button secondary compact" data-action="touch" data-mode="${id}" ${disabledAttributes(a)}>${escapeHtml(m.label)}</button>`; }).join('');
+  const modes = Object.entries(TOUCH_MODES).map(([id, m]) => { const a = touchAvailability(state, touchSlot, id); return `<button class="button secondary compact" data-action="touch" data-mode="${id}" ${disabledAttributes(a)}>${plateArt('gestures', id)}${escapeHtml(m.label)}</button>`; }).join('');
   return `<section class="touch-panel panel" aria-labelledby="touch-title"><div><p class="eyebrow">CONTACT</p><h3 id="touch-title">Toucher le corps</h3><label class="member-role">Zone <select data-touch-slot>${options}</select></label><div class="member-actions">${modes}</div>${lastTouch ? `<p class="touch-reaction">${escapeHtml(lastTouch)}</p>` : ''}</div>
-    <div class="crisis-box"><h4>Crise</h4><p>Quand le stress ou l’agressivité débordent, une séquence de gestes rapides (touches 1 à 4) permet de le contenir. Une erreur n’est jamais fatale.</p><button class="button danger compact" data-action="crisis-start" ${disabledAttributes(crisis)}>CONTENIR LA CRISE</button>${crisis.available ? '' : `<small class="unavailable">${escapeHtml(crisis.reason)}</small>`}</div></section>`;
+    <div class="crisis-box"><h4>${plateArt('gestures', 'crisis')}Crise</h4><p>Quand le stress ou l’agressivité débordent, une séquence de gestes rapides (touches 1 à 4) permet de le contenir. Une erreur n’est jamais fatale.</p><button class="button danger compact" data-action="crisis-start" ${disabledAttributes(crisis)}>CONTENIR LA CRISE</button>${crisis.available ? '' : `<small class="unavailable">${escapeHtml(crisis.reason)}</small>`}</div></section>`;
 }
 
 function renderGraftPanel() {
@@ -1085,8 +1167,8 @@ function renderGraftPanel() {
   const current = state.creature.parts.find((p) => p.slotId === graftSlot);
   return `<section class="graft-panel panel" aria-labelledby="graft-title"><p class="eyebrow">CHIRURGIE // GREFFE SECONDAIRE</p><h3 id="graft-title">Remplacer un module</h3><p>${formatDuration(6)} d’opération. Le sujet perd de la confiance, le souvenir du donneur retiré s’efface, et un rejet partiel reste possible.</p>
     <label class="member-role">Emplacement <select data-graft-slot>${SLOT_DEFS.map((slot) => `<option value="${slot.id}" ${graftSlot === slot.id ? 'selected' : ''}>${escapeHtml(slot.label)}</option>`).join('')}</select></label>
-    <p class="member-stats">Actuel : ${escapeHtml(current?.label || '—')}${current?.grafted ? ' (déjà regreffé)' : ''}</p>
-    <div class="source-grid">${offers.map((part) => { const a = graftAvailability(state, graftSlot, part.id); return `<article class="source-card panel"><header><h3>${escapeHtml(part.label)}</h3><span>Q ${Math.round(part.quality)}</span></header><p>${escapeHtml(part.trait)}</p>${part.donor ? `<p class="donor-line"><span class="prov prov-${part.provenance}">${escapeHtml(PROVENANCES[part.provenance]?.label || '')}</span> ${escapeHtml(part.donor.first)}, ${part.donor.age} ans</p>` : ''}<button class="button primary compact" data-action="graft" data-id="${part.id}" ${disabledAttributes(a)}>GREFFER (${part.price} CR)</button>${a.available ? '' : `<small class="unavailable">${escapeHtml(a.reason)}</small>`}</article>`; }).join('')}</div></section>`;
+    <div class="graft-current">${uiArt(moduleArt(graftSlot, 'equipment'), 'module-equipment')}<p class="member-stats">Actuel : ${escapeHtml(current?.label || '—')}${current?.grafted ? ' (déjà regreffé)' : ''}</p></div>
+    <div class="source-grid">${offers.map((part) => { const a = graftAvailability(state, graftSlot, part.id); return `<article class="source-card panel"><header><h3>${escapeHtml(part.label)}</h3><span>Q ${Math.round(part.quality)}</span></header><p>${escapeHtml(part.trait)}</p>${part.donor ? `<p class="donor-line">${provenanceBadge(part.provenance)} ${escapeHtml(part.donor.first)}, ${part.donor.age} ans</p>` : ''}<button class="button primary compact" data-action="graft" data-id="${part.id}" ${disabledAttributes(a)}>GREFFER (${part.price} CR)</button>${a.available ? '' : `<small class="unavailable">${escapeHtml(a.reason)}</small>`}</article>`; }).join('')}</div></section>`;
 }
 
 function renderExcursionsPanel() {
@@ -1101,9 +1183,10 @@ function renderExcursionModal() {
   if (!active.node) return renderExcursionMap(ex, active.run);
   const node = ex.nodes[active.node];
   const explicit = explicitEnabled(state) && node.explicit;
-  const src = ART[node.art[0]]?.[node.art[1]] || artFor(node.art[0], node.art[1]);
+  const src = artFor('excursions', ex.id + '-' + active.node, artFor(...node.art), Boolean(explicit));
+  const detail = ex.id === 'river_bridge' ? bridgeCamp() : sceneDressing(EXCURSION_DRESSING[ex.id]?.[active.node]);
   const content = `<header class="modal-header event-header has-art">${gameArt(src, 'modal-header-art', { width: 1200, height: 675 })}<p class="eyebrow">SORTIE // ${escapeHtml(ex.place.toUpperCase())}</p><h2 id="modal-title">${escapeHtml(ex.title)}</h2>${excursionLines.length ? `<p class="dialogue-close">${escapeHtml(excursionLines.join(' '))}</p>` : ''}${excursionText ? `<p class="dialogue-close">${escapeHtml(excursionText)}</p>` : ''}<p>${escapeHtml(node.text)}</p>${explicit ? `<p class="explicit-note">${escapeHtml(node.explicit)}</p>` : ''}</header>
-    <div class="event-choices">${node.choices.map((choice, index) => { const a = excursionChoiceAvailability(state, choice); return `<button data-action="excursion-choice" data-choice="${choice.id}" ${disabledAttributes(a)}><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(choice.label)}</strong>${choice.check ? `<small>Test : ${escapeHtml(humanizeStat(choice.check.stat))} ${choice.check.min}${active.run.bonus[choice.check.stat] ? `, bonus du terrain +${active.run.bonus[choice.check.stat]}` : ''}</small>` : ''}${choice.costs ? resourceCost(choice.costs) : ''}</div></button>`; }).join('')}</div>
+    ${detail}<div class="event-choices">${node.choices.map((choice, index) => { const a = excursionChoiceAvailability(state, choice); return `<button data-action="excursion-choice" data-choice="${choice.id}" ${disabledAttributes(a)}><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(choice.label)}</strong>${choice.check ? `<small>Test : ${escapeHtml(humanizeStat(choice.check.stat))} ${choice.check.min}${active.run.bonus[choice.check.stat] ? `, bonus du terrain +${active.run.bonus[choice.check.stat]}` : ''}</small>` : ''}${choice.costs ? resourceCost(choice.costs) : ''}</div></button>`; }).join('')}</div>
     <footer class="modal-footer"><button class="text-button" data-action="excursion-abandon">Abandonner la sortie</button></footer>`;
   return modalFrame(content, { size: 'medium', closable: false });
 }
@@ -1111,7 +1194,6 @@ function renderExcursionModal() {
 const TILE_CLASS = { '#': 'wall', '.': 'floor', '~': 'creak', H: 'hide', w: 'water', T: 'tomb', D: 'door', '*': 'decor', r: 'revenant' };
 const TILE_LABEL = { wall: 'mur', floor: 'sol', creak: 'plancher qui grince', hide: 'cachette', water: 'eau', tomb: 'tombe', door: 'porte de voisin', decor: 'plantes mortes', revenant: 'revenant' };
 const OBJECTIVE_HINTS = { lazare: 'Fouillez les étagères pour trouver le carton LAZARE.', greeted: 'Rendez le salut des revenants, près du feu.', safeOpen: 'Trouvez la combinaison du coffre dans les pièces.' };
-const GUARD_ARROWS = { '0,-1': '▲', '0,1': '▼', '-1,0': '◀', '1,0': '▶' };
 
 function excursionObjective(ex, run) {
   if (run.phase === 'exit') return 'Regagnez la sortie (⇱) sans vous faire repérer.';
@@ -1122,23 +1204,18 @@ function excursionObjective(ex, run) {
   return 'Rejoignez le point marqué ✦.';
 }
 
-function guardFacingOf(ex, run, i) {
-  const vis = visionTiles(ex.map, ex.map.guards[i], run.guards[i]);
-  if (!vis.length) return '';
-  const pos = expandPath(ex.map.guards[i].path)[run.guards[i].i];
-  const [x, y] = vis[0].split(',').map(Number);
-  return GUARD_ARROWS[Math.sign(x - pos[0]) + ',' + Math.sign(y - pos[1])] || '●';
-}
-
 function renderExcursionMap(ex, run) {
   const map = ex.map;
-  const vision = new Set();
+  const explicit = explicitEnabled(state);
+  const vision = new Map();
   const guardAt = new Map();
   run.guards.forEach((gs, i) => {
     if (!gs.active) return;
-    for (const k of visionTiles(map, map.guards[i], gs)) vision.add(k);
-    const p = expandPath(map.guards[i].path)[gs.i];
-    guardAt.set(p.join(','), { g: map.guards[i], arrow: guardFacingOf(ex, run, i) });
+    const g = map.guards[i];
+    const p = expandPath(g.path)[gs.i];
+    const cone = visionArt(visionTiles(map, g, gs), p, g.range);
+    for (const [k, style] of cone.cells) vision.set(k, style);
+    guardAt.set(p.join(','), { g, arrow: cone.arrow, rotation: cone.rotation, token: guardToken(ex, i) });
   });
   const target = run.phase === 'explore' ? map.scenes[run.target] : null;
   const targetAt = target?.at && (!target.requires || run.flags.includes(target.requires)) ? target.at.join(',') : '';
@@ -1149,6 +1226,8 @@ function renderExcursionMap(ex, run) {
     if (!known) return '<span class="xt unknown" aria-hidden="true"></span>';
     let cls = 'xt ' + (TILE_CLASS[ch] || 'floor');
     let glyph = '';
+    let token;
+    let rotation = 0;
     let label = TILE_LABEL[TILE_CLASS[ch] || 'floor'];
     if (ch === 'D' && run.opened.includes(k)) { cls += ' open'; label = 'porte entrouverte'; }
     if (!lit) cls += ' dim';
@@ -1161,10 +1240,21 @@ function renderExcursionMap(ex, run) {
     if (run.phase === 'exit' && x === map.start[0] && y === map.start[1]) { glyph = '⇱'; cls += ' target'; label = 'sortie'; }
     else if (x === map.start[0] && y === map.start[1] && !glyph) glyph = '⇱';
     const guard = guardAt.get(k);
-    if (guard && lit) { glyph = guard.arrow || '●'; cls += ' guard'; label = guard.g.name; }
-    if (run.sub && run.sub[0] === x && run.sub[1] === y && !(run.x === x && run.y === y)) { glyph = '◎'; cls += ' subject'; label = 'le sujet'; }
-    if (run.x === x && run.y === y) { glyph = '◉'; cls += ' player'; label = 'vous'; }
-    return '<span class="' + cls + '" title="' + escapeHtml(label) + '">' + glyph + '</span>';
+    if (guard && lit) {
+      glyph = guard.arrow || '●'; cls += ' guard'; label = guard.g.name;
+      token = guard.token; rotation = guard.rotation;
+    }
+    if (run.sub && run.sub[0] === x && run.sub[1] === y && !(run.x === x && run.y === y)) {
+      glyph = '◎'; cls += ' subject'; label = 'le sujet'; token = TACTICAL_ART.tokens.subject; rotation = 0;
+    }
+    if (run.x === x && run.y === y) {
+      glyph = '◉'; cls += ' player'; label = 'vous'; token = TACTICAL_ART.tokens.player; rotation = 0;
+    }
+    const terrain = terrainArt(ex, run, x, y, ch, search, explicit);
+    const layers = terrain ? `<i class="xterrain" style="background-image:url('${escapeHtml(terrain)}')"></i>` : '';
+    const cone = lit && vision.has(k) ? `<i class="xvision" style="${vision.get(k)}"></i>` : '';
+    const actor = token ? `<i class="xtoken" style="background-image:url('${escapeHtml(token)}');transform:rotate(${rotation}deg)"></i>` : '';
+    return `<span class="${cls}" aria-hidden="true" title="${escapeHtml(label)}">${layers}${cone}${actor}${glyph ? '<b class="xglyph">' + glyph + '</b>' : ''}</span>`;
   }).join('')).join('');
   const here = searchAt(ex, run, run.x, run.y);
   const canSearch = here && !run.searched.includes(run.x + ',' + run.y);
@@ -1187,9 +1277,10 @@ function renderExcursionMap(ex, run) {
   const specialOp = special === 'haggle' ? 'haggle-open' : special === 'gesture' ? 'gesture-open' : '';
   const content = `<header class="modal-header xheader"><p class="eyebrow">SORTIE // ${escapeHtml(ex.place.toUpperCase())}</p><h2 id="modal-title">${escapeHtml(ex.title)}</h2><p class="xobjective"><strong>Objectif :</strong> ${escapeHtml(excursionObjective(ex, run))}</p></header>
     <div class="xlayout">
-      <div class="xmap-wrap"><div class="xmap" role="img" aria-label="${escapeHtml('Plan : vous êtes en colonne ' + (run.x + 1) + ', ligne ' + (run.y + 1) + '. ' + excursionObjective(ex, run))}" style="grid-template-columns:repeat(${map.rows[0].length}, var(--xt))">${rows}</div>
+      <div class="xmap-wrap"><div class="xmap" role="img" aria-label="${escapeHtml('Plan : vous êtes en colonne ' + (run.x + 1) + ', ligne ' + (run.y + 1) + '. ' + excursionObjective(ex, run))}" style="grid-template-columns:repeat(${map.rows[0].length}, var(--xt));--vision-art:url('${escapeHtml(TACTICAL_ART.fx.vision_cone)}')">${rows}</div>
         <p class="xlegend" aria-hidden="true">◉ vous · ◎ sujet · ▲▶▼◀ regard d’un garde (cases rouges : vu) · ▣ cachette · ≈ plancher qui grince · ? à fouiller · ✦ objectif · ⇱ sortie</p></div>
       <aside class="xside">
+        ${expeditionFigure(ex, run, special)}
         ${meter('Alerte', run.alert, run.alert >= 60 ? 'danger' : 'alert')}
         ${meter('Bruit', run.noise, 'noise')}
         ${run.battery !== null ? meter('Lampe', run.battery / 0.7, 'battery') : ''}
@@ -1221,11 +1312,21 @@ function envForUi() {
 }
 
 function excursionPlay(op, arg) {
+  const before = state.excursions.active?.run;
+  const previous = before && { noise: before.noise, alert: before.alert, noisy: before.stats.noisy };
   const result = excursionAction(state, op, arg);
   if (!result.ok) { audio.error(); excursionLines = [result.reason]; render(); return; }
+  const run = state.excursions.active?.run;
+  if (run) {
+    const previous = excursionPose?.run === run ? excursionPose.direction : 0;
+    const direction = { down: 0, left: 2, up: 4, right: 6 }[arg] ?? previous;
+    const action = op === 'move' ? 'marche' : op === 'wait' || op === 'sneak' ? 'idle' : 'interaction';
+    excursionPose = { run, action, direction };
+  }
   excursionLines = result.texts || [];
   if (op === 'move' || op === 'wait') audio.click?.();
   persist(); render();
+  showExcursionCues(modalRoot, excursionCues(previous, run, result));
   if (result.ended) {
     excursionLines = [];
     if (result.spotted) toast('Repéré : la sortie s’arrête là.', 'danger');
@@ -1239,7 +1340,7 @@ function renderCrisisModal() {
   const { sequence, index, hits, deadline } = activeCrisis;
   const step = sequence[index];
   const timed = !(state.settings.reducedMotion);
-  const content = `<header class="modal-header danger"><p class="eyebrow">CRISE // ÉTAPE ${index + 1}/${sequence.length} · ${hits} RÉUSSITE(S)</p><h2 id="modal-title">${escapeHtml(step.prompt)}</h2><p>Appuyez sur la touche <b class="crisis-key">${step.key}</b> ou cliquez sur le bon geste${timed ? ' avant la fin du compte à rebours' : ' (mode statique : pas de minuteur)'}.</p>${timed ? `<div class="crisis-timer"><i style="animation-duration:${CRISIS_RULES.windowMs}ms"></i></div>` : ''}</header>
+  const content = `<header class="modal-header danger crisis-step">${plateArt('gestures', 'crisis')}<p class="eyebrow">CRISE // ÉTAPE ${index + 1}/${sequence.length} · ${hits} RÉUSSITE(S)</p><h2 id="modal-title">${escapeHtml(step.prompt)}</h2><p>Appuyez sur la touche <b class="crisis-key">${step.key}</b> ou cliquez sur le bon geste${timed ? ' avant la fin du compte à rebours' : ' (mode statique : pas de minuteur)'}.</p>${timed ? `<div class="crisis-timer"><i style="animation-duration:${CRISIS_RULES.windowMs}ms"></i></div>` : ''}</header>
     <div class="crisis-keys">${CRISIS_RULES.keys.map((k) => `<button class="button ${k === step.key ? 'primary' : 'secondary'}" data-action="crisis-key" data-key="${k}">${k}</button>`).join('')}</div>`;
   return modalFrame(content, { size: 'small', closable: false });
 }
@@ -1272,10 +1373,10 @@ function renderCampaignMeta(c) {
   const branches = [...new Set(KNOWLEDGE_NODES.map((n) => n.branch))];
   return `<section class="campaign-meta panel"><h2>Savoir, archives et succès</h2>
     <p>Points de savoir : <b>${m.prp}</b> (gagnés à chaque fin d’acte). Les nœuds acquis s’appliquent à toutes les nouvelles parties.</p>
-    <div class="knowledge-grid">${branches.map((b) => `<div><h3>${escapeHtml(b)}</h3>${KNOWLEDGE_NODES.filter((n) => n.branch === b).map((n) => { const owned = m.nodes.includes(n.id); const a = knowledgeAvailability(c, n.id); return `<article class="knowledge-node ${owned ? 'owned' : ''}"><strong>${escapeHtml(n.title)}</strong><small>${escapeHtml(n.description)}</small>${owned ? '<em>ACQUIS</em>' : `<button class="button secondary compact" data-action="knowledge-buy" data-id="${n.id}" ${disabledAttributes(a)}>${n.cost} PTS</button>`}</article>`; }).join('')}</div>`).join('')}</div>
-    <details><summary>Succès (${m.achievements.length}/${ACHIEVEMENTS.length})</summary><ul class="achievement-list">${ACHIEVEMENTS.map((a) => `<li class="${m.achievements.includes(a.id) ? 'met' : ''}"><b>${escapeHtml(a.title)}</b> — ${escapeHtml(a.description)}</li>`).join('')}</ul></details>
+    <div class="knowledge-grid">${branches.map((b) => `<div><h3>${escapeHtml(b)}</h3>${KNOWLEDGE_NODES.filter((n) => n.branch === b).map((n) => { const owned = m.nodes.includes(n.id); const a = knowledgeAvailability(c, n.id); return `<article class="knowledge-node ${owned ? 'owned' : ''}">${plateArt('knowledge', n.id)}<strong>${escapeHtml(n.title)}</strong><small>${escapeHtml(n.description)}</small>${owned ? '<em>ACQUIS</em>' : `<button class="button secondary compact" data-action="knowledge-buy" data-id="${n.id}" ${disabledAttributes(a)}>${n.cost} PTS</button>`}</article>`; }).join('')}</div>`).join('')}</div>
+    <details><summary>Succès (${m.achievements.length}/${ACHIEVEMENTS.length})</summary><ul class="achievement-list">${ACHIEVEMENTS.map((a) => `<li class="${m.achievements.includes(a.id) ? 'met' : ''}">${plateArt('achievements', a.id)}<span><b>${escapeHtml(a.title)}</b> — ${escapeHtml(a.description)}</span></li>`).join('')}</ul></details>
     <details><summary>Archives LAZARE (${m.archives.length}/${ARCHIVES.length})</summary><ul class="archive-list">${ARCHIVES.map((a) => m.archives.includes(a.id) ? `<li><b>${escapeHtml(a.title)}</b><p>${escapeHtml(a.text)}</p></li>` : '<li class="missing">???</li>').join('')}</ul></details>
-    <details><summary>Codex des donneurs (${m.codex.length})</summary><ul class="archive-list">${m.codex.slice().reverse().map((d) => `<li><b>${escapeHtml(d.name)}</b> · ${escapeHtml(d.job)} · ${escapeHtml(d.cause)} · <span class="prov prov-${d.provenance}">${escapeHtml(PROVENANCES[d.provenance]?.label || '')}</span></li>`).join('') || '<li class="missing">Aucun donneur consigné pour l’instant.</li>'}</ul></details>
+    <details><summary>Codex des donneurs (${m.codex.length})</summary><ul class="archive-list">${m.codex.slice().reverse().map((d) => `<li><b>${escapeHtml(d.name)}</b> · ${escapeHtml(d.job)} · ${escapeHtml(d.cause)} · ${provenanceBadge(d.provenance)}</li>`).join('') || '<li class="missing">Aucun donneur consigné pour l’instant.</li>'}</ul></details>
   </section>`;
 }
 
@@ -1306,7 +1407,7 @@ function renderCommunityPanel() {
 
 function renderRoomsPanel() {
   const c = state.community;
-  return `<section class="rooms-panel"><h3>Salles du laboratoire</h3><div class="source-grid">${ROOMS_GEN.map((room) => { const level = c.rooms[room.id] || 0; const availability = roomAvailability(state, room.id); return `<article class="source-card panel"><header><h3>${escapeHtml(room.title)}</h3><span>NIV. ${level}/${room.max}</span></header><p>${escapeHtml(room.description)}</p><div class="action-meta">${availability.cost ? resourceCost(availability.cost) : ''}</div><button class="button primary compact" data-action="gen-build" data-id="${room.id}" ${disabledAttributes(availability)}>${level >= room.max ? 'MAXIMUM' : 'CONSTRUIRE'}</button>${availability.available || level >= room.max ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</article>`; }).join('')}</div></section>`;
+  return `<section class="rooms-panel"><h3>Salles du laboratoire</h3><div class="source-grid">${ROOMS_GEN.map((room) => { const level = c.rooms[room.id] || 0; const availability = roomAvailability(state, room.id); return `<article class="source-card panel"><header class="room-card-heading">${plateArt('rooms', room.id)}<h3>${escapeHtml(room.title)}</h3><span>NIV. ${level}/${room.max}</span></header><p>${escapeHtml(room.description)}</p><div class="action-meta">${availability.cost ? resourceCost(availability.cost) : ''}</div><button class="button primary compact" data-action="gen-build" data-id="${room.id}" ${disabledAttributes(availability)}>${level >= room.max ? 'MAXIMUM' : 'CONSTRUIRE'}</button>${availability.available || level >= room.max ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</article>`; }).join('')}</div></section>`;
 }
 
 function renderCaissonTab() {
@@ -1319,7 +1420,7 @@ function renderCaissonTab() {
     return `<article class="source-card panel ${absent ? 'locked' : ''}"><header><h3>${escapeHtml(f.name)}</h3><span>Relation ${relationOf(state, id)}</span></header><p>${escapeHtml(f.description)}</p><p class="faction-leader">Interlocuteur : ${escapeHtml(f.leader)}</p><div class="action-meta"><span>TEMPS ${formatDuration(2)}</span><small>${escapeHtml(f.offer)} : ${escapeHtml(summarizeEffects(f.effects))}</small></div><button class="button primary compact" data-action="caisson-negotiate" data-id="${id}" ${disabledAttributes(availability)}>NÉGOCIER</button>${availability.available ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</article>`;
   }).join('');
   return `${tabHeading('LABORATOIRE LAZARE // CONVERGENCE', 'Tout le monde veut le premier revenant', 'Une négociation par jour, une bande de 1996 par jour. Hermès resserre l’étau chaque nuit. Au jour 13, toutes les factions frappent à la porte.', `<div class="tab-score"><span>Bandes</span><b>${heard.length}/${TAPES.length}</b><small>Hermès ${relationOf(state, 'hermes')} · Veilleurs ${relationOf(state, 'watchers')}</small></div>`)}
-    <section class="farm-wood panel tapes-panel"><div><h3>Bandes de 1996</h3><p>Écouter avec L-7 réveille sa mémoire, au prix de son calme.</p></div><button class="button secondary compact" data-action="caisson-tape" ${disabledAttributes(tape)}>ÉCOUTER LA SUIVANTE</button>${tape.available ? '' : `<small class="unavailable">${escapeHtml(tape.reason)}</small>`}
+    <section class="farm-wood panel tapes-panel">${actorFigure('l7')}<div><h3>Bandes de 1996</h3><p>Écouter avec L-7 réveille sa mémoire, au prix de son calme.</p></div><button class="button secondary compact" data-action="caisson-tape" ${disabledAttributes(tape)}>ÉCOUTER LA SUIVANTE</button>${tape.available ? '' : `<small class="unavailable">${escapeHtml(tape.reason)}</small>`}
       ${heard.length ? `<ol class="tape-list">${heard.map((t) => `<li><b>${escapeHtml(t.title)}</b><p>${escapeHtml(t.text)}</p>${explicit && t.explicit ? `<p class="explicit-note">${escapeHtml(t.explicit)}</p>` : ''}</li>`).join('')}</ol>` : ''}</section>
     <div class="source-grid">${factions}</div>`;
 }
@@ -1330,12 +1431,12 @@ function renderFarmTab() {
   const cards = SOURCES.map((src) => {
     const forecast = sourceForecast(state, src.id, { withSubject: farmWithSubject });
     const availability = sourceAvailability(state, src.id, { withSubject: farmWithSubject });
-    return `<article class="source-card panel ${src.murder ? 'murder' : ''}"><header><h3>${escapeHtml(src.title)}</h3><span>Réussite ${forecast.success} %</span></header><p>${escapeHtml(src.description)}</p>${explicit && src.explicit ? `<p class="explicit-note">${escapeHtml(src.explicit)}</p>` : ''}
+    return `<article class="source-card panel ${src.murder ? 'murder' : ''}"><header><h3>${escapeHtml(src.title)}</h3><span>Réussite ${forecast.success} %</span></header><p>${sceneProp(FARM_SOURCE_PROPS[src.id], 'farm-source-prop')}${escapeHtml(src.description)}</p>${explicit && src.explicit ? `<p class="explicit-note">${escapeHtml(src.explicit)}</p>` : ''}
       <div class="action-meta"><span>TEMPS ${formatDuration(src.time)}</span>${resourceCost(src.costs)}<small>Butin : ${escapeHtml(Object.keys(src.rewards).map((k) => humanizeStat(k)).join(', '))}</small>${src.ethics ? `<small class="ethics-cost">Éthique ${src.ethics}</small>` : ''}</div>
       <button class="button ${src.murder ? 'danger' : 'primary'} compact" data-action="farm-source" data-id="${src.id}" ${disabledAttributes(availability)}>${src.murder ? 'S’ARRÊTER' : 'PARTIR'}</button>${availability.available ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</article>`;
   }).join('');
   return `${tabHeading('FERME DELORME // HIVER', 'Trouver soi-même ses morts', 'Plus de ville, plus de marché. Chaque source se visite une fois par jour. L’hiver consomme l’énergie : coupez du bois, ou le froid entrera dans la grange.', `<div class="tab-score"><span>Énergie</span><b>${Math.round(state.power)} %</b><small>-${FARM_RULES.winterPowerDrain} par nuit · Élise ${relationOf(state, 'elise')}</small></div>`)}
-    <section class="farm-wood panel"><div><h3>Couper du bois</h3><p>${formatDuration(FARM_RULES.woodTime)} · +${FARM_RULES.woodPower} énergie (+8 avec le sujet).</p></div><label class="surface-check"><input type="checkbox" data-farm="withSubject" ${farmWithSubject ? 'checked' : ''}/> Emmener ${escapeHtml(state.creature.name)} (sources : butin ×1,3)</label><button class="button secondary compact" data-action="farm-wood" ${disabledAttributes(wood)}>COUPER</button>${wood.available ? '' : `<small class="unavailable">${escapeHtml(wood.reason)}</small>`}</section>
+    <section class="farm-wood panel"><div class="farm-detail-pair" aria-hidden="true">${sceneProp('hay_bale')}${actorFigure('farm_dog')}</div><div><h3>Couper du bois</h3><p>${formatDuration(FARM_RULES.woodTime)} · +${FARM_RULES.woodPower} énergie (+8 avec le sujet).</p></div><label class="surface-check"><input type="checkbox" data-farm="withSubject" ${farmWithSubject ? 'checked' : ''}/> Emmener ${escapeHtml(state.creature.name)} (sources : butin ×1,3)</label><button class="button secondary compact" data-action="farm-wood" ${disabledAttributes(wood)}>COUPER</button>${wood.available ? '' : `<small class="unavailable">${escapeHtml(wood.reason)}</small>`}</section>
     <div class="source-grid">${cards}</div>`;
 }
 
@@ -1345,23 +1446,28 @@ function renderSurfaceTab() {
   const roomById = Object.fromEntries(ROOMS.map((room) => [room.id, room]));
   const edges = [];
   for (const room of ROOMS) for (const link of room.links) if (room.id < link) edges.push([room, roomById[link]]);
-  const selected = roomById[surfaceOptions.room] && !roomById[surfaceOptions.room].base ? roomById[surfaceOptions.room] : null;
+  const roomInView = roomById[surfaceOptions.room] || roomById.morgue;
+  const selected = roomInView.base ? null : roomInView;
   const explicit = explicitEnabled(state);
+  const backdrop = gameArt(surfaceRoomArt(roomInView.id, explicit), 'surface-room-art', { width: 1600, height: 900 });
   const plan = `<svg class="surface-plan" viewBox="-10 0 690 400" role="img" aria-label="Plan de nuit du CHU : salles, couloirs et positions du personnel à ${formatGameTime(state)}">
     ${edges.map(([a, b]) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="surface-edge"/>`).join('')}
-    ${ROOMS.map((room) => { const visited = s.visited[room.id]; const watched = guards.some((g) => g.room === room.id); return `<g class="surface-room ${room.base ? 'base' : ''} ${visited ? 'visited' : ''} ${watched ? 'watched' : ''} ${selected?.id === room.id ? 'selected' : ''}" data-action="surface-room" data-room="${room.id}"><rect x="${room.x - 60}" y="${room.y - 22}" width="120" height="44" rx="4"/><text x="${room.x}" y="${room.y + 4}">${escapeHtml(room.label)}</text></g>`; }).join('')}
-    ${guards.map((g, i) => { const room = roomById[g.room]; return `<g class="surface-guard ${g.id}"><circle cx="${room.x - 40 + i * 14}" cy="${room.y - 30}" r="6"/><title>${escapeHtml(g.name)}</title></g>`; }).join('')}
+    ${ROOMS.map((room) => { const visited = s.visited[room.id]; const watched = guards.some((g) => g.room === room.id); return `<g class="surface-room ${room.base ? 'base' : ''} ${visited ? 'visited' : ''} ${watched ? 'watched' : ''} ${roomInView.id === room.id ? 'selected' : ''}" data-action="surface-room" data-room="${room.id}"><rect x="${room.x - 60}" y="${room.y - 22}" width="120" height="44" rx="4"/><text x="${room.x}" y="${room.y + 4}">${escapeHtml(room.label)}</text></g>`; }).join('')}
+    ${guards.map((g, i) => guardFigure(g, roomById[g.room], i)).join('')}
   </svg>`;
   const disguiseChoices = [['', 'Aucun']].concat(Object.entries(DISGUISES).filter(([id]) => s.disguises[id] > 0).map(([id, d]) => [id, d.label + ' (' + Math.round(s.disguises[id]) + ' %)']));
+  const outfits = Object.entries(SURFACE_OUTFITS);
+  const subjectOutfitPicker = surfaceOptions.withSubject
+    ? `<label>Apparence du sujet <select data-surface="subjectOutfit">${outfits.map(([id, label]) => `<option value="${id}" ${id === state.ui.subjectOutfit ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select></label>` : '';
   const forecast = selected ? surfaceForecast(state, selected.id, surfaceOptions) : null;
   const availability = selected ? surfaceAvailability(state, selected.id, surfaceOptions) : { available: false, reason: 'Choisissez une salle sur le plan.' };
-  const detail = selected ? `<section class="surface-detail panel"><p class="eyebrow">DESTINATION</p><h3>${escapeHtml(selected.label)}</h3><p>${escapeHtml(selected.description)}</p>${explicit && selected.explicit ? `<p class="explicit-note">${escapeHtml(selected.explicit)}</p>` : ''}
+  const detail = selected ? `<section class="surface-detail panel">${backdrop}<div class="surface-crew" aria-hidden="true">${actorFigure('operator')}${surfaceOptions.withSubject ? actorFigure(state.ui.subjectOutfit) : ''}${roomProp(selected.id)}${selected.id === 'chapel' ? actorFigure('family', 'regard') : ''}${sceneProp({ corridor: 'hospital_vending_machine', laundry: 'hospital_bin' }[selected.id])}</div><p class="eyebrow">DESTINATION</p><h3>${escapeHtml(selected.label)}</h3><p>${escapeHtml(selected.description)}</p>${explicit && selected.explicit ? `<p class="explicit-note">${escapeHtml(selected.explicit)}</p>` : ''}
       <div class="surface-stats"><span>Trajet <b>${formatDuration(forecast.travel)}</b></span><span>Arrivée <b>${formatGameTime(state.day * 24 + forecast.arrival)}</b></span><span>Détection <b>${forecast.detection} %</b></span><span>Présents <b>${forecast.guards.length ? escapeHtml(forecast.guards.map((g) => g.name).join(', ')) : 'personne'}</b></span></div>
       <p class="surface-loot">Butin possible : ${escapeHtml(Object.keys(selected.loot || {}).map((k) => humanizeStat(k)).join(', ') || 'rien')}${selected.disguises ? ' · déguisements' : ''}</p>
-      <div class="surface-options"><label>Déguisement <select data-surface="disguise">${disguiseChoices.map(([id, label]) => `<option value="${id}" ${surfaceOptions.disguise === id ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select></label><label class="surface-check"><input type="checkbox" data-surface="withSubject" ${surfaceOptions.withSubject ? 'checked' : ''}/> Emmener ${escapeHtml(state.creature.name)} (butin ×1,4, détection +15)</label></div>
-      <button class="button primary" data-action="surface-go" ${disabledAttributes(availability)}>Y ALLER</button>${availability.available ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</section>` : `<section class="surface-detail panel"><p>Choisissez une salle sur le plan. Les points indiquent le personnel de nuit à l’heure actuelle ; ses rondes changent d’heure en heure.</p></section>`;
+      <div class="surface-options"><label class="disguise-picker">Déguisement <span class="disguise-selection">${s.disguises[surfaceOptions.disguise] > 0 ? plateArt('disguises', surfaceOptions.disguise) : ''}<select data-surface="disguise">${disguiseChoices.map(([id, label]) => `<option value="${id}" ${surfaceOptions.disguise === id ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select></span></label><label class="surface-check"><input type="checkbox" data-surface="withSubject" ${surfaceOptions.withSubject ? 'checked' : ''}/> Emmener ${escapeHtml(state.creature.name)} (butin ×1,4, détection +15)</label>${subjectOutfitPicker}</div>
+      <button class="button primary" data-action="surface-go" ${disabledAttributes(availability)}>Y ALLER</button>${availability.available ? '' : `<small class="unavailable">${escapeHtml(availability.reason)}</small>`}</section>` : `<section class="surface-detail panel">${backdrop}<h3>${escapeHtml(roomInView.label)}</h3><p>${escapeHtml(explicit && roomInView.explicit ? roomInView.explicit : roomInView.description)}</p><p>Choisissez une salle sur le plan. Les points indiquent le personnel de nuit à l’heure actuelle ; ses rondes changent d’heure en heure.</p></section>`;
   return `${tabHeading('CHU SAINT-AUBERT // NUIT', 'Se déplacer sans être vu', 'Chaque salle se fouille une fois par nuit. Les rondes suivent un horaire : attendez le bon moment, déguisez-vous, ou passez seul.', `<div class="tab-score"><span>Alerte</span><b>${Math.round(s.alert)} %</b><small>${s.incidents} incident(s) · Sorel ${relationOf(state, 'sorel')}</small></div>`)}
-    <div class="surface-layout"><section class="surface-map panel">${plan}<div class="surface-room-list">${ROOMS.filter((room) => !room.base).map((room) => `<button class="button secondary compact ${selected?.id === room.id ? 'active' : ''}" data-action="surface-room" data-room="${room.id}" ${s.visited[room.id] ? 'aria-disabled="true"' : ''}>${escapeHtml(room.label)}${guards.some((g) => g.room === room.id) ? ' •' : ''}</button>`).join('')}</div><ul class="surface-legend"><li><i class="dot night_guard"></i>Agent de sécurité</li><li><i class="dot nurse"></i>Infirmière de nuit</li><li><i class="dot sorel"></i>Dr Sorel</li></ul></section>${detail}</div>`;
+    <div class="surface-layout"><section class="surface-map panel">${plan}<div class="surface-room-list">${ROOMS.map((room) => `<button class="button secondary compact ${roomInView.id === room.id ? 'active' : ''}" data-action="surface-room" data-room="${room.id}" aria-pressed="${roomInView.id === room.id}">${escapeHtml(room.label)}${guards.some((g) => g.room === room.id) ? ' •' : ''}</button>`).join('')}</div><ul class="surface-legend"><li><i class="dot night_guard"></i>Agent de sécurité</li><li><i class="dot nurse"></i>Infirmière de nuit</li><li><i class="dot sorel"></i>Dr Sorel</li></ul></section>${detail}</div>`;
 }
 
 function renderTwinCard() {
@@ -1369,8 +1475,9 @@ function renderTwinCard() {
   if (!twinAlive(state)) return `<section class="status-section twin-card"><div class="status-title"><h3>Jumeaux</h3><span>Seul</span></div><p>${escapeHtml(t.deadName || 'Son jumeau')} est mort. ${escapeHtml(state.creature.name)} reste seul.</p></section>`;
   const o = t.other;
   return `<section class="status-section twin-card" aria-label="Jumeaux"><div class="status-title"><h3>Jumeaux</h3><span>Actif : ${escapeHtml(state.creature.name)}</span></div>
+    <div class="twin-figures">${actorFigure('castor', 'marche_duo', 7)}${actorFigure('pollux', 'marche_duo', 7)}</div>
     ${meter('Lien', t.bond, 'bond')}${meter('Rivalité', t.rivalry, 'rivalry')}
-    <p class="twin-other"><b>${escapeHtml(o.name)}</b> · intégrité ${Math.round(o.needs.tissue)} % · nutrition ${Math.round(o.needs.nutrition)} % · stress ${Math.round(o.needs.stress)} %</p>
+    <p class="twin-other">${uiArt(campaignSubjectPortrait(2, o, explicitEnabled(state)), 'twin-portrait')}<b>${escapeHtml(o.name)}</b> · intégrité ${Math.round(o.needs.tissue)} % · nutrition ${Math.round(o.needs.nutrition)} % · stress ${Math.round(o.needs.stress)} %</p>
     <button class="button secondary compact" data-action="switch-twin">S’occuper de ${escapeHtml(o.name)}</button></section>`;
 }
 
@@ -1390,7 +1497,7 @@ function renderConversationPanel() {
 
 function renderEventModal() {
   const event = explicitEvent(state, state.pendingEvent);
-  const content = `<header class="modal-header event-header has-art">${gameArt(artFor('events', event.id), 'modal-header-art', { width: 1200, height: 675 })}${uiArt(artFor('events', event.id, ART.icons.tabs.records), 'event-icon')}<p class="eyebrow">ÉVÉNEMENT // JOUR ${state.day}</p><h2 id="modal-title">${escapeHtml(event.title)}</h2><p>${escapeHtml(event.body)}</p></header><div class="event-choices">${event.choices.map((choice, index) => { const availability = eventChoiceAvailability(state, event, choice); return `<button data-action="event-choice" data-choice="${escapeHtml(choice.id)}" ${disabledAttributes(availability)}><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(choice.label)}</strong><p>${escapeHtml(choice.text)}</p><footer>${resourceCost(choice.costs)}${choice.effects ? `<small>${escapeHtml(summarizeEffects(choice.effects))}</small>` : ''}</footer>${availability.available ? '' : `<em>${escapeHtml(availability.reason)}</em>`}</div></button>`; }).join('')}</div>`;
+  const content = `<header class="modal-header event-header has-art">${gameArt(artFor('events', event.id), 'modal-header-art', { width: 1200, height: 675 })}${uiArt(artFor('events', event.id, ART.icons.tabs.records), 'event-icon')}<p class="eyebrow">ÉVÉNEMENT // JOUR ${state.day}</p><h2 id="modal-title">${escapeHtml(event.title)}</h2><p>${escapeHtml(event.body)}</p></header>${sceneDressing(EVENT_DRESSING[event.id])}<div class="event-choices">${event.choices.map((choice, index) => { const availability = eventChoiceAvailability(state, event, choice); return `<button data-action="event-choice" data-choice="${escapeHtml(choice.id)}" ${disabledAttributes(availability)}><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHtml(choice.label)}</strong><p>${escapeHtml(choice.text)}</p><footer>${resourceCost(choice.costs)}${choice.effects ? `<small>${escapeHtml(summarizeEffects(choice.effects))}</small>` : ''}</footer>${availability.available ? '' : `<em>${escapeHtml(availability.reason)}</em>`}</div></button>`; }).join('')}</div>`;
   return modalFrame(content, { size: 'medium', closable: false });
 }
 
@@ -1535,6 +1642,7 @@ async function handleAction(element, event) {
       if (result.score >= 80) { audio.success(); toast(`Verrouillage précis : ${Math.round(result.score)}.`, 'success'); }
       else if (result.score < 45) { audio.warning(); toast(`Signal instable : ${Math.round(result.score)}.`, 'danger'); }
       render();
+      app.querySelector('.nex-trace')?.classList.add('capture');
       break;
     }
     case 'surgery-assist': {
@@ -1542,6 +1650,7 @@ async function handleAction(element, event) {
       if (!result.ok) return toast(result.reason, 'danger');
       persist();
       render();
+      app.querySelector('.nex-trace')?.classList.add('capture');
       toast('Assistance appliquée : mesure sécurisée mais plafonnée.', 'info');
       break;
     }
@@ -2020,6 +2129,10 @@ app.addEventListener('change', (event) => {
   const control = event.target.closest('[data-surface]');
   if (!control) return;
   if (control.dataset.surface === 'disguise') surfaceOptions.disguise = control.value;
+  if (control.dataset.surface === 'subjectOutfit' && Object.hasOwn(SURFACE_OUTFITS, control.value)) {
+    state.ui.subjectOutfit = control.value;
+    persist();
+  }
   if (control.dataset.surface === 'withSubject') surfaceOptions.withSubject = control.checked;
   render();
 });

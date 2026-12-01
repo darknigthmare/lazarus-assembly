@@ -109,8 +109,10 @@ export const CAMPAIGN_EPILOGUES = {
 };
 
 export const ACT5_CINEMATIC = { id: 'act5', title: 'Acte V — Le Caisson', shots: [
-  { art: ['missions', 'substation'], kicker: 'CASERNE VALMY // 02:10', lines: ['La caserne Valmy, murée depuis 1997.', 'Un passage dans le grillage, un escalier de service.'], sfx: 'ambient' },
+  { art: ['missions', 'substation'], kicker: 'CASERNE VALMY // 02:10', lines: ['La caserne Valmy, murée depuis 1997.', 'Un passage dans le grillage.'], sfx: 'ambient' },
+  { art: ['missions', 'basement'], kicker: '', lines: ['L’escalier de service sent l’eau stagnante.'], sfx: 'ambient' },
   { art: ['missions', 'relay'], kicker: 'LABORATOIRE LAZARE', lines: ['Des écrans cathodiques se rallument un par un.'], sfx: 'click' },
-  { art: ['events', 'memory_fragment'], kicker: 'CAISSON N° 7', lines: ['Une silhouette dans le liquide ambré.', 'Un haut-parleur grésille : « … est-ce que je suis quelqu’un ? »'], explicit: ['Une silhouette à moitié décomposée dans le liquide ambré, la mâchoire tenue par du fil de fer.', 'Un haut-parleur grésille : « … est-ce que je suis quelqu’un ? »'], sfx: 'heartbeat' },
+  { art: ['events', 'memory_fragment'], kicker: 'CAISSON N° 7', lines: ['Une silhouette dans le liquide ambré.'], explicit: ['Une silhouette à moitié décomposée dans le liquide ambré, la mâchoire tenue par du fil de fer.'], sfx: 'heartbeat' },
+  { art: ['missions', 'relay'], kicker: '', lines: ['Un haut-parleur grésille : « … est-ce que je suis quelqu’un ? »'], sfx: 'warning' },
   { art: ['effects', 'awakening'], kicker: 'MONITEUR', lines: ['SUJET L-7 — ACTIF — 12 847 JOURS.'], sfx: 'warning' }
 ]};

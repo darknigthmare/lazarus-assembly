@@ -7,9 +7,9 @@
 | Élément | Mode par défaut | Mode Explicite (optionnel) |
 |---|---|---|
 | Violence | Implicite : sangles, sédation, conditionnement | Violence corporelle décrite, meurtre sur ordre (fin « Conditionné ») |
-| Sang / gore | Aucun dans les images ; vocabulaire clinique | Textes crus : sang, pus, nécrose, putréfaction, mutilation |
+| Sang / gore | Aucun dans les images ; vocabulaire clinique | Descriptions de sang, nécrose et mutilation. Certaines images montrent des traces séchées et des tissus tachés. |
 | Thèmes sensibles | Mort, profanation de cadavres, expérimentation non consentie | Idem, plus suicide d’un donneur, overdose, vivisection (fin « Protocole ») |
-| Images | Aucune plaie, organe ni sang (ART_PROVENANCE.md) | Mêmes images, filtre colorimétrique seulement |
+| Images | Équipement clinique, radiographies, coutures fermées et silhouettes vêtues | Sprites et illustrations dédiés au mode 18+ selon les scènes, avec ecchymoses, coutures et traces de sang séché |
 | Interactions en ligne / achats | Aucun | Aucun |
 
 ## Estimation

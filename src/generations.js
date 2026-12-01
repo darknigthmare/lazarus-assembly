@@ -111,5 +111,5 @@ export const GEN_EPILOGUES = {
 
 export const GEN_CINEMATIC = { id: 'generations', title: 'Générations', shots: [
   { art: ['core', 'habitatStanding'], kicker: 'APRÈS LA CAMPAGNE', lines: ['La campagne est finie. La vie, non.', 'Un laboratoire, des places vides, et un registre à remplir.'], sfx: 'ambient' },
-  { art: ['core', 'assembly'], kicker: 'GÉNÉRATIONS', lines: ['Chaque saison dure vingt-huit jours.', 'Les corps vieillissent. Ce qu’ils apprennent, eux, se transmet.'], explicit: ['Chaque saison dure vingt-huit jours.', 'Les corps pourrissent lentement. Ce qu’ils apprennent, eux, se transmet.'], sfx: 'heartbeat' }
+  { art: ['events', 'gen_elder'], kicker: 'GÉNÉRATIONS', lines: ['Chaque saison dure vingt-huit jours.', 'Les corps vieillissent. Ce qu’ils apprennent, eux, se transmet.'], explicit: ['Chaque saison dure vingt-huit jours.', 'Les corps pourrissent lentement. Ce qu’ils apprennent, eux, se transmet.'], sfx: 'heartbeat' }
 ]};

@@ -1,0 +1,32 @@
+{
+  "id": "stray_cat",
+  "mode": "standard",
+  "cell": {
+    "width": 128,
+    "height": 128
+  },
+  "anchor": {
+    "x": 64,
+    "y": 116
+  },
+  "directions": [
+    "S",
+    "O",
+    "N",
+    "E"
+  ],
+  "animations": {
+    "idle": {
+      "frames": 4,
+      "fps": 6,
+      "sheet": "assets/art/v5/sprites/stray_cat/idle.png",
+      "shadow": "assets/art/v5/sprites/_shadows/stray_cat/idle.png"
+    },
+    "marche": {
+      "frames": 6,
+      "fps": 10,
+      "sheet": "assets/art/v5/sprites/stray_cat/marche.png",
+      "shadow": "assets/art/v5/sprites/_shadows/stray_cat/marche.png"
+    }
+  }
+}

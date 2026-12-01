@@ -82,5 +82,6 @@ export const ACT2_CINEMATIC = { id: 'act2', title: 'Acte II — Les Jumeaux', sh
   { art: ['missions', 'sorting'], kicker: 'JOURNAL TÉLÉVISÉ // MUET', lines: ['Un car renversé sur l’A26. Quatorze lycéens, chorale Saint-Michel.'], sfx: 'warning' },
   { art: ['missions', 'market'], kicker: 'QUAIS // 03:20', lines: ['Vasquez ouvre deux glacières identiques.', '« Lot jumelé. Même accident, même groupe sanguin. Prix d’ami. »'], explicit: ['Vasquez ouvre deux glacières identiques : deux torses du même âge, les mêmes éclats de verre dans la peau.', '« Lot jumelé. Même accident, même groupe sanguin. Prix d’ami. »'], sfx: 'click' },
   { art: ['core', 'assembly'], kicker: 'SOUS-SOL 17 // RÉAMÉNAGÉ', lines: ['Deux tables NEX, côte à côte.', 'Vous assemblez le premier. Le lot fournit le second.'], sfx: 'ambient' },
-  { art: ['core', 'habitatStanding'], kicker: '', lines: ['Ils se reconnaîtront avant de vous reconnaître.'], sfx: 'heartbeat' }
+  { art: ['core', 'surgery'], kicker: '', lines: ['Les deux sujets ouvrent les yeux en même temps. Chacun tourne la tête vers l’autre.'], sfx: 'heartbeat' },
+  { art: ['core', 'habitatStanding'], kicker: '', lines: ['Ils se sont reconnus. Pas vous.'], sfx: 'heartbeat' }
 ]};

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.19.0 — Illustrations de campagne et retours visuels
+
+- Les 25 personnages et animaux de la Surface, leurs accessoires, les pions et les faisceaux accompagnent les déplacements, les événements et les six sorties tactiques.
+- Le catalogue d’assemblage et l’écran de greffe affichent les vues des neuf emplacements. Les visiteurs, les sujets, les salles de Générations, les savoirs et les succès disposent de leurs illustrations.
+- Chaque événement et chacune des 35 fins jouables possède une illustration attitrée. Les 35 fins et quatre nœuds de sortie disposent également de leur variante adulte.
+- L’introduction comporte six plans dans chaque édition. Au CHU Saint-Aubert, sélectionner une salle sur le plan affiche son décor.
+- Les mesures NEX, le bruit, les fouilles et la progression de l’alerte disposent de retours visibles, y compris en mode de mouvement réduit.
+
+[État de la couverture de la bible](docs/art/couverture.md)
+
 ## 1.18.0 — Sorties jouables
 
 - les 6 sorties deviennent des **missions d’infiltration au tour par tour** sur un plan : rondes, cônes de vision, jauge d’alerte, bruit, planchers qui grincent, portes de voisins, cachettes, fouilles, et sujet qui vous suit ;

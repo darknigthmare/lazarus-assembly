@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "actors": {
+    "subject_hoodie": {
+      "standard": "assets/art/v5/sprites/subject_hoodie/meta.json",
+      "explicit": "assets/art/x1/sprites/subject_hoodie/meta.json"
+    },
+    "subject_uniform": {
+      "standard": "assets/art/v5/sprites/subject_uniform/meta.json",
+      "explicit": "assets/art/x1/sprites/subject_uniform/meta.json"
+    },
+    "subject_coat": {
+      "standard": "assets/art/v5/sprites/subject_coat/meta.json",
+      "explicit": "assets/art/x1/sprites/subject_coat/meta.json"
+    },
+    "castor": {
+      "standard": "assets/art/v5/sprites/castor/meta.json",
+      "explicit": "assets/art/x1/sprites/castor/meta.json"
+    },
+    "pollux": {
+      "standard": "assets/art/v5/sprites/pollux/meta.json",
+      "explicit": "assets/art/x1/sprites/pollux/meta.json"
+    },
+    "anonyme": {
+      "standard": "assets/art/v5/sprites/anonyme/meta.json",
+      "explicit": "assets/art/x1/sprites/anonyme/meta.json"
+    },
+    "l7": {
+      "standard": "assets/art/v5/sprites/l7/meta.json",
+      "explicit": "assets/art/x1/sprites/l7/meta.json"
+    },
+    "operator": {
+      "standard": "assets/art/v5/sprites/operator/meta.json"
+    },
+    "ferrand": {
+      "standard": "assets/art/v5/sprites/ferrand/meta.json"
+    },
+    "vasquez": {
+      "standard": "assets/art/v5/sprites/vasquez/meta.json",
+      "explicit": "assets/art/x1/sprites/vasquez/meta.json"
+    },
+    "sorel": {
+      "standard": "assets/art/v5/sprites/sorel/meta.json"
+    },
+    "nurse_night": {
+      "standard": "assets/art/v5/sprites/nurse_night/meta.json"
+    },
+    "guard": {
+      "standard": "assets/art/v5/sprites/guard/meta.json"
+    },
+    "family": {
+      "standard": "assets/art/v5/sprites/family/meta.json"
+    },
+    "family_woman": {
+      "standard": "assets/art/v5/sprites/family_woman/meta.json"
+    },
+    "police_municipal": {
+      "standard": "assets/art/v5/sprites/police_municipal/meta.json"
+    },
+    "hermes_agent": {
+      "standard": "assets/art/v5/sprites/hermes_agent/meta.json"
+    },
+    "revenant_a": {
+      "standard": "assets/art/v5/sprites/revenant_a/meta.json",
+      "explicit": "assets/art/x1/sprites/revenant_a/meta.json"
+    },
+    "revenant_b": {
+      "standard": "assets/art/v5/sprites/revenant_b/meta.json",
+      "explicit": "assets/art/x1/sprites/revenant_b/meta.json"
+    },
+    "revenant_c": {
+      "standard": "assets/art/v5/sprites/revenant_c/meta.json",
+      "explicit": "assets/art/x1/sprites/revenant_c/meta.json"
+    },
+    "revenant_d": {
+      "standard": "assets/art/v5/sprites/revenant_d/meta.json",
+      "explicit": "assets/art/x1/sprites/revenant_d/meta.json"
+    },
+    "revenant_e": {
+      "standard": "assets/art/v5/sprites/revenant_e/meta.json",
+      "explicit": "assets/art/x1/sprites/revenant_e/meta.json"
+    },
+    "revenant_f": {
+      "standard": "assets/art/v5/sprites/revenant_f/meta.json",
+      "explicit": "assets/art/x1/sprites/revenant_f/meta.json"
+    },
+    "stray_cat": {
+      "standard": "assets/art/v5/sprites/stray_cat/meta.json"
+    },
+    "farm_dog": {
+      "standard": "assets/art/v5/sprites/farm_dog/meta.json"
+    }
+  },
+  "explicitFallback": "standard"
+}

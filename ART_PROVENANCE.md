@@ -166,13 +166,31 @@ Chemins actifs : [assets/art/v4/surfaces](assets/art/v4/surfaces), [assets/art/v
 La suite tests/art.test.mjs vérifie automatiquement :
 
 - la couverture exacte des 12 missions, 12 événements et 8 fins canoniques ;
-- la présence et l’unicité des 73 fichiers web ;
+- la présence des 73 fichiers du socle et l’unicité des chemins publiés ;
 - les dimensions contractuelles ;
-- un budget cumulé inférieur à 8 Mio ;
+- un budget du socle inférieur à 8 Mio ;
 - l’absence de tout dégradé CSS procédural ;
 - le preload du titre, les métadonnées sociales et l’icône maskable.
 
 
 ## Mode Explicite (1.6.0)
 
-Aucun asset ajouté. Les consignes « non gore » ci-dessus restent la référence des images ; le Mode Explicite agit uniquement par texte et par filtre CSS sur les images existantes.
+Dans la version 1.6.0, le réglage changeait le texte et la colorimétrie. Depuis la livraison des packs de campagne, les scènes dotées d’une variante demandent leur fichier sous `assets/art/x1/` après activation du mode. Le filtre et le texte restent disponibles pour les scènes historiques.
+
+## Sprites de la Surface
+
+Les [personnages et animaux](docs/art/actor-provenance.md), les [accessoires et calques](docs/art/prop-provenance.md) et les [tuiles, pions et faisceau de vision](docs/art/tile-provenance.md) accompagnent les sorties. Les feuilles de modèles, les planches d’animation et les ombres utilisent les mêmes points d’ancrage. Les images de la Surface sont chargées à la demande.
+
+## Illustrations de la campagne
+
+- [Décors des actes, visiteurs et sujets](docs/art/acts.md)
+- [Films anatomiques et équipements des neuf modules](docs/art/modules.md)
+- [Plaques de savoir, succès, gestes, provenances, salles et tenues](docs/art/plates.md)
+- [Événements, conclusions et scènes de sortie](docs/art/story.md)
+- [Variantes narratives du mode 18+](docs/art/explicit-narrative.md)
+- [Les six plans de l’introduction et leurs variantes](docs/art/introduction.md)
+- [Le prologue « La Main » et Générations](docs/art/prologue-generations.md)
+- [Plans d’ouverture des actes II à V](docs/art/act-openings.md)
+- [Décors sélectionnables du CHU Saint-Aubert](docs/art/surface.md)
+- [Effets de l’interaction](docs/art/interaction-fx.md)
+- [Couverture des objectifs de la bible](docs/art/couverture.md)

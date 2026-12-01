@@ -6,7 +6,7 @@ import { MORGUE_ENDING_EXPLICIT } from './morgue.js';
 // Elle ne modifie aucune règle : seules les descriptions changent.
 // La biologie NEX reste fictive ; aucun texte ne décrit une procédure réelle.
 
-export const EXPLICIT_WARNING = 'Contenu réservé aux adultes : descriptions crues de chair cousue, de décomposition, de sang et de violence corporelle. Les règles et l’équilibrage restent identiques.';
+export const EXPLICIT_WARNING = 'Contenu réservé aux adultes : images alternatives avec ecchymoses et taches séchées, descriptions crues de chair cousue, de décomposition, de sang et de violence corporelle. Les règles et l’équilibrage restent identiques.';
 
 export const EXPLICIT_EVENTS = {
   night_noise: { body: 'Des pas s’arrêtent devant la porte. Le sujet se fige ; une suture du cou se tend et suinte un filet rosâtre le long de la clavicule pendant qu’il vous fixe sans cligner.', choices: {

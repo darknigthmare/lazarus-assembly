@@ -1,4 +1,4 @@
-# LAZARUS // ASSEMBLY — Résumé complet du jeu (v1.16.0)
+# LAZARUS // ASSEMBLY — Résumé complet du jeu (v1.19.0)
 
 Ce document décrit ce que fait le jeu aujourd’hui, pour repérer ce qui manque. Il distingue ce qui est jouable de ce qui reste à faire.
 
@@ -55,22 +55,20 @@ Chaque fin est consignée et influence les actes suivants (retour de Lazarus, re
 - PWA hors ligne, sauvegarde automatique avec copie de secours, import et export, plein écran.
 
 ## 7. Technique et qualité
-- JavaScript natif sans dépendance, environ 9 250 lignes de code source, 73 illustrations.
-- 102 tests automatisés ; simulations d’équilibrage par acte (npm run sim, avec ACT=1 à 5) et pour Générations (tools/simulate-generations.mjs).
-- Contrôles Chrome sur ordinateur et mobile, en français et en anglais, à chaque version.
+- Le jeu utilise JavaScript natif. Les illustrations de campagne sont réparties en packs chargés à la demande.
+- La commande `npm run qa` vérifie le code, les règles du jeu, les fichiers visuels et la construction de la version Web. Les simulations d’équilibrage se lancent avec `npm run sim` pour les actes I à V et `node tools/simulate-generations.mjs` pour Générations.
 
 ## 8. Ce qui manque ou reste fragile
+
 **Contenu et art**
-- Illustrations propres aux actes II à V et à Générations : ils réutilisent les 73 images existantes.
-- Variantes explicites illustrées : pour l’instant, seul un filtre de couleur s’applique.
-- Sprites et vraie vue 2.5D de l’acte III : un plan de données les remplace.
-- Animation du sujet : il n’y a que des images fixes, aucune animation de personnage.
-- Audio : synthèse procédurale minimale, sans musique composée ni voix.
-- Prompts de production prêts (docs/bible/10 et 11), mais aucune image ni musique générée. La musique enregistrée demande d’abord un amendement de 07_AUDIO.
+
+- Les 45 événements et les 35 fins disponibles ont chacun leur illustration. Les actes II à V ont leurs propres ouvertures. Le plan hospitalier affiche les neuf pièces, les rondes et les tenues du sujet.
+- L’arbre de savoir, les succès, les archives et les modules anatomiques couvrent une partie du volume prévu pour l’édition complète. Le décompte par catégorie est détaillé dans le [suivi de couverture](art/couverture.md).
+- L’audio repose sur la synthèse Web Audio. La musique enregistrée reste une décision de production du chapitre 07_AUDIO.
 
 **Systèmes**
 - Faits en 1.17.0 : toucher, crises, greffe secondaire, donneurs procéduraux, arbre de savoir, archives, succès, codex, difficulté Autopsie et 6 sorties hors du labo. Le contenu reste partiel : 30 succès sur les 60 prévus, 20 archives sur 40.
-- Sorties hors du labo : jouables en infiltration au tour par tour depuis 1.18.0. Le plan est dessiné en tuiles CSS, sans sprites : voir docs/bible/10 §7.
+- Sorties hors du labo : jouables en infiltration au tour par tour depuis 1.18.0. Depuis la version 1.19.0, les six plans utilisent des tuiles, des pions et des cônes de vision illustrés (chapitre 10, §7).
 - Générations : l’équilibrage à long terme est fragile. En simulation, la suspicion fait souvent échouer avant la saison 3 en Protocole.
 
 **Équilibrage et validation**

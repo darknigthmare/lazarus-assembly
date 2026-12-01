@@ -12,7 +12,7 @@ import {
   SLOT_DEFS,
   UPGRADES
 } from './data.js';
-import { MORGUE_RULES, ROOMS, GUARDS, DISGUISES } from './morgue.js';
+import { MORGUE_RULES, ROOMS, GUARDS, DISGUISES, SURFACE_OUTFITS } from './morgue.js';
 import { FARM_RULES, SOURCES } from './farm.js';
 import { CAISSON_RULES, FACTIONS, TAPES } from './caisson.js';
 import { GEN_RULES, ROLES, ROOMS_GEN, SEASON_OBJECTIVES } from './generations.js';
@@ -275,6 +275,7 @@ export function createGameState(options = {}) {
     settings,
     ui: {
       activeTab: 'habitat',
+      subjectOutfit: 'anonyme',
       selectedSlot: 'brain',
       selectedMission: null,
       tutorialIndex: 0,
@@ -1738,14 +1739,6 @@ export function sanitizeState(input) {
     .filter((id) => EVENT_IDS.has(id)))]
     .slice(0, EVENT_IDS.size);
   state.eventHistory = sanitizeEventHistory(input.eventHistory);
-  state.campaignReady = state.phase === 'raising' && state.day >= CAMPAIGN_DAYS && state.act !== 6;
-  const importedPendingEvent = state.phase === 'raising' && !state.campaignReady ? sanitizePendingEvent(input.pendingEvent) : null;
-  const finalAudit = RANDOM_EVENTS.find((event) => event.id === 'final_audit');
-  if (state.phase === 'raising' && state.act !== 5 && state.day === CAMPAIGN_DAYS - 1 && !state.eventsSeen.includes('final_audit') && finalAudit) {
-    state.pendingEvent = clone(finalAudit);
-  } else {
-    state.pendingEvent = importedPendingEvent && eventIsEligible(state, importedPendingEvent) ? importedPendingEvent : null;
-  }
   state.milestones = [...new Set((Array.isArray(input.milestones) ? input.milestones : [])
     .filter((id) => MILESTONE_IDS.has(id)))]
     .slice(0, MILESTONE_IDS.size);
@@ -1753,6 +1746,7 @@ export function sanitizeState(input) {
   const uiSource = isRecord(input.ui) ? input.ui : {};
   const selectedMission = safeIdentifier(uiSource.selectedMission);
   state.ui = {
+    subjectOutfit: Object.hasOwn(SURFACE_OUTFITS, uiSource.subjectOutfit) ? uiSource.subjectOutfit : base.ui.subjectOutfit,
     activeTab: TAB_IDS.has(uiSource.activeTab) ? uiSource.activeTab : base.ui.activeTab,
     selectedSlot: SLOT_DEFS.some((slot) => slot.id === uiSource.selectedSlot) ? uiSource.selectedSlot : base.ui.selectedSlot,
     selectedMission: state.missions.some((mission) => mission.uid === selectedMission) ? selectedMission : null,
@@ -1780,6 +1774,17 @@ export function sanitizeState(input) {
   state.surface = state.act === 3 ? sanitizeSurface(input.surface) : null;
   state.twin = state.act === 2 && state.creature ? sanitizeTwin(input.twin, state) : null;
   state.identity = sanitizeIdentity(input.identity, SLOT_DEFS.map((slot) => slot.id));
+  // Eligibility uses the restored act, twin and community.
+  state.campaignReady = state.phase === 'raising' && state.day >= CAMPAIGN_DAYS && state.act !== 6;
+  const importedPendingEvent = state.phase === 'raising' && !state.campaignReady ? sanitizePendingEvent(input.pendingEvent) : null;
+  const finalAudit = RANDOM_EVENTS.find((event) => event.id === 'final_audit');
+  if (importedPendingEvent && eventIsEligible(state, importedPendingEvent)) {
+    state.pendingEvent = importedPendingEvent;
+  } else if (state.phase === 'raising' && state.day === CAMPAIGN_DAYS - 1 && eventIsEligible(state, finalAudit)) {
+    state.pendingEvent = clone(finalAudit);
+  } else {
+    state.pendingEvent = null;
+  }
   state.log = sanitizeLog(input.log, base.log);
   state.dailySummary = state.creature && input.dailySummary
     ? buildDailySummary(state, safeText(input.dailySummary?.title, '', 100))
